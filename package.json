@@ -24,7 +24,7 @@
 		"check": "npm run lint && npm run typecheck && npm run cq:validate-levels && npm run test && npm run test:e2e",
 		"build": "node scripts/build.js",
 		"prepare-sw": "node scripts/prepare-sw.js",
-		"deploy:www": "npm run build -- www && netlify deploy --prod --dir=dist/www --site=640f685e-4b6c-4ab2-9a33-66e42c795f52",
+		"deploy:www": "npm run build -- www && netlify deploy --prod --dir=dist/www --site=78787962-f908-4f01-a956-3657535c7cb5",
 		"deploy:cheese-quest": "npm run build -- cheese-quest && netlify deploy --prod --dir=dist/cheese-quest --site=94bfb50f-9bb5-4404-a568-b5a4f43ed43e",
 		"deploy:cheese-shop": "npm run build -- cheese-shop && netlify deploy --prod --dir=dist/cheese-shop --site=1741fc5c-aa6c-4b6f-bbf6-d3c7e2e35cf3",
 		"deploy:penguin-glide": "npm run build -- penguin-glide && netlify deploy --prod --dir=dist/penguin-glide --site=ca7e76a5-94bb-4428-b840-f5e566a6729a",
