@@ -53,10 +53,19 @@ describe('assets', () => {
 		});
 
 		it('resolves with all images that loaded successfully', async () => {
-			restore = stubImage(new Set(['./assets/lobster-1.png', './assets/lobster-2.png']));
+			restore = stubImage(
+				new Set([
+					'./assets/lobster-1.png',
+					'./assets/lobster-2.png',
+					'./assets/sharky-1.png',
+					'./assets/sharky-2.png',
+					'./assets/sharky-3.png',
+				]),
+			);
 			const reg = await loadAssets();
 			expect(reg.has('lobster-1')).toBe(true);
 			expect(reg.has('lobster-2')).toBe(true);
+			expect(reg.has('sharky-1')).toBe(true);
 			expect(reg.missing.size).toBe(0);
 		});
 

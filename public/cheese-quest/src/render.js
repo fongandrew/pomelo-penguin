@@ -6,12 +6,22 @@
 
 import { emptyAssetRegistry } from './assets.js';
 import { projectileVisualTile } from './projectiles.js';
-import { cheeseKey, cheeseRemainingInLevel, rockKey, TILE, TILE_SIZE } from './world.js';
+import {
+	cheeseKey,
+	cheeseRemainingInLevel,
+	doorAt,
+	isWallAt,
+	rockKey,
+	TILE,
+	TILE_SIZE,
+} from './world.js';
 
 /** @typedef {import('./world.js').State} State */
 /** @typedef {import('./world.js').Theme} Theme */
 /** @typedef {import('./world.js').ParsedRoom} ParsedRoom */
 /** @typedef {import('./world.js').Lobster} Lobster */
+/** @typedef {import('./world.js').Enemy} Enemy */
+/** @typedef {import('./world.js').Direction} Direction */
 /** @typedef {import('./world.js').LevelLoadError} LevelLoadError */
 /** @typedef {import('./assets.js').AssetRegistry} AssetRegistry */
 
@@ -174,8 +184,115 @@ function drawOverlays(ctx, state, now) {
 
 	// Live enemies (skips defeated ones — they're not in activeEnemies).
 	for (const enemy of state.activeEnemies) {
-		drawEmojiAt(ctx, enemyEmoji(enemy.type), enemy.visualX, enemy.visualY);
+		if (enemy.type === 'shark') {
+			drawShark(
+				ctx,
+				enemy.visualX,
+				enemy.visualY,
+				sharkFacing(enemy),
+				now,
+				sharkSeesLobster(state, enemy),
+			);
+		} else {
+			drawEmojiAt(ctx, enemyEmoji(enemy.type), enemy.visualX, enemy.visualY);
+		}
 	}
+}
+
+/** Chomp cycle when the shark has the lobster in its sights: gape → snap → closed. */
+const SHARK_CHOMP_FRAMES = [2, 3, 1];
+
+/** Per-frame duration of the chomp cycle, ms. */
+const SHARK_CHOMP_FRAME_MS = 120;
+
+/**
+ * Shark facing from its patrol direction. The art faces left, so that's the
+ * sensible default when the shark is momentarily boxed in (no direction).
+ *
+ * @param {Enemy} enemy
+ * @returns {Direction}
+ */
+export function sharkFacing(enemy) {
+	if (enemy.dirDx < 0) return 'left';
+	if (enemy.dirDx > 0) return 'right';
+	if (enemy.dirDy < 0) return 'up';
+	if (enemy.dirDy > 0) return 'down';
+	return 'left';
+}
+
+/**
+ * True when the lobster sits on a clear straight line directly ahead of the
+ * shark along its facing direction — no walls or doors between them. Drives the
+ * chomp animation. Tile-based (not visual) so it stays deterministic/testable.
+ *
+ * @param {State} state
+ * @param {Enemy} enemy
+ * @returns {boolean}
+ */
+export function sharkSeesLobster(state, enemy) {
+	const { dirDx, dirDy } = enemy;
+	if (dirDx === 0 && dirDy === 0) return false;
+	const room = state.currentRoom;
+	const lob = state.lobster;
+	let x = enemy.tileX + dirDx;
+	let y = enemy.tileY + dirDy;
+	while (!isWallAt(state, x, y) && !doorAt(room, x, y)) {
+		if (x === lob.tileX && y === lob.tileY) return true;
+		x += dirDx;
+		y += dirDy;
+	}
+	return false;
+}
+
+/**
+ * Pick a shark sprite frame (1, 2, or 3). Returns null in emoji mode or before
+ * art loads; falls back to frame 1 if a specific chomp frame is missing.
+ *
+ * @param {number} frame
+ * @returns {HTMLImageElement | null}
+ */
+function sharkSprite(frame) {
+	if (renderOptions.useEmoji) return null;
+	return (
+		renderOptions.assets.get(`sharky-${frame}`) ?? renderOptions.assets.get('sharky-1') ?? null
+	);
+}
+
+/**
+ * Draw a shark at a (possibly fractional) tile position, oriented to `facing`
+ * (art's default pose faces left), cycling the chomp animation while `chomping`.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} visualX
+ * @param {number} visualY
+ * @param {Direction} facing
+ * @param {number} now
+ * @param {boolean} chomping
+ */
+function drawShark(ctx, visualX, visualY, facing, now, chomping) {
+	const frame = chomping
+		? (SHARK_CHOMP_FRAMES[Math.floor(now / SHARK_CHOMP_FRAME_MS) % SHARK_CHOMP_FRAMES.length] ??
+			1)
+		: 1;
+	const sprite = sharkSprite(frame);
+	if (!sprite) {
+		drawEmojiAt(ctx, '🦈', visualX, visualY);
+		return;
+	}
+	ctx.save();
+	ctx.translate(tileToPixelCenter(visualX), tileToPixelCenter(visualY));
+	// Re-aim the left-facing art: flip for right, quarter-turn for up/down.
+	if (facing === 'right') ctx.scale(-1, 1);
+	else if (facing === 'up') ctx.rotate(Math.PI / 2);
+	else if (facing === 'down') ctx.rotate(-Math.PI / 2);
+	ctx.drawImage(
+		sprite,
+		-SPRITE_DRAW_SIZE / 2,
+		-SPRITE_DRAW_SIZE / 2,
+		SPRITE_DRAW_SIZE,
+		SPRITE_DRAW_SIZE,
+	);
+	ctx.restore();
 }
 
 /**
@@ -352,10 +469,21 @@ function drawDyingEnemies(ctx, state, now) {
 		ctx.globalAlpha = alpha;
 		ctx.translate(tileToPixelCenter(d.tileX), tileToPixelCenter(d.tileY + yOff));
 		ctx.rotate(rot);
-		ctx.font = `${TILE_SIZE * 0.8}px serif`;
-		ctx.textAlign = 'center';
-		ctx.textBaseline = 'middle';
-		ctx.fillText(enemyEmoji(d.type), 0, 0);
+		const sprite = d.type === 'shark' ? sharkSprite(1) : null;
+		if (sprite) {
+			ctx.drawImage(
+				sprite,
+				-SPRITE_DRAW_SIZE / 2,
+				-SPRITE_DRAW_SIZE / 2,
+				SPRITE_DRAW_SIZE,
+				SPRITE_DRAW_SIZE,
+			);
+		} else {
+			ctx.font = `${TILE_SIZE * 0.8}px serif`;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(enemyEmoji(d.type), 0, 0);
+		}
 		ctx.restore();
 	}
 }

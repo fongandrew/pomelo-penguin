@@ -19,6 +19,9 @@
 const ASSET_LIST = {
 	'lobster-1': './assets/lobster-1.png',
 	'lobster-2': './assets/lobster-2.png',
+	'sharky-1': './assets/sharky-1.png',
+	'sharky-2': './assets/sharky-2.png',
+	'sharky-3': './assets/sharky-3.png',
 };
 
 /**
