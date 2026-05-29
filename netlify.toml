@@ -1,0 +1,7 @@
+[build]
+	publish = "public"
+	command = ""
+
+[build.environment]
+	NODE_VERSION = "20"
+	NETLIFY_SKIP_NPM_INSTALL = "true"

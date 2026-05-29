@@ -1,0 +1,17 @@
+name: Debug — Shooting Gallery
+theme: shipwreck
+
+map:
+  [MM]
+
+[MM]
+##########
+#R.R.R.R.#
+#........#
+#L.....s.#
+#........#
+#R.R.R.R.#
+#......j.#
+#......s.#
+#......k.#
+####F#####

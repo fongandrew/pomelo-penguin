@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+		<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+
+		<!-- Enable responsiveness on mobile devices-->
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+
+		<title>Pomelo Penguin Productions</title>
+		<meta name="description" content="Games and stuff" />
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png" />
+		<link rel="shortcut icon" href="./favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+		<meta name="msapplication-TileColor" content="#2d89ef" />
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#1a1a1a" media="(prefers-color-scheme: dark)" />
+		<style type="text/css">
+			:root {
+				color-scheme: light dark;
+				--bg: #fcfcfc;
+				--text: #222222;
+				--text-muted: #555555;
+				--card-bg: #ffffff;
+				--card-shadow: rgba(0, 0, 0, 0.08);
+				--card-shadow-hover: rgba(0, 0, 0, 0.12);
+			}
+
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: #1a1a1a;
+					--text: #e8e8e8;
+					--text-muted: #aaaaaa;
+					--card-bg: #2a2a2a;
+					--card-shadow: rgba(0, 0, 0, 0.4);
+					--card-shadow-hover: rgba(0, 0, 0, 0.6);
+				}
+			}
+
+			* {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+			}
+
+			body {
+				background: var(--bg);
+				color: var(--text);
+				font-family:
+					-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue',
+					Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+				min-height: 100vh;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				padding: 2rem 1rem;
+			}
+
+			header {
+				display: flex;
+				margin-left: auto;
+				margin-right: auto;
+				align-items: center;
+				justify-content: center;
+				gap: 1rem;
+				margin-top: 3rem;
+			}
+
+			.intro {
+				text-align: left;
+			}
+
+			.intro h1 {
+				font-size: 2em;
+				margin: 0 0 0.5rem;
+			}
+
+			.intro p {
+				font-size: 1.1em;
+				color: var(--text-muted);
+			}
+
+			.avatar {
+				border-radius: 150px;
+				height: 80px;
+				width: 80px;
+			}
+
+			.games {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 1.5rem;
+				width: 100%;
+				max-width: 1200px;
+				margin-top: 3rem;
+			}
+
+			.game-card {
+				display: block;
+				width: 280px;
+				background: var(--card-bg);
+				border-radius: 12px;
+				overflow: hidden;
+				text-decoration: none;
+				color: inherit;
+				box-shadow: 0 2px 8px var(--card-shadow);
+				transition:
+					transform 0.15s,
+					box-shadow 0.15s;
+			}
+
+			.game-card:hover {
+				transform: translateY(-4px);
+				box-shadow: 0 6px 20px var(--card-shadow-hover);
+			}
+
+			.game-card img {
+				width: 100%;
+				aspect-ratio: 7 / 4;
+				object-fit: cover;
+				display: block;
+			}
+
+			.game-card .label {
+				padding: 0.75rem 1rem;
+				font-weight: 600;
+				font-size: 1.05em;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<img
+				class="avatar"
+				height="200"
+				width="200"
+				alt="Drawing of penguin at desk"
+				src="img/penguin.png"
+			/>
+			<hgroup class="intro">
+				<h1>This is Pomelo Penguin Productions</h1>
+				<p>And these are our games.</p>
+			</hgroup>
+		</header>
+
+		<div class="games">
+			<a class="game-card" href="https://penguin-glide.pomelopenguin.com/">
+				<img src="img/penguin-glide.png" alt="Penguin Glide game screenshot" />
+				<div class="label">Penguin Glide</div>
+			</a>
+			<a class="game-card" href="https://cheese-shop.pomelopenguin.com/">
+				<img src="img/cheese-shop.png" alt="Cheese Shop game screenshot" />
+				<div class="label">Cheese Shop</div>
+			</a>
+			<a class="game-card" href="https://cheese-quest.pomelopenguin.com/">
+				<img src="img/cheese-quest.png" alt="Cheese Quest game screenshot" />
+				<div class="label">Cheese Quest</div>
+			</a>
+		</div>
+	</body>
+</html>

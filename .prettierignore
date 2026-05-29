@@ -1,0 +1,7 @@
+node_modules
+.netlify
+public/img
+docs
+*.min.js
+*.min.css
+package-lock.json

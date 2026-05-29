@@ -1,0 +1,829 @@
+html,
+body {
+	margin: 0;
+	padding: 0;
+	background: #0a1a2a;
+	color: #fff;
+	font-family: system-ui, sans-serif;
+	/* dvh tracks dynamic viewport height (the address-bar show/hide on
+	   mobile), so the page actually fills the visible viewport instead of
+	   the larger "large viewport" 100vh value. Fallback 100vh for browsers
+	   that don't support dvh. */
+	min-height: 100vh;
+	min-height: 100dvh;
+	overscroll-behavior: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+body {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	/* No horizontal padding — canvas uses its own `min(100vw - …)` formula
+	   to reserve space for side-by-side controls, so body padding would
+	   double-count and shift things off-center. */
+	padding: 0;
+	gap: 8px;
+}
+
+#game-root {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+}
+
+#hud {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	box-sizing: border-box;
+	line-height: 1;
+	font-size: 0.95rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.hud-left {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	height: 100%;
+}
+
+.hud-left > *:not(.hidden) {
+	display: inline-flex;
+	align-items: center;
+	line-height: 1;
+}
+
+.hud-right {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 100%;
+}
+
+#canvas-stage {
+	position: relative;
+	display: flex;
+}
+
+.overlay {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: rgb(10 26 42 / 92%);
+	border-radius: 6px;
+	pointer-events: none;
+	z-index: 10;
+}
+
+.overlay.hidden,
+.hidden {
+	display: none;
+}
+
+.overlay-title {
+	font-size: 1.8rem;
+	font-weight: bold;
+	color: #ffd166;
+}
+
+.overlay-sub {
+	font-size: 1rem;
+	opacity: 0.85;
+}
+
+#play-again {
+	pointer-events: auto;
+	width: auto;
+	min-width: 200px;
+	margin-top: 16px;
+}
+
+#game {
+	display: block;
+	border: 3px solid #fff8e7;
+	border-radius: 6px;
+	box-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+	background: #f4e4bc;
+	box-sizing: border-box;
+	/* Canvas is square. Size taken from the smallest of: intrinsic 640px,
+	   viewport width, and remaining viewport height after the HUD +
+	   controls-row + gaps. The dvh height clamp is what keeps controls
+	   visible on short / landscape viewports — without it, a 640px canvas
+	   pushes the controls below the fold on viewports under ~720px tall.
+	   `--canvas-vert-budget` is set per-layout below (narrow includes the
+	   stacked controls row; wide only needs to reserve room for the HUD). */
+	width: min(
+		640px,
+		calc(100vw - var(--canvas-horiz-budget)),
+		calc(100dvh - var(--canvas-vert-budget))
+	);
+	height: min(
+		640px,
+		calc(100vw - var(--canvas-horiz-budget)),
+		calc(100dvh - var(--canvas-vert-budget))
+	);
+	/* Don't let touch drags on the canvas pan/zoom the page. */
+	touch-action: none;
+}
+
+/* ---------- On-screen gamepad ----------
+   Two layouts driven by viewport orientation, not just width:
+
+   - Stacked (portrait, or very narrow landscape <600px): HUD / canvas /
+     controls-row top-to-bottom. Controls-row is a flex row with
+     `space-evenly` so the d-pad and attack share whitespace instead of
+     hugging screen edges.
+
+   - Side-by-side (landscape ≥600px wide, or any window ≥1152px): d-pad
+     left of canvas, attack right (per master spec § Input). The canvas
+     auto-shrinks via the `min()` width formula to fit whatever horizontal
+     space is left after the two symmetric d-pad-width side columns. This
+     makes the side-by-side layout work on landscape phones too — without
+     it, a 72px d-pad row eats most of a 400-tall landscape phone and
+     leaves the canvas a sliver.
+
+   The `.controls-row` wrapper uses `display: contents` in side-by-side
+   mode so its children (the d-pad and attack) participate directly in the
+   `.play-area`'s grid. */
+
+/* D-pad buttons scale down on tiny phones via clamp() — without this, two
+   72px d-pad buttons + an 88px attack button overflow viewports under
+   ~360px wide. The middle clamp arg is `min(18vw, 14vh)` so the buttons
+   also shrink on short / landscape viewports. `--dpad-w` is the dpad
+   container's outer width (3 buttons + 2 gaps); used in wide mode to make
+   both side columns symmetric.
+
+   `--canvas-vert-budget` and `--canvas-horiz-budget` reserve space for the
+   HUD + controls in their respective layout direction (stacked controls
+   eat vertical, side-by-side controls eat horizontal). The canvas's `min()`
+   sizing uses both so it always fits the remaining viewport. */
+:root {
+	--dpad-btn: clamp(48px, min(18vw, 14vh), 72px);
+	--dpad-w: calc(var(--dpad-btn) * 3 + 8px);
+	--attack-btn: clamp(60px, min(22vw, 18vh), 88px);
+	/* Narrow / portrait: HUD (44) + 2 row gaps (16) + safety (12) + dpad height. */
+	--canvas-vert-budget: calc(72px + var(--dpad-w));
+	--canvas-horiz-budget: 0px;
+}
+
+.play-area {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 0;
+	width: 100%;
+	height: 100dvh;
+}
+
+.controls-row {
+	display: flex;
+	flex-direction: row;
+	justify-content: space-evenly;
+	align-items: center;
+	width: 100%;
+	gap: 16px;
+	padding: 16px 0;
+	box-sizing: border-box;
+	flex-grow: 1;
+}
+
+.dpad {
+	display: grid;
+	grid-template-columns: repeat(3, var(--dpad-btn));
+	grid-template-rows: repeat(3, var(--dpad-btn));
+	gap: 4px;
+	/* Pointer routing: presses anywhere on the dpad container (incl. empty
+	   corners) get mapped to the nearest direction in input.js. */
+	touch-action: none;
+	flex-shrink: 0;
+}
+
+.dpad button {
+	grid-area: var(--row) / var(--col);
+	position: relative;
+	/* Hide the unicode arrow text (now empty in HTML, but keep this for
+	   safety) — we draw triangles in ::before so the icon centers
+	   consistently across platforms. aria-label is preserved for screen
+	   readers. */
+	font-size: 0;
+	border-radius: 50%;
+}
+
+.dpad button::before {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 0;
+	height: 0;
+	transform: translate(-50%, -50%);
+}
+
+.dpad .btn-up::before {
+	border-left: 12px solid transparent;
+	border-right: 12px solid transparent;
+	border-bottom: 16px solid currentColor;
+}
+.dpad .btn-down::before {
+	border-left: 12px solid transparent;
+	border-right: 12px solid transparent;
+	border-top: 16px solid currentColor;
+}
+.dpad .btn-left::before {
+	border-top: 12px solid transparent;
+	border-bottom: 12px solid transparent;
+	border-right: 16px solid currentColor;
+}
+.dpad .btn-right::before {
+	border-top: 12px solid transparent;
+	border-bottom: 12px solid transparent;
+	border-left: 16px solid currentColor;
+}
+
+.dpad .btn-up {
+	--row: 1;
+	--col: 2;
+}
+.dpad .btn-left {
+	--row: 2;
+	--col: 1;
+}
+.dpad .btn-right {
+	--row: 2;
+	--col: 3;
+}
+.dpad .btn-down {
+	--row: 3;
+	--col: 2;
+}
+
+.btn-attack {
+	width: var(--attack-btn);
+	height: var(--attack-btn);
+	border-radius: 50%;
+	font-size: 2rem;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	position: relative;
+	flex-shrink: 0;
+	/* Suppress 300ms tap delay so the dpad neighbors can't sneak ghost
+	   clicks through the attack button. */
+	touch-action: manipulation;
+}
+
+/* Hit-area extension: a transparent ::before makes pointerdowns within
+   ~14px of the visual circle still register on the button. The d-pad
+   already has fuzzy hit routing in input.js (quadrant-based), so this is
+   only needed for the attack button. */
+.btn-attack::before {
+	content: '';
+	position: absolute;
+	inset: -14px;
+	border-radius: 50%;
+}
+
+.dpad button,
+.btn-attack {
+	background: rgb(255 248 231 / 18%);
+	border: 2px solid #fff8e7;
+	color: #fff8e7;
+	cursor: pointer;
+	font-family: inherit;
+	transition:
+		background 0.08s,
+		transform 0.08s;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.dpad button {
+	touch-action: manipulation;
+}
+
+.dpad button.pressed,
+.dpad button:active,
+.btn-attack.pressed,
+.btn-attack:active {
+	background: #ffd166;
+	color: #1a4d6b;
+	transform: scale(0.94);
+}
+
+@media (min-width: 1152px), (min-width: 600px) and (orientation: landscape) {
+	:root {
+		/* Tighter button-sizing on landscape: lean more on viewport height
+		   (11vh, was 14vh) so the d-pad shrinks on short landscape phones,
+		   freeing horizontal room for the canvas. Wide desktop still caps
+		   at 72px. */
+		--dpad-btn: clamp(48px, min(15vw, 11vh), 72px);
+		/* Side-by-side layout: only the HUD eats vertical space; the d-pad
+		   and attack columns eat horizontal. The 32px breathing margin in
+		   the horiz budget keeps the d-pad off the very edge of the screen
+		   on narrow landscape viewports. The vert budget is the HUD's outer
+		   height (icon row 32 + 12 × 2 padding ≈ 56) plus a small buffer —
+		   keeping it tight is what eliminates the dead space above and
+		   below the canvas. */
+		--canvas-vert-budget: 64px;
+		--canvas-horiz-budget: calc(var(--dpad-w) * 2 + 32px);
+	}
+	.play-area {
+		display: grid;
+		/* Grid fills the full viewport: side columns are `1fr` so the d-pad
+		   and attack float centered in whatever horizontal slack the canvas
+		   doesn't claim (instead of being flush against the canvas), and
+		   row 2 is `1fr` so the canvas row fills the height below the HUD
+		   instead of leaving empty space above and below. The canvas itself
+		   still sizes via its `min()` formula and `justify-self/align-self:
+		   center` keeps it centered in its (auto-sized) middle cell. */
+		grid-template-columns: 1fr auto 1fr;
+		grid-template-rows: auto 1fr;
+		grid-template-areas:
+			'hud    hud    hud'
+			'dpad canvas attack';
+		gap: 0;
+		justify-items: center;
+		align-items: center;
+		width: 100dvw;
+		height: 100dvh;
+	}
+	#hud {
+		grid-area: hud;
+	}
+	#canvas-stage {
+		grid-area: canvas;
+	}
+	/* Let the dpad and attack participate directly in `.play-area`'s grid
+	   without needing a wrapper cell. */
+	.controls-row {
+		display: contents;
+	}
+	.dpad {
+		grid-area: dpad;
+		justify-self: center;
+	}
+	.btn-attack {
+		grid-area: attack;
+		justify-self: center;
+	}
+}
+
+/* HUD inset so hearts / map / settings icons don't hug the viewport edge.
+   Applied at all sizes — `box-sizing: border-box` on `#hud` keeps it
+   inside the canvas-aligned width. */
+#hud {
+	padding: 12px;
+}
+
+/* ---------- Profile picker + settings menu ---------- */
+
+#hud-settings,
+#hud-map {
+	background: rgb(255 248 231 / 12%);
+	border: 1.5px solid rgb(255 248 231 / 50%);
+	color: #fff8e7;
+	font-size: 1rem;
+	width: 32px;
+	height: 32px;
+	border-radius: 6px;
+	cursor: pointer;
+	font-family: inherit;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+}
+
+#hud-settings:hover,
+#hud-settings:active,
+#hud-map:hover,
+#hud-map:active {
+	background: rgb(255 209 102 / 25%);
+	border-color: #ffd166;
+}
+
+.overlay-fullscreen {
+	position: fixed;
+	inset: 0;
+	background: radial-gradient(ellipse at top, rgb(35 92 130 / 95%), rgb(8 22 36 / 98%)), #0a1a2a;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	z-index: 100;
+	padding: 16px;
+	animation: overlay-fade 0.16s ease-out;
+}
+
+.overlay-fullscreen.hidden {
+	display: none;
+}
+
+@keyframes overlay-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+.profile-card {
+	background: linear-gradient(180deg, #1f5b80, #143e58);
+	border: 2px solid #fff8e7;
+	border-radius: 16px;
+	padding: 28px 24px 24px;
+	min-width: 280px;
+	max-width: 440px;
+	width: 100%;
+	box-shadow:
+		0 12px 32px rgb(0 0 0 / 55%),
+		0 0 0 6px rgb(255 209 102 / 8%);
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	animation: card-pop 0.22s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+
+@keyframes card-pop {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(0.97);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0) scale(1);
+	}
+}
+
+.profile-card h1,
+.profile-card h2 {
+	margin: 0;
+	color: #ffd166;
+	text-align: center;
+	letter-spacing: 0.02em;
+}
+
+.profile-card h1 {
+	font-size: 1.8rem;
+	font-weight: bold;
+}
+
+.profile-card h2 {
+	font-size: 1.5rem;
+}
+
+.boot-hero {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+}
+
+.boot-emoji {
+	font-size: 2.4rem;
+	line-height: 1;
+	filter: drop-shadow(0 2px 4px rgb(0 0 0 / 40%));
+}
+
+.boot-prompt {
+	margin: 0 0 8px;
+	font-size: 0.95rem;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+	color: rgb(255 248 231 / 70%);
+	text-align: center;
+}
+
+.profile-sub {
+	margin: 0;
+	font-size: 0.95rem;
+	opacity: 0.85;
+	text-align: center;
+}
+
+.profile-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	max-height: 320px;
+	overflow-y: auto;
+}
+
+.profile-list li {
+	display: flex;
+	align-items: stretch;
+	gap: 8px;
+}
+
+.profile-list .profile-play {
+	flex: 1;
+	background: rgb(255 248 231 / 8%);
+	border: 1.5px solid rgb(255 248 231 / 28%);
+	border-radius: 10px;
+	padding: 12px 16px;
+	color: #fff8e7;
+	font-family: inherit;
+	font-size: 1.05rem;
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background 0.12s,
+		border-color 0.12s,
+		transform 0.08s;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.profile-list .profile-play:hover {
+	background: rgb(255 248 231 / 14%);
+	border-color: rgb(255 248 231 / 60%);
+}
+
+.profile-list .profile-play:active {
+	transform: scale(0.98);
+}
+
+.profile-list .profile-play.preselected {
+	background: rgb(255 209 102 / 18%);
+	border-color: #ffd166;
+	box-shadow: 0 0 0 2px rgb(255 209 102 / 25%);
+}
+
+.profile-list .profile-delete {
+	background: transparent;
+	border: 1.5px solid rgb(255 109 109 / 45%);
+	color: rgb(255 170 170 / 90%);
+	border-radius: 10px;
+	width: 40px;
+	cursor: pointer;
+	font-size: 1rem;
+	transition:
+		background 0.12s,
+		border-color 0.12s;
+}
+
+.profile-list .profile-delete:hover {
+	background: rgb(255 109 109 / 18%);
+	border-color: rgb(255 109 109 / 80%);
+	color: #fff;
+}
+
+.profile-action {
+	background: #ffd166;
+	border: none;
+	color: #1a4d6b;
+	font-weight: bold;
+	font-family: inherit;
+	font-size: 1rem;
+	padding: 12px 16px;
+	border-radius: 10px;
+	cursor: pointer;
+	width: 100%;
+	transition:
+		background 0.12s,
+		transform 0.08s,
+		box-shadow 0.12s;
+	box-shadow: 0 2px 0 rgb(0 0 0 / 20%);
+}
+
+.profile-action:hover {
+	background: #ffdb8a;
+}
+
+.profile-action:active {
+	transform: translateY(1px);
+	box-shadow: 0 1px 0 rgb(0 0 0 / 20%);
+}
+
+.profile-action:not(.hidden) {
+	display: block;
+}
+
+.profile-action + .profile-action {
+	margin-top: 10px;
+}
+
+.profile-primary {
+	font-size: 1.1rem;
+	padding: 14px 16px;
+}
+
+.profile-cancel {
+	background: rgb(255 248 231 / 10%);
+	color: #fff8e7;
+	border: 1.5px solid rgb(255 248 231 / 35%);
+	box-shadow: none;
+}
+
+.profile-cancel:hover {
+	background: rgb(255 248 231 / 18%);
+}
+
+.profile-action.locked,
+.profile-action:disabled {
+	background: rgb(255 248 231 / 8%);
+	color: rgb(255 248 231 / 45%);
+	box-shadow: none;
+	cursor: not-allowed;
+}
+
+.profile-action.locked::before {
+	content: '🔒 ';
+}
+
+.profile-action.locked:hover,
+.profile-action:disabled:hover {
+	background: rgb(255 248 231 / 8%);
+	transform: none;
+}
+
+.profile-list .profile-play-meta {
+	display: block;
+	font-size: 0.8rem;
+	font-weight: normal;
+	opacity: 0.75;
+	letter-spacing: 0.02em;
+}
+
+.settings-toggle {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	background: rgb(255 248 231 / 8%);
+	border: 1.5px solid rgb(255 248 231 / 28%);
+	border-radius: 10px;
+	padding: 10px 14px;
+	color: #fff8e7;
+	font-size: 0.95rem;
+	cursor: pointer;
+	user-select: none;
+	margin-top: 10px;
+}
+
+.settings-toggle:hover {
+	background: rgb(255 248 231 / 14%);
+}
+
+.settings-toggle input[type='checkbox'] {
+	width: 18px;
+	height: 18px;
+	accent-color: #ffd166;
+	cursor: pointer;
+}
+
+/* Short-viewport overrides for profile / boot / settings cards. The default
+   card is sized for portrait phones; on landscape phones the card vertical
+   metrics (28px top padding, 16px section gap, 2.4rem hero emoji, 12px save-
+   row padding) add up to more than the viewport height. Tighten everything
+   so the card fits without internal scrolling. */
+@media (max-height: 540px) {
+	.overlay-fullscreen {
+		padding: 8px;
+	}
+	.profile-card {
+		padding: 14px 20px;
+		gap: 8px;
+		max-width: 520px;
+	}
+	.profile-card h1 {
+		font-size: 1.4rem;
+	}
+	.profile-card h2 {
+		font-size: 1.2rem;
+	}
+	.boot-hero {
+		gap: 0;
+	}
+	.boot-emoji {
+		font-size: 1.6rem;
+	}
+	.boot-prompt {
+		margin: 0 0 8px;
+	}
+	.profile-list {
+		max-height: 180px;
+		gap: 6px;
+	}
+	.profile-list .profile-play {
+		padding: 8px 12px;
+		font-size: 0.95rem;
+	}
+	.profile-action {
+		padding: 10px 14px;
+	}
+	.profile-action + .profile-action {
+		margin-top: 6px;
+	}
+	.profile-primary {
+		font-size: 1rem;
+		padding: 12px 14px;
+	}
+	.settings-toggle {
+		padding: 8px 12px;
+		margin-top: 4px;
+	}
+}
+
+/* ---------- Minimap ---------- */
+
+.map-card {
+	max-width: min(92vw, 480px);
+}
+
+#map-container {
+	display: flex;
+	justify-content: center;
+	padding: 4px 0 8px;
+	width: 100%;
+	overflow: hidden;
+}
+
+.minimap-grid {
+	--mm-gap: 12px;
+	--mm-cell-max: 56px;
+	display: grid;
+	grid-template-columns: repeat(var(--mm-cols, 1), minmax(0, 1fr));
+	gap: var(--mm-gap);
+	width: min(
+		100%,
+		calc(var(--mm-cols, 1) * var(--mm-cell-max) + (var(--mm-cols, 1) - 1) * var(--mm-gap))
+	);
+	margin-inline: auto;
+}
+
+.minimap-room {
+	position: relative;
+	aspect-ratio: 1;
+	background: rgb(255 248 231 / 12%);
+	border: 1.5px solid rgb(255 248 231 / 50%);
+	border-radius: 6px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: clamp(0.9rem, 4vw, 1.6rem);
+	line-height: 1;
+}
+
+.minimap-room.current {
+	background: rgb(255 209 102 / 28%);
+	border-color: #ffd166;
+	box-shadow: 0 0 0 2px rgb(255 209 102 / 35%);
+}
+
+.minimap-door {
+	position: absolute;
+	background: #ffd166;
+	pointer-events: none;
+}
+
+.minimap-door-up {
+	top: calc(-1 * var(--mm-gap));
+	left: 50%;
+	width: 4px;
+	height: var(--mm-gap);
+	transform: translateX(-50%);
+}
+
+.minimap-door-down {
+	bottom: calc(-1 * var(--mm-gap));
+	left: 50%;
+	width: 4px;
+	height: var(--mm-gap);
+	transform: translateX(-50%);
+}
+
+.minimap-door-left {
+	left: calc(-1 * var(--mm-gap));
+	top: 50%;
+	width: var(--mm-gap);
+	height: 4px;
+	transform: translateY(-50%);
+}
+
+.minimap-door-right {
+	right: calc(-1 * var(--mm-gap));
+	top: 50%;
+	width: var(--mm-gap);
+	height: 4px;
+	transform: translateY(-50%);
+}
+
+.minimap-empty {
+	margin: 0;
+	font-size: 0.95rem;
+	color: rgb(255 248 231 / 75%);
+	text-align: center;
+}

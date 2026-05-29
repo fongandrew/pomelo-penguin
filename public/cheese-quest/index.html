@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Cheese Quest</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png" />
+		<link rel="shortcut icon" href="./favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="Cheese Quest" />
+		<link rel="manifest" href="./site.webmanifest" />
+		<meta name="theme-color" content="#0a1628" />
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<main id="game-root">
+			<div class="play-area">
+				<div id="hud">
+					<div class="hud-left">
+						<span id="hud-hearts">❤️❤️❤️</span>
+						<span id="hud-rock" class="hidden" data-testid="hud-rock">🪨</span>
+						<span id="hud-cheese">🧀 0 / 0</span>
+					</div>
+					<div class="hud-right">
+						<button
+							id="hud-map"
+							type="button"
+							aria-label="Map"
+							data-testid="hud-map"
+						>
+							🗺️
+						</button>
+						<button
+							id="hud-settings"
+							type="button"
+							aria-label="Game menu"
+							data-testid="hud-settings"
+						>
+							⚙
+						</button>
+					</div>
+				</div>
+				<div id="canvas-stage">
+					<canvas id="game" width="640" height="640"></canvas>
+					<div
+						id="level-complete-overlay"
+						class="overlay hidden"
+						data-testid="level-complete"
+					>
+						<div class="overlay-title">Level complete!</div>
+						<div class="overlay-sub">Loading next level…</div>
+					</div>
+					<div
+						id="game-complete-overlay"
+						class="overlay hidden"
+						data-testid="game-complete"
+					>
+						<div class="overlay-title">You did it!</div>
+						<div class="overlay-sub">All the cheese is safe.</div>
+						<button
+							id="play-again"
+							type="button"
+							class="profile-action profile-primary"
+							data-testid="play-again"
+						>
+							Play again
+						</button>
+					</div>
+				</div>
+				<div class="controls-row">
+					<div class="dpad">
+						<button class="btn-up" data-direction="up" aria-label="Up"></button>
+						<button class="btn-left" data-direction="left" aria-label="Left"></button>
+						<button class="btn-right" data-direction="right" aria-label="Right"></button>
+						<button class="btn-down" data-direction="down" aria-label="Down"></button>
+					</div>
+					<button class="btn-attack" data-action="attack" aria-label="Attack">⚔️</button>
+				</div>
+			</div>
+			<div
+				id="boot-menu"
+				class="overlay-fullscreen hidden"
+				data-testid="boot-menu"
+				role="dialog"
+				aria-label="Cheese Quest"
+			>
+				<div class="profile-card boot-card">
+					<div class="boot-hero">
+						<span class="boot-emoji" aria-hidden="true">🧀</span>
+						<h1>Cheese Quest</h1>
+					</div>
+					<div
+						id="boot-continue-block"
+						class="boot-continue hidden"
+						data-testid="boot-continue-block"
+					>
+						<p class="boot-prompt">Continue?</p>
+						<ul id="boot-save-list" class="profile-list"></ul>
+					</div>
+					<button
+						id="boot-new-game"
+						type="button"
+						class="profile-action profile-primary"
+						data-testid="boot-new-game"
+					>
+						New game
+					</button>
+				</div>
+			</div>
+			<div
+				id="save-list-overlay"
+				class="overlay-fullscreen hidden"
+				data-testid="save-list-overlay"
+				role="dialog"
+				aria-label="Choose a save"
+			>
+				<div class="profile-card">
+					<h2>Choose a save</h2>
+					<ul id="save-list" class="profile-list"></ul>
+					<button
+						id="save-list-cancel"
+						type="button"
+						class="profile-action profile-cancel"
+						data-testid="save-list-cancel"
+					>
+						Cancel
+					</button>
+				</div>
+			</div>
+			<div
+				id="settings-menu"
+				class="overlay-fullscreen hidden"
+				data-testid="settings-menu"
+				role="dialog"
+				aria-label="Game menu"
+			>
+				<div class="profile-card">
+					<h2 id="settings-current-name"></h2>
+					<button
+						id="settings-load"
+						type="button"
+						class="profile-action"
+						data-testid="settings-load"
+					>
+						Load game
+					</button>
+					<button
+						id="settings-new"
+						type="button"
+						class="profile-action"
+						data-testid="settings-new"
+					>
+						New game
+					</button>
+					<button
+						id="settings-restart"
+						type="button"
+						class="profile-action"
+						data-testid="settings-restart"
+					>
+						Restart level
+					</button>
+					<button
+						id="settings-switch-level"
+						type="button"
+						class="profile-action"
+						data-testid="settings-switch-level"
+					>
+						Switch levels
+					</button>
+					<label class="settings-toggle" for="settings-use-emoji">
+						<input
+							id="settings-use-emoji"
+							type="checkbox"
+							data-testid="settings-use-emoji"
+						/>
+						<span>Use emoji art</span>
+					</label>
+					<button
+						id="settings-close"
+						type="button"
+						class="profile-action profile-cancel"
+						data-testid="settings-close"
+					>
+						Back to game
+					</button>
+				</div>
+			</div>
+			<div
+				id="map-overlay"
+				class="overlay-fullscreen hidden"
+				data-testid="map-overlay"
+				role="dialog"
+				aria-label="Map"
+			>
+				<div class="profile-card map-card">
+					<h2 id="map-title">Map</h2>
+					<div id="map-container"></div>
+					<button
+						id="map-close"
+						type="button"
+						class="profile-action profile-cancel"
+						data-testid="map-close"
+					>
+						Close
+					</button>
+				</div>
+			</div>
+			<div
+				id="level-picker"
+				class="overlay-fullscreen hidden"
+				data-testid="level-picker"
+				role="dialog"
+				aria-label="Pick a level"
+			>
+				<div class="profile-card">
+					<h2>Pick a level</h2>
+					<button
+						type="button"
+						class="profile-action"
+						data-level="1"
+						data-testid="level-pick-1"
+					>
+						Level 1 — Seaweed Shallows
+					</button>
+					<button
+						type="button"
+						class="profile-action"
+						data-level="2"
+						data-testid="level-pick-2"
+					>
+						Level 2 — Shipwreck
+					</button>
+					<button
+						type="button"
+						class="profile-action"
+						data-level="3"
+						data-testid="level-pick-3"
+					>
+						Level 3 — Coral
+					</button>
+					<button
+						id="level-picker-cancel"
+						type="button"
+						class="profile-action profile-cancel"
+						data-testid="level-picker-cancel"
+					>
+						Cancel
+					</button>
+				</div>
+			</div>
+		</main>
+		<script type="module">
+			import { start } from './src/main.js';
+
+			start();
+
+			if (
+				'serviceWorker' in navigator &&
+				location.hostname !== 'localhost' &&
+				location.hostname !== '127.0.0.1'
+			) {
+				navigator.serviceWorker.register('./sw.js').catch(() => {});
+			}
+		</script>
+	</body>
+</html>

@@ -1,0 +1,1287 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Penguin Glide!</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png" />
+		<link rel="shortcut icon" href="./favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="Penguin Glide" />
+		<link rel="manifest" href="./site.webmanifest" />
+		<meta name="theme-color" content="#b7e5c7" />
+		<style>
+			@import url('./fonts/fonts.css');
+
+			* {
+				margin: 0;
+				padding: 0;
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				width: 100%;
+				height: 100%;
+				background: #0a1628;
+				overflow: hidden;
+				font-family: 'Nunito', sans-serif;
+				color: white;
+			}
+
+			/* ─── Root fills viewport ─── */
+			#root {
+				width: 100vw;
+				height: 100vh;
+				display: flex;
+				align-items: stretch;
+			}
+
+			/* ─── Game layout: landscape = row (HUD left), portrait = column (HUD top) ─── */
+			#game-layout {
+				display: flex;
+				flex-direction: row;
+				align-items: center;
+				justify-content: center;
+				gap: 12px;
+				width: 100%;
+				height: 100%;
+				padding: 10px;
+			}
+
+			@media (orientation: portrait) {
+				#game-layout {
+					flex-direction: column;
+					gap: 8px;
+					padding: 8px;
+				}
+			}
+
+			/* ─── HUD ─── */
+			/* Landscape: vertical column */
+			#hud {
+				display: flex;
+				flex-direction: column;
+				gap: 8px;
+				flex-shrink: 0;
+			}
+
+			/* Portrait: horizontal row */
+			@media (orientation: portrait) {
+				#hud {
+					flex-direction: row;
+					gap: 8px;
+					width: 100%;
+					justify-content: center;
+				}
+			}
+
+			.hud-box {
+				background: rgba(255, 255, 255, 0.1);
+				border: 2px solid rgba(255, 255, 255, 0.2);
+				border-radius: 12px;
+				padding: 8px 14px;
+				text-align: center;
+				min-width: 80px;
+			}
+
+			/* Portrait: smaller boxes in row */
+			@media (orientation: portrait) {
+				.hud-box {
+					padding: 5px 12px;
+					min-width: 0;
+					flex: 1;
+					max-width: 110px;
+				}
+			}
+
+			.hud-label {
+				font-size: 9px;
+				text-transform: uppercase;
+				letter-spacing: 1px;
+				opacity: 0.65;
+			}
+
+			.hud-value {
+				font-family: 'Fredoka One', cursive;
+				font-size: 20px;
+				color: #7ee8ff;
+				white-space: nowrap;
+			}
+
+			/* Small landscape (short phones) */
+			@media (max-height: 420px) {
+				.hud-box {
+					padding: 5px 10px;
+				}
+				.hud-value {
+					font-size: 16px;
+				}
+				#game-layout {
+					gap: 6px;
+					padding: 6px;
+				}
+			}
+
+			/* ─── Canvas area ─── */
+			#canvas-area {
+				position: relative;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 4px;
+				flex: 1;
+				min-width: 0;
+				min-height: 0;
+				/* Ensure it doesn't overflow in portrait */
+				width: 100%;
+				height: 100%;
+			}
+
+			#canvas {
+				display: block;
+				border-radius: 12px;
+				border: 2px solid rgba(255, 255, 255, 0.15);
+				box-shadow: 0 0 40px rgba(100, 200, 255, 0.2);
+				/* Fill available space, maintain 7:4 aspect ratio */
+				width: 100%;
+				height: 100%;
+				object-fit: contain;
+				max-width: 100%;
+				max-height: 100%;
+				/* CSS aspect-ratio lets the browser handle sizing */
+				aspect-ratio: 700 / 400;
+			}
+
+			/* In portrait, canvas height is constrained by the column layout */
+			@media (orientation: portrait) {
+				#canvas {
+					/* Let width drive size since we're in a column */
+					width: 100%;
+					height: auto;
+				}
+			}
+
+			#bottom-bar {
+				font-size: 11px;
+				opacity: 0.4;
+				text-align: center;
+				flex-shrink: 0;
+				height: 16px;
+				line-height: 16px;
+			}
+
+			/* ─── Start / game-over overlay ─── */
+			#overlay {
+				position: absolute;
+				inset: 0;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				background: rgba(10, 22, 40, 0.91);
+				border-radius: 10px;
+				gap: 10px;
+				z-index: 20; /* above touch-overlay (z-index: 5) */
+			}
+			#overlay.hidden {
+				display: none;
+			}
+
+			.overlay-title {
+				font-family: 'Fredoka One', cursive;
+				font-size: 42px;
+				color: #7ee8ff;
+				text-shadow: 0 0 30px rgba(126, 232, 255, 0.5);
+				animation: titleBob 2s ease-in-out infinite;
+			}
+			@keyframes titleBob {
+				0%,
+				100% {
+					transform: translateY(0);
+				}
+				50% {
+					transform: translateY(-6px);
+				}
+			}
+
+			/* Smaller overlay text on small screens */
+			@media (max-width: 480px), (max-height: 380px) {
+				.overlay-title {
+					font-size: 28px;
+				}
+				.overlay-sub {
+					font-size: 13px !important;
+				}
+				.play-btn {
+					font-size: 18px !important;
+					padding: 8px 32px !important;
+				}
+				.fish-row {
+					font-size: 18px !important;
+				}
+			}
+
+			.overlay-sub {
+				font-size: 14px;
+				opacity: 0.8;
+				max-width: 240px;
+				text-align: center;
+				line-height: 1.4;
+			}
+
+			.play-btn {
+				background: linear-gradient(135deg, #7ee8ff, #4ab8e8);
+				color: #0a1628;
+				border: none;
+				border-radius: 50px;
+				padding: 10px 38px;
+				font-family: 'Fredoka One', cursive;
+				font-size: 20px;
+				cursor: pointer;
+				transition:
+					transform 0.15s,
+					box-shadow 0.15s;
+				box-shadow: 0 4px 20px rgba(126, 232, 255, 0.4);
+			}
+			.play-btn:hover {
+				transform: scale(1.07);
+				box-shadow: 0 6px 30px rgba(126, 232, 255, 0.6);
+			}
+			.play-btn:active {
+				transform: scale(0.97);
+			}
+
+			.fish-row {
+				display: flex;
+				gap: 6px;
+				font-size: 22px;
+			}
+
+			/* ─── Touch overlay (JS-positioned over canvas) ─── */
+			#touch-overlay {
+				position: absolute;
+				pointer-events: none;
+				border-radius: 10px;
+				overflow: hidden;
+				z-index: 5;
+				touch-action: none;
+			}
+			#touch-overlay.active {
+				pointer-events: auto;
+				cursor: pointer;
+			}
+
+			.touch-ripple {
+				position: absolute;
+				width: 60px;
+				height: 60px;
+				margin: -30px 0 0 -30px;
+				border-radius: 50%;
+				background: rgba(255, 255, 255, 0.22);
+				animation: ripple 0.45s ease-out forwards;
+				pointer-events: none;
+			}
+			@keyframes ripple {
+				from {
+					transform: scale(0.2);
+					opacity: 1;
+				}
+				to {
+					transform: scale(2.2);
+					opacity: 0;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<div id="root">
+			<div id="game-layout">
+				<div id="hud">
+					<div class="hud-box">
+						<div class="hud-label">Score</div>
+						<div class="hud-value" id="score-display">0</div>
+					</div>
+					<div class="hud-box">
+						<div class="hud-label">Best</div>
+						<div class="hud-value" id="best-display">0</div>
+					</div>
+					<div class="hud-box">
+						<div class="hud-label">Stars</div>
+						<div class="hud-value" id="stars-display">0 ⭐</div>
+					</div>
+					<div class="hud-box">
+						<div class="hud-label">Lives</div>
+						<div class="hud-value" id="lives-display">❤️❤️❤️</div>
+					</div>
+				</div>
+
+				<div id="canvas-area">
+					<canvas id="canvas" width="700" height="400"></canvas>
+					<div id="bottom-bar">
+						<span id="keyboard-hint">Arrow keys · Avoid obstacles · Collect ⭐</span>
+						<span id="touch-hint" style="display: none"
+							>Tap above/below Pingu to steer</span
+						>
+					</div>
+					<!-- Touch overlay: only active during gameplay, no pointer-events otherwise -->
+					<div id="touch-overlay"></div>
+					<!-- Start / game-over overlay: sits directly in canvas-area, always clickable -->
+					<div id="overlay">
+						<div class="fish-row">⭐ 🐧 ⭐</div>
+						<div class="overlay-title">Penguin Glide!</div>
+						<div class="overlay-sub" id="overlay-sub">
+							Help Pingu glide across the ice, collect ⭐ stars and dodge obstacles!
+						</div>
+						<button class="play-btn" onclick="startGame()">Let's Go! 🐧</button>
+						<div id="final-score" style="font-size: 15px; opacity: 0.8"></div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<script>
+			const canvas = document.getElementById('canvas');
+			const ctx = canvas.getContext('2d');
+			const W = canvas.width,
+				H = canvas.height;
+
+			// ─── State ─────────────────────────────────────────────────────────────────
+			let penguin,
+				obstacles,
+				collectibles,
+				particles,
+				snowflakes,
+				distance,
+				score,
+				starsCollected,
+				bestScore,
+				gameRunning,
+				animId;
+			let bgOffset = 0,
+				speed,
+				speedTimer;
+			const keys = {};
+			let hitFlash = 0,
+				shakeMag = 0;
+
+			// ─── Init ──────────────────────────────────────────────────────────────────
+			bestScore = 0;
+
+			function initSnow() {
+				snowflakes = Array.from({ length: 40 }, () => ({
+					x: Math.random() * W,
+					y: Math.random() * H,
+					r: 1 + Math.random() * 2,
+					dx: -0.3 - Math.random() * 0.4,
+					dy: 0.3 + Math.random() * 0.5,
+					alpha: 0.3 + Math.random() * 0.5,
+				}));
+			}
+
+			// eslint-disable-next-line no-unused-vars -- referenced from inline onclick= in HTML
+			function startGame() {
+				document.getElementById('overlay').classList.add('hidden');
+				score = 0;
+				distance = 0;
+				speed = 1.8;
+				speedTimer = 0;
+				hitFlash = 0;
+				shakeMag = 0;
+
+				penguin = {
+					x: 120,
+					y: H / 2,
+					vy: 0,
+					vx: 0,
+					w: 38,
+					h: 48,
+					wobble: 0,
+					lives: 3,
+					invincible: 0,
+					squish: 1,
+				};
+
+				obstacles = [];
+				collectibles = [];
+				starsCollected = 0;
+				particles = [];
+				spawnTimer = 0;
+				starSpawnTimer = 0;
+				lastTime = 0;
+				initSnow();
+				gameRunning = true;
+				activateTouchZones();
+				cancelAnimationFrame(animId);
+				loop();
+			}
+
+			// ─── Collectible (star) spawn ──────────────────────────────────────────────
+			let starSpawnTimer = 0;
+			function spawnStar() {
+				const margin = 40;
+				collectibles.push({
+					x: W + 30,
+					y: margin + Math.random() * (H - margin * 2),
+					r: 14,
+					spin: Math.random() * Math.PI * 2,
+					pulse: Math.random() * Math.PI * 2,
+					collected: false,
+				});
+			}
+
+			function drawStar(cx, cy, outerR, innerR, points, spin) {
+				ctx.beginPath();
+				for (let i = 0; i < points * 2; i++) {
+					const angle = (i * Math.PI) / points + spin;
+					const r = i % 2 === 0 ? outerR : innerR;
+					i === 0
+						? ctx.moveTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r)
+						: ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+				}
+				ctx.closePath();
+			}
+
+			function drawCollectibles() {
+				collectibles.forEach((s) => {
+					const pulse = 1 + Math.sin(s.pulse) * 0.12;
+					ctx.save();
+					ctx.translate(s.x, s.y);
+
+					// Glow
+					ctx.save();
+					ctx.globalAlpha = 0.3;
+					const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, s.r * 2.2 * pulse);
+					glow.addColorStop(0, '#ffe84d');
+					glow.addColorStop(1, 'transparent');
+					ctx.fillStyle = glow;
+					ctx.beginPath();
+					ctx.arc(0, 0, s.r * 2.2 * pulse, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.restore();
+
+					// Star body
+					drawStar(0, 0, s.r * pulse, s.r * 0.42 * pulse, 5, s.spin);
+					const starGrad = ctx.createRadialGradient(-s.r * 0.2, -s.r * 0.2, 0, 0, 0, s.r);
+					starGrad.addColorStop(0, '#fff9aa');
+					starGrad.addColorStop(0.5, '#ffe033');
+					starGrad.addColorStop(1, '#ffa500');
+					ctx.fillStyle = starGrad;
+					ctx.fill();
+					ctx.strokeStyle = '#cc7700';
+					ctx.lineWidth = 1.5;
+					ctx.stroke();
+
+					// Shine dot
+					ctx.beginPath();
+					ctx.arc(-s.r * 0.2, -s.r * 0.25, s.r * 0.18, 0, Math.PI * 2);
+					ctx.fillStyle = 'rgba(255,255,255,0.8)';
+					ctx.fill();
+
+					ctx.restore();
+				});
+			}
+
+			// ─── Obstacle spawn ────────────────────────────────────────────────────────
+			let spawnTimer = 0;
+			function spawnObstacle() {
+				const roll = Math.random();
+				const type = roll < 0.5 ? 'rock' : 'crack';
+
+				const margin = 50;
+				const y = margin + Math.random() * (H - margin * 2);
+				const size = 20 + Math.random() * 20;
+
+				obstacles.push({ type, x: W + 40, y, size, wobble: Math.random() * Math.PI * 2 });
+			}
+
+			// ─── Particles ─────────────────────────────────────────────────────────────
+			function burst(x, y, color, count = 12) {
+				for (let i = 0; i < count; i++) {
+					const angle = Math.random() * Math.PI * 2;
+					const spd = 2 + Math.random() * 4;
+					particles.push({
+						x,
+						y,
+						vx: Math.cos(angle) * spd,
+						vy: Math.sin(angle) * spd,
+						life: 1,
+						decay: 0.03 + Math.random() * 0.03,
+						r: 3 + Math.random() * 5,
+						color,
+					});
+				}
+			}
+
+			function starBurst(x, y) {
+				const colors = ['#ffe066', '#ff9f43', '#ff6b81', '#fff'];
+				for (let i = 0; i < 20; i++) {
+					const angle = (i / 20) * Math.PI * 2;
+					const spd = 3 + Math.random() * 5;
+					particles.push({
+						x,
+						y,
+						vx: Math.cos(angle) * spd,
+						vy: Math.sin(angle) * spd,
+						life: 1,
+						decay: 0.02 + Math.random() * 0.02,
+						r: 4 + Math.random() * 6,
+						color: colors[Math.floor(Math.random() * colors.length)],
+					});
+				}
+			}
+
+			// ─── Draw helpers ─────────────────────────────────────────────────────────
+			function drawBackground() {
+				// Full ice surface — no sky
+				const iceGrad = ctx.createLinearGradient(0, 0, 0, H);
+				iceGrad.addColorStop(0, '#ceeeff');
+				iceGrad.addColorStop(0.4, '#dff4ff');
+				iceGrad.addColorStop(1, '#b0d8f5');
+				ctx.fillStyle = iceGrad;
+				ctx.fillRect(0, 0, W, H);
+
+				// Subtle ice depth lines scrolling horizontally
+				ctx.save();
+				ctx.globalAlpha = 0.08;
+				ctx.strokeStyle = '#88c8e8';
+				ctx.lineWidth = 1;
+				for (let i = 0; i < 12; i++) {
+					const yy = 30 + i * (H / 12);
+					ctx.beginPath();
+					ctx.moveTo(0, yy);
+					ctx.lineTo(W, yy);
+					ctx.stroke();
+				}
+				ctx.restore();
+
+				// Scrolling shimmer patches
+				ctx.save();
+				ctx.globalAlpha = 0.12;
+				for (let i = 0; i < 6; i++) {
+					const x = ((bgOffset * 0.5 + i * 130) % (W + 160)) - 80;
+					const y = 40 + i * 55;
+					const shimGrad = ctx.createRadialGradient(x, y, 0, x, y, 80);
+					shimGrad.addColorStop(0, '#ffffff');
+					shimGrad.addColorStop(1, 'transparent');
+					ctx.fillStyle = shimGrad;
+					ctx.fillRect(x - 80, y - 40, 160, 80);
+				}
+				ctx.restore();
+
+				// Ice crack texture lines (decorative, thin, static-ish)
+				ctx.save();
+				ctx.globalAlpha = 0.06;
+				ctx.strokeStyle = '#5599bb';
+				ctx.lineWidth = 1;
+				for (let i = 0; i < 5; i++) {
+					const x = ((bgOffset * 0.3 + i * 160) % (W + 200)) - 100;
+					ctx.beginPath();
+					ctx.moveTo(x, 0);
+					ctx.lineTo(x + 30, H * 0.4);
+					ctx.lineTo(x - 10, H * 0.7);
+					ctx.lineTo(x + 20, H);
+					ctx.stroke();
+				}
+				ctx.restore();
+			}
+
+			function drawSnow() {
+				ctx.save();
+				snowflakes.forEach((s) => {
+					ctx.globalAlpha = s.alpha;
+					ctx.fillStyle = '#fff';
+					ctx.beginPath();
+					ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+					ctx.fill();
+				});
+				ctx.restore();
+			}
+
+			function drawPenguin(p) {
+				ctx.save();
+				const cx = p.x,
+					cy = p.y;
+
+				// Invincibility blink
+				if (p.invincible > 0 && Math.floor(p.invincible / 5) % 2 === 0) {
+					ctx.restore();
+					return;
+				}
+
+				// Belly-slide: penguin is horizontal, facing right, lying on its tummy
+				// Gentle tilt based on vertical velocity
+				const tilt = Math.max(-0.35, Math.min(0.35, penguin.vy * 0.06));
+				// Subtle bob
+				const bob = Math.sin(p.wobble * 1.5) * 1.5;
+
+				const squishX = p.squish; // squish along length on hit
+				const squishY = 2 - p.squish; // puff up height
+
+				ctx.translate(cx, cy + bob);
+				ctx.rotate(tilt);
+				ctx.scale(squishX, squishY);
+
+				// Shadow underneath
+				ctx.save();
+				ctx.globalAlpha = 0.15;
+				ctx.beginPath();
+				ctx.ellipse(0, 12, 36, 7, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#003366';
+				ctx.fill();
+				ctx.restore();
+
+				// ── Main body (horizontal egg/torpedo shape) ──
+				// Black back / top
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 38, 16, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#1a1a2e';
+				ctx.fill();
+
+				// White belly stripe (lighter underside)
+				ctx.beginPath();
+				ctx.ellipse(2, 5, 30, 10, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#eef5ff';
+				ctx.fill();
+
+				// ── Feet sticking out behind / below ──
+				const flapAmt = Math.sin(p.wobble * 3) * 6; // little kick
+				// Left foot
+				ctx.save();
+				ctx.translate(-24, 10);
+				ctx.rotate(0.2 + flapAmt * 0.04);
+				ctx.fillStyle = '#ff9f43';
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2);
+				ctx.fill();
+				// webbing lines
+				ctx.strokeStyle = '#cc7a2a';
+				ctx.lineWidth = 1;
+				for (let fi = -1; fi <= 1; fi++) {
+					ctx.beginPath();
+					ctx.moveTo(0, 0);
+					ctx.lineTo(fi * 6 - 6, -7);
+					ctx.stroke();
+				}
+				ctx.restore();
+				// Right foot
+				ctx.save();
+				ctx.translate(-20, 10);
+				ctx.rotate(-0.2 - flapAmt * 0.04);
+				ctx.fillStyle = '#ff9f43';
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 12, 6, 0, 0, Math.PI * 2);
+				ctx.fill();
+				ctx.strokeStyle = '#cc7a2a';
+				ctx.lineWidth = 1;
+				for (let fi = -1; fi <= 1; fi++) {
+					ctx.beginPath();
+					ctx.moveTo(0, 0);
+					ctx.lineTo(fi * 6 - 6, -7);
+					ctx.stroke();
+				}
+				ctx.restore();
+
+				// ── Wings swept back from mid-body (positioned at body center, angling rearward) ──
+				const wingWave = Math.sin(p.wobble * 2) * 4;
+				// Top wing — rooted at body center, sweeping back and upward
+				ctx.save();
+				ctx.translate(8, 0); // forward of center
+				ctx.rotate(-0.55 - wingWave * 0.04);
+				ctx.beginPath();
+				ctx.ellipse(-12, 0, 24, 7, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#111122';
+				ctx.fill();
+				ctx.beginPath();
+				ctx.ellipse(-22, 0, 9, 4.5, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#2a2a44';
+				ctx.fill();
+				ctx.restore();
+				// Bottom wing — mirror
+				ctx.save();
+				ctx.translate(8, 0);
+				ctx.rotate(0.55 + wingWave * 0.04);
+				ctx.beginPath();
+				ctx.ellipse(-12, 0, 24, 7, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#111122';
+				ctx.fill();
+				ctx.beginPath();
+				ctx.ellipse(-22, 0, 9, 4.5, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#2a2a44';
+				ctx.fill();
+				ctx.restore();
+
+				// ── Head (right side, facing forward) ──
+				ctx.beginPath();
+				ctx.ellipse(36, -2, 18, 16, 0.1, 0, Math.PI * 2);
+				ctx.fillStyle = '#1a1a2e';
+				ctx.fill();
+
+				// White face patch
+				ctx.beginPath();
+				ctx.ellipse(40, 1, 11, 10, 0.1, 0, Math.PI * 2);
+				ctx.fillStyle = '#eef5ff';
+				ctx.fill();
+
+				// Eye
+				ctx.beginPath();
+				ctx.arc(44, -4, 5, 0, Math.PI * 2);
+				ctx.fillStyle = '#fff';
+				ctx.fill();
+				ctx.beginPath();
+				ctx.arc(45, -4, 3, 0, Math.PI * 2);
+				ctx.fillStyle = '#111';
+				ctx.fill();
+				// shine
+				ctx.beginPath();
+				ctx.arc(46, -5, 1.2, 0, Math.PI * 2);
+				ctx.fillStyle = '#fff';
+				ctx.fill();
+
+				// Rosy cheek
+				ctx.save();
+				ctx.globalAlpha = 0.45;
+				ctx.beginPath();
+				ctx.ellipse(44, 2, 5, 3.5, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#ff9fa8';
+				ctx.fill();
+				ctx.restore();
+
+				// Beak pointing right
+				ctx.beginPath();
+				ctx.moveTo(52, -3);
+				ctx.lineTo(62, 0);
+				ctx.lineTo(52, 3);
+				ctx.closePath();
+				ctx.fillStyle = '#ff9f43';
+				ctx.fill();
+
+				// ── Scarf trailing behind ──
+				ctx.save();
+				ctx.translate(20, -3);
+				// knot
+				ctx.beginPath();
+				ctx.ellipse(0, 0, 7, 7, 0, 0, Math.PI * 2);
+				ctx.fillStyle = '#ff6b81';
+				ctx.fill();
+				// tail that flaps in the wind
+				const scarfWave = Math.sin(p.wobble * 2.5) * 4;
+				ctx.beginPath();
+				ctx.moveTo(-4, 4);
+				ctx.bezierCurveTo(-10, 14 + scarfWave, -20, 10, -30, 18 + scarfWave);
+				ctx.lineWidth = 6;
+				ctx.strokeStyle = '#ff6b81';
+				ctx.lineCap = 'round';
+				ctx.stroke();
+				ctx.restore();
+
+				ctx.restore();
+			}
+
+			function drawObstacle(obs) {
+				ctx.save();
+				ctx.translate(obs.x, obs.y);
+
+				if (obs.type === 'rock') {
+					const w = obs.size * 0.9;
+					const h = obs.size * 0.7;
+					// Main rock body — irregular-ish by rotating slightly
+					ctx.save();
+					ctx.rotate(obs.wobble * 0.15);
+					ctx.beginPath();
+					ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+					const rg = ctx.createRadialGradient(-w * 0.3, -h * 0.3, 1, 0, 0, w);
+					rg.addColorStop(0, '#8a95a3');
+					rg.addColorStop(0.6, '#556070');
+					rg.addColorStop(1, '#3a4550');
+					ctx.fillStyle = rg;
+					ctx.fill();
+					ctx.strokeStyle = '#2a333c';
+					ctx.lineWidth = 2;
+					ctx.stroke();
+					ctx.restore();
+
+					// Snow cap on top
+					ctx.beginPath();
+					ctx.ellipse(0, -h * 0.65, w * 0.55, h * 0.32, 0, 0, Math.PI * 2);
+					ctx.fillStyle = '#dff0ff';
+					ctx.fill();
+
+					// Surface cracks — menacing, not cute
+					ctx.strokeStyle = '#2a333c';
+					ctx.lineWidth = 1.2;
+					ctx.beginPath();
+					ctx.moveTo(-w * 0.1, -h * 0.2);
+					ctx.lineTo(w * 0.05, h * 0.1);
+					ctx.lineTo(-w * 0.05, h * 0.35);
+					ctx.stroke();
+					ctx.beginPath();
+					ctx.moveTo(w * 0.2, -h * 0.1);
+					ctx.lineTo(w * 0.35, h * 0.25);
+					ctx.stroke();
+
+					// Highlight glint (top-left)
+					ctx.save();
+					ctx.globalAlpha = 0.25;
+					ctx.beginPath();
+					ctx.ellipse(-w * 0.28, -h * 0.3, w * 0.18, h * 0.12, -0.5, 0, Math.PI * 2);
+					ctx.fillStyle = '#fff';
+					ctx.fill();
+					ctx.restore();
+				} else if (obs.type === 'crack') {
+					// Ice crack
+					const len = obs.size * 1.8;
+					ctx.strokeStyle = '#5599cc';
+					ctx.lineWidth = 3;
+					ctx.shadowColor = '#88ccff';
+					ctx.shadowBlur = 8;
+					ctx.beginPath();
+					ctx.moveTo(-len / 2, 0);
+					// zigzag
+					for (let i = 0; i < 5; i++) {
+						const px = -len / 2 + (i + 1) * (len / 6);
+						const py = (i % 2 === 0 ? -1 : 1) * (obs.size * 0.4);
+						ctx.lineTo(px, py);
+					}
+					ctx.lineTo(len / 2, 0);
+					ctx.stroke();
+					ctx.lineWidth = 1;
+					ctx.strokeStyle = '#aaddff';
+					ctx.stroke();
+					ctx.shadowBlur = 0;
+
+					// Danger spikes
+					ctx.fillStyle = '#88ccff';
+					for (let i = 0; i < 3; i++) {
+						ctx.beginPath();
+						const sx = -obs.size * 0.4 + i * obs.size * 0.4;
+						ctx.moveTo(sx, -8);
+						ctx.lineTo(sx - 5, 8);
+						ctx.lineTo(sx + 5, 8);
+						ctx.closePath();
+						ctx.fill();
+					}
+				}
+
+				ctx.restore();
+			}
+
+			function drawParticles() {
+				particles.forEach((p) => {
+					ctx.save();
+					ctx.globalAlpha = p.life;
+					ctx.fillStyle = p.color;
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.restore();
+				});
+			}
+
+			function drawHitFlash() {
+				if (hitFlash > 0) {
+					ctx.save();
+					ctx.globalAlpha = hitFlash * 0.35;
+					ctx.fillStyle = '#ff4466';
+					ctx.fillRect(0, 0, W, H);
+					ctx.restore();
+				}
+			}
+
+			function drawIcePath() {
+				// Glide trail behind penguin
+				ctx.save();
+				ctx.globalAlpha = 0.18;
+				ctx.strokeStyle = '#fff';
+				ctx.lineWidth = 1.5;
+				ctx.setLineDash([6, 10]);
+				ctx.beginPath();
+				ctx.moveTo(penguin.x - 60, penguin.y + 18);
+				ctx.lineTo(penguin.x - 10, penguin.y + 18);
+				ctx.moveTo(penguin.x - 60, penguin.y + 24);
+				ctx.lineTo(penguin.x - 10, penguin.y + 24);
+				ctx.stroke();
+				ctx.restore();
+			}
+
+			// ─── Collision ─────────────────────────────────────────────────────────────
+			function checkCollision(p, obs) {
+				const dx = p.x - obs.x;
+				const dy = p.y - obs.y;
+				const hitR = obs.type === 'crack' ? obs.size * 0.9 : obs.size * 0.7;
+				return Math.sqrt(dx * dx + dy * dy) < hitR + 16;
+			}
+
+			// ─── Game Over ─────────────────────────────────────────────────────────────
+			function gameOver() {
+				gameRunning = false;
+				deactivateTouchZones();
+				keys['ArrowUp'] = false;
+				keys['ArrowDown'] = false;
+				if (score > bestScore) bestScore = score;
+				document.getElementById('best-display').textContent = bestScore;
+
+				const overlay = document.getElementById('overlay');
+				overlay.classList.remove('hidden');
+				const intDist = Math.floor(distance);
+				document.getElementById('overlay-sub').textContent =
+					`${intDist}m glided · ${starsCollected} ⭐ · ${score} pts 🥶`;
+				document.getElementById('play-btn').textContent = 'Play Again! 🐧';
+				document.getElementById('final-score').textContent =
+					score >= bestScore ? '🌟 New Best!' : `Best: ${bestScore} pts`;
+				starBurst(W / 2, H / 2);
+			}
+
+			// ─── Main Loop ─────────────────────────────────────────────────────────────
+			let lastTime = 0;
+			function loop(ts = 0) {
+				const dt = lastTime === 0 ? 1 : Math.min((ts - lastTime) / 16, 3);
+				lastTime = ts;
+
+				if (!gameRunning) return;
+				animId = requestAnimationFrame(loop);
+
+				// Speed ramp — gentle at first, slowly increases
+				speedTimer += dt;
+				if (speedTimer > 240) {
+					speed = Math.min(speed + 0.2, 8);
+					speedTimer = 0;
+				}
+
+				// Update penguin
+				const ACCEL = 0.35,
+					FRICTION = 0.88,
+					MAX_SPD = 4.5;
+				if (keys['ArrowUp'] || keys['w']) penguin.vy -= ACCEL;
+				if (keys['ArrowDown'] || keys['s']) penguin.vy += ACCEL;
+				if (keys['ArrowLeft'] || keys['a']) penguin.vx -= ACCEL * 0.5;
+				if (keys['ArrowRight'] || keys['d']) penguin.vx += ACCEL * 0.5;
+
+				penguin.vx *= FRICTION;
+				penguin.vy *= FRICTION;
+				penguin.vx = Math.max(-MAX_SPD * 0.5, Math.min(MAX_SPD * 0.5, penguin.vx));
+				penguin.vy = Math.max(-MAX_SPD, Math.min(MAX_SPD, penguin.vy));
+
+				penguin.x += penguin.vx * dt;
+				penguin.y += penguin.vy * dt;
+
+				// Clamp to full ice surface
+				penguin.x = Math.max(40, Math.min(W - 200, penguin.x));
+				penguin.y = Math.max(30, Math.min(H - 30, penguin.y));
+
+				penguin.wobble += 0.1 * dt;
+				if (penguin.squish !== 1) {
+					penguin.squish += (1 - penguin.squish) * 0.15;
+					if (Math.abs(penguin.squish - 1) < 0.01) penguin.squish = 1;
+				}
+				if (penguin.invincible > 0) penguin.invincible -= dt;
+
+				// Spawn obstacles — starts slow, tightens with score
+				spawnTimer += dt;
+				const spawnInterval = Math.max(60, 200 - score * 0.12);
+				if (spawnTimer > spawnInterval) {
+					spawnObstacle();
+					spawnTimer = 0;
+				}
+
+				// Spawn stars — generous frequency
+				starSpawnTimer += dt;
+				const starInterval = Math.max(90, 180 - score * 0.05);
+				if (starSpawnTimer > starInterval) {
+					spawnStar();
+					starSpawnTimer = 0;
+				}
+
+				// Update obstacles
+				obstacles.forEach((o) => {
+					o.x -= speed * dt;
+					o.wobble += 0.04 * dt;
+				});
+				obstacles = obstacles.filter((o) => o.x > -80);
+
+				// Update collectibles
+				collectibles.forEach((s) => {
+					s.x -= speed * dt;
+					s.spin += 0.04 * dt;
+					s.pulse += 0.08 * dt;
+				});
+				collectibles = collectibles.filter((s) => s.x > -40);
+
+				// Collect stars
+				collectibles = collectibles.filter((s) => {
+					const dx = penguin.x - s.x,
+						dy = penguin.y - s.y;
+					if (Math.sqrt(dx * dx + dy * dy) < s.r + 18) {
+						starsCollected++;
+						score += 15; // each star = 15 pts (≈ 15m worth of distance)
+						burst(s.x, s.y, '#ffe033', 14);
+						burst(s.x, s.y, '#fff', 6);
+						return false;
+					}
+					return true;
+				});
+
+				// Collisions
+				if (penguin.invincible <= 0) {
+					for (const obs of obstacles) {
+						if (checkCollision(penguin, obs)) {
+							penguin.lives--;
+							penguin.invincible = 90;
+							penguin.squish = 0.5;
+							hitFlash = 1;
+							shakeMag = 10;
+							burst(penguin.x, penguin.y, '#ff6b81', 16);
+							burst(obs.x, obs.y, '#aaddff', 10);
+							obstacles = obstacles.filter((o) => o !== obs);
+
+							if (penguin.lives <= 0) {
+								starBurst(penguin.x, penguin.y);
+								setTimeout(gameOver, 400);
+								gameRunning = false;
+							}
+							break;
+						}
+					}
+				}
+
+				// Update particles
+				particles.forEach((p) => {
+					p.x += p.vx * dt;
+					p.y += p.vy * dt;
+					p.vy += 0.1 * dt;
+					p.life -= p.decay * dt;
+				});
+				particles = particles.filter((p) => p.life > 0);
+
+				// Update snowflakes
+				snowflakes.forEach((s) => {
+					s.x += (s.dx - speed * 0.2) * dt;
+					s.y += s.dy * dt;
+					if (s.x < -5) {
+						s.x = W + 5;
+						s.y = Math.random() * H;
+					}
+					if (s.y > H + 5) {
+						s.y = -5;
+						s.x = Math.random() * W;
+					}
+				});
+
+				// Distance + score (score = distance metres + 15pts per star)
+				distance += speed * 0.02 * dt;
+				score = Math.floor(distance) + starsCollected * 15;
+				if (score > bestScore) bestScore = score;
+				if (hitFlash > 0) hitFlash -= 0.05 * dt;
+				if (shakeMag > 0) shakeMag -= 0.8 * dt;
+				bgOffset += speed * dt;
+
+				// Draw
+				ctx.save();
+				if (shakeMag > 1) {
+					ctx.translate((Math.random() - 0.5) * shakeMag, (Math.random() - 0.5) * shakeMag);
+				}
+
+				drawBackground();
+				drawSnow();
+				drawIcePath();
+
+				drawCollectibles();
+				obstacles.forEach(drawObstacle);
+				drawPenguin(penguin);
+				drawParticles();
+				drawHitFlash();
+
+				ctx.restore();
+
+				// HUD
+				document.getElementById('score-display').textContent = score;
+				document.getElementById('best-display').textContent = bestScore;
+				document.getElementById('stars-display').textContent = starsCollected + ' ⭐';
+				if (penguin)
+					document.getElementById('lives-display').textContent =
+						'❤️'.repeat(penguin.lives) + '🖤'.repeat(3 - penguin.lives);
+			}
+
+			// ─── Input ─────────────────────────────────────────────────────────────────
+			window.addEventListener('keydown', (e) => {
+				keys[e.key] = true;
+				if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
+			});
+			window.addEventListener('keyup', (e) => (keys[e.key] = false));
+
+			// ─── Touch controls ────────────────────────────────────────────────────────
+			const touchOverlay = document.getElementById('touch-overlay');
+
+			// Show touch hint on touch-capable devices
+			if (window.matchMedia('(pointer: coarse)').matches) {
+				document.getElementById('touch-hint').style.display = 'inline';
+				document.getElementById('keyboard-hint').style.display = 'none';
+			}
+
+			// Keep touch-overlay perfectly sized and positioned over the canvas element
+			function syncOverlayToCanvas() {
+				const cr = canvas.getBoundingClientRect();
+				const ar = document.getElementById('canvas-area').getBoundingClientRect();
+				touchOverlay.style.left = cr.left - ar.left + 'px';
+				touchOverlay.style.top = cr.top - ar.top + 'px';
+				touchOverlay.style.width = cr.width + 'px';
+				touchOverlay.style.height = cr.height + 'px';
+			}
+			const ro = new ResizeObserver(syncOverlayToCanvas);
+			ro.observe(canvas);
+			window.addEventListener('resize', syncOverlayToCanvas);
+			// Run after layout settles
+			requestAnimationFrame(syncOverlayToCanvas);
+
+			function activateTouchZones() {
+				touchOverlay.classList.add('active');
+			}
+			function deactivateTouchZones() {
+				touchOverlay.classList.remove('active');
+				keys['ArrowUp'] = false;
+				keys['ArrowDown'] = false;
+			}
+
+			// Convert a clientY touch position to canvas-space Y
+			function clientYToCanvasY(clientY) {
+				const rect = canvas.getBoundingClientRect();
+				const scaleY = H / rect.height;
+				return (clientY - rect.top) * scaleY;
+			}
+
+			// Show ripple feedback at touch point
+			function spawnRipple(clientX, clientY) {
+				const rect = touchOverlay.getBoundingClientRect();
+				const ripple = document.createElement('div');
+				ripple.className = 'touch-ripple';
+				ripple.style.left = clientX - rect.left + 'px';
+				ripple.style.top = clientY - rect.top + 'px';
+				touchOverlay.appendChild(ripple);
+				ripple.addEventListener('animationend', () => ripple.remove());
+			}
+
+			// Track active touches so we can hold direction while finger is down
+			const activeTouches = new Map(); // identifier → 'up' | 'down'
+
+			function updateDirectionFromTouches() {
+				let wantsUp = false,
+					wantsDown = false;
+				for (const dir of activeTouches.values()) {
+					if (dir === 'up') wantsUp = true;
+					if (dir === 'down') wantsDown = true;
+				}
+				keys['ArrowUp'] = wantsUp;
+				keys['ArrowDown'] = wantsDown;
+			}
+
+			touchOverlay.addEventListener(
+				'touchstart',
+				(e) => {
+					if (!gameRunning) return;
+					e.preventDefault();
+					for (const t of e.changedTouches) {
+						const canvasY = clientYToCanvasY(t.clientY);
+						// Compare to penguin's current canvas Y
+						const penguinCanvasY = penguin ? penguin.y : H / 2;
+						const dir = canvasY < penguinCanvasY ? 'up' : 'down';
+						activeTouches.set(t.identifier, dir);
+						spawnRipple(t.clientX, t.clientY);
+					}
+					updateDirectionFromTouches();
+				},
+				{ passive: false },
+			);
+
+			touchOverlay.addEventListener(
+				'touchmove',
+				(e) => {
+					if (!gameRunning) return;
+					e.preventDefault();
+					// Update direction live as finger moves
+					for (const t of e.changedTouches) {
+						if (!activeTouches.has(t.identifier)) continue;
+						const canvasY = clientYToCanvasY(t.clientY);
+						const penguinCanvasY = penguin ? penguin.y : H / 2;
+						activeTouches.set(t.identifier, canvasY < penguinCanvasY ? 'up' : 'down');
+					}
+					updateDirectionFromTouches();
+				},
+				{ passive: false },
+			);
+
+			touchOverlay.addEventListener(
+				'touchend',
+				(e) => {
+					for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+					updateDirectionFromTouches();
+				},
+				{ passive: false },
+			);
+
+			touchOverlay.addEventListener(
+				'touchcancel',
+				(e) => {
+					for (const t of e.changedTouches) activeTouches.delete(t.identifier);
+					updateDirectionFromTouches();
+				},
+				{ passive: false },
+			);
+
+			// Mouse fallback for desktop testing
+			let mouseHeld = false;
+			touchOverlay.addEventListener('mousedown', (e) => {
+				if (!gameRunning) return;
+				mouseHeld = true;
+				const canvasY = clientYToCanvasY(e.clientY);
+				const penguinCanvasY = penguin ? penguin.y : H / 2;
+				keys[canvasY < penguinCanvasY ? 'ArrowUp' : 'ArrowDown'] = true;
+			});
+			window.addEventListener('mousemove', (e) => {
+				if (!mouseHeld || !gameRunning) return;
+				keys['ArrowUp'] = false;
+				keys['ArrowDown'] = false;
+				const canvasY = clientYToCanvasY(e.clientY);
+				const penguinCanvasY = penguin ? penguin.y : H / 2;
+				keys[canvasY < penguinCanvasY ? 'ArrowUp' : 'ArrowDown'] = true;
+			});
+			window.addEventListener('mouseup', () => {
+				mouseHeld = false;
+				keys['ArrowUp'] = false;
+				keys['ArrowDown'] = false;
+			});
+
+			// Draw static start screen
+			initSnow();
+			(function staticDraw() {
+				if (gameRunning) return;
+				requestAnimationFrame(staticDraw);
+				bgOffset += 0.5;
+				snowflakes.forEach((s) => {
+					s.x += s.dx;
+					s.y += s.dy;
+					if (s.x < -5) {
+						s.x = W + 5;
+						s.y = Math.random() * H;
+					}
+					if (s.y > H + 5) {
+						s.y = -5;
+						s.x = Math.random() * W;
+					}
+				});
+				drawBackground();
+				drawSnow();
+			})();
+		</script>
+		<script>
+			if (
+				'serviceWorker' in navigator &&
+				location.hostname !== 'localhost' &&
+				location.hostname !== '127.0.0.1'
+			) {
+				navigator.serviceWorker.register('./sw.js').catch(() => {});
+			}
+		</script>
+	</body>
+</html>

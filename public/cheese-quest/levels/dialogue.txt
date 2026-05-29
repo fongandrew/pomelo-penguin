@@ -1,0 +1,89 @@
+# Dialogue lines for Bousey (and future characters). Each [key] block has a
+# `> name` speaker line followed by one chunk per non-blank line. Blank lines
+# end an entry.
+
+[intro]
+> bousey
+Lobstery, Raccoon stole all my cheese!
+He hid it in containers across the ocean.
+Watch out for the jellyfish — slow, but they sting.
+You're going to bring it back. Got it?
+
+[cheese_pickup]
+> bousey
+~~~
+Yum. Cheddar forever.
+~~~
+Brie-licious!
+~~~
+You da fella with the Mozzarella.
+~~~
+You're getting Gouda at this!
+~~~
+Raccoon don't got Jack now!
+~~~
+Let's Asiago-go!
+~~~
+Only a Muenster would let this cheese go to waste.
+~~~
+Havarti? Havar-me!
+~~~
+You gotta the ricotta!
+
+
+[flag_incomplete]
+> bousey
+Hey! Where's the rest of the cheese?
+Get it all before you leave.
+~~~
+Not so fast, lobster. Cheese first.
+~~~
+You forgot some cheese. Go find it.
+~~~
+I. NEED. MORE. CHEESE.
+
+[first_rock_seen]
+> bousey
+A rock! Pick it up.
+While you're carrying one, the attack button THROWS instead of swinging.
+Sharks won't see it coming.
+
+[level2_start]
+> bousey
+The Shipwreck.
+Sharks here are quick. Keep your distance!
+
+[level3_start]
+> bousey
+The Coral Reef. The cheese is close.
+Watch out for octopuses. They ink to hide. You'll have to remember where they are.
+
+[respawn]
+> bousey
+Out cold, lobster!
+Shake it off — start the level over.
+~~~
+Hearts gone. Back to the start.
+Watch the patrol patterns this time.
+~~~
+The cheese can wait. Get back up!
+~~~
+Knocked silly. Try again, slower.
+~~~
+That's a wrap on this attempt.
+The level resets. You don't.
+
+[level1_complete]
+> bousey
+OK, we're done here!
+The next stash is deeper.
+
+[level2_complete]
+> bousey
+Two stashes secured.
+One more to go.
+
+[level3_complete]
+> bousey
+You did it.
+The cheese is safe forever. Cheese forever, lobster.

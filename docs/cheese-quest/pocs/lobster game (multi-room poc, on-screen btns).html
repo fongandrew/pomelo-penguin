@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Lobster Game — Movement POC</title>
+<style>
+  :root {
+    --water-deep: #1a4d6b;
+    --water-light: #2d7a9e;
+    --sand: #f4e4bc;
+    --ui: #fff8e7;
+    --ui-shadow: rgba(0,0,0,0.4);
+    --accent: #ffd166;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    background: radial-gradient(ellipse at center, var(--water-light) 0%, var(--water-deep) 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Georgia', serif;
+    color: var(--ui);
+    padding: 8px;
+    gap: 8px;
+    /* Prevent iOS pull-to-refresh and rubber-banding while playing. */
+    overscroll-behavior: none;
+  }
+
+  #game {
+    border: 3px solid var(--ui);
+    border-radius: 6px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    background: var(--sand);
+    /* Scale down to fit narrow viewports while preserving the square aspect.
+       The canvas's internal pixel buffer stays 640x640 — only the displayed
+       size shrinks via CSS. On narrow viewports the canvas reaches the
+       viewport edges (negative margin escapes the body padding). */
+    width: 640px;
+    height: 640px;
+    max-width: 100vw;
+    max-height: 100vw;
+    margin: 0 -8px; /* cancel body horizontal padding on narrow viewports */
+    touch-action: none;
+  }
+
+  /* Edge-to-edge canvas on narrow viewports — drop border and rounded
+     corners so the canvas reaches the viewport edges. On wide viewports,
+     the canvas sits inset with the framed look. */
+  @media (max-width: 700px) {
+    #game {
+      border: none;
+      border-radius: 0;
+    }
+  }
+
+  .hud {
+    display: flex;
+    gap: 16px;
+    font-size: 0.95rem;
+    text-shadow: 1px 1px 0 var(--ui-shadow);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0,0,0,0.25);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    max-width: calc(100vw - 16px);
+  }
+
+  .controls label { font-weight: bold; }
+
+  .controls input[type=range] {
+    width: 200px;
+    max-width: 100%;
+    accent-color: var(--accent);
+    flex: 1;
+    min-width: 80px;
+  }
+
+  .controls .value {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    min-width: 60px;
+    text-align: right;
+  }
+
+  .hint {
+    font-size: 0.75rem;
+    opacity: 0.65;
+    font-style: italic;
+    text-align: center;
+    max-width: 560px;
+    line-height: 1.3;
+  }
+
+  /* ---------- Layout ----------
+     Default (any viewport): canvas on top, d-pad and attack below in a row.
+     The .gamepad-piece class is no longer used for visibility — gamepad is
+     always shown so it works in any viewport. The class is retained on the
+     elements as a marker but doesn't do anything by itself.
+     On wide viewports we switch to a side layout via media query below. */
+  .play-area {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "canvas canvas"
+      "dpad   attack";
+    justify-items: center;
+    align-items: center; /* attack button aligns with the d-pad's middle row */
+  }
+
+  #game       { grid-area: canvas; }
+  .dpad       { grid-area: dpad;   justify-self: start; margin-left: 16px;  display: grid; }
+  .btn-attack {
+    grid-area: attack;
+    justify-self: end;
+    margin-right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Inner layout of the d-pad: 3x3 grid with arrows in the cardinal cells. */
+  .dpad {
+    grid-template-columns: repeat(3, 56px);
+    grid-template-rows: repeat(3, 56px);
+    gap: 4px;
+  }
+
+  .dpad button {
+    grid-area: var(--row) / var(--col);
+  }
+
+  .dpad .btn-up    { --row: 1; --col: 2; }
+  .dpad .btn-left  { --row: 2; --col: 1; }
+  .dpad .btn-right { --row: 2; --col: 3; }
+  .dpad .btn-down  { --row: 3; --col: 2; }
+
+  /* Visual styling for the buttons. NOTE: this selector matches the buttons
+     inside the d-pad and the attack button — NOT the .dpad container itself.
+     A previous version accidentally styled the container too, producing a
+     visible border around the whole d-pad. */
+  .dpad button,
+  .btn-attack {
+    background: rgba(255, 248, 231, 0.18);
+    border: 2px solid var(--ui);
+    color: var(--ui);
+    font-size: 1.5rem;
+    border-radius: 12px;
+    cursor: pointer;
+    /* Skip 300ms tap delay & double-tap zoom; respond instantly. */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.08s, transform 0.08s;
+    font-family: inherit;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  .dpad button.pressed,
+  .dpad button:active,
+  .btn-attack.pressed,
+  .btn-attack:active {
+    background: var(--accent);
+    color: var(--water-deep);
+    transform: scale(0.94);
+  }
+
+  /* Attack-button-specific overrides (round and larger). Must come AFTER
+     the shared button rule above so these win in the cascade. */
+  .btn-attack {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    font-size: 1.8rem;
+  }
+
+  /* Wide viewport: d-pad on the left of the canvas, attack on the right.
+     Triggers on any wide enough screen — no touch capability check, since
+     a desktop user might want the on-screen gamepad too (and keyboard still
+     works regardless). */
+  @media (min-width: 900px) {
+    .play-area {
+      grid-template-columns: auto auto auto;
+      grid-template-areas: "dpad canvas attack";
+      align-items: center;
+      gap: 24px;
+    }
+    .dpad       { justify-self: end;   margin-left: 0;  }
+    .btn-attack { justify-self: start; margin-right: 0; }
+    /* Cap canvas to viewport height so it sits beside the controls. */
+    #game {
+      max-width:  min(640px, calc(100vh - 16px));
+      max-height: min(640px, calc(100vh - 16px));
+      margin: 0; /* don't escape padding when controls are beside */
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="hud">
+    <span id="hearts">❤️ ❤️ ❤️</span>
+    <span id="cheese-count">Cheese: 0 / 0</span>
+    <span id="status"></span>
+  </div>
+  <div class="play-area">
+    <div class="dpad gamepad-piece">
+      <button class="btn-up"    data-key="ArrowUp"    aria-label="Up">↑</button>
+      <button class="btn-left"  data-key="ArrowLeft"  aria-label="Left">←</button>
+      <button class="btn-right" data-key="ArrowRight" aria-label="Right">→</button>
+      <button class="btn-down"  data-key="ArrowDown"  aria-label="Down">↓</button>
+    </div>
+    <canvas id="game" width="640" height="640"></canvas>
+    <button class="btn-attack gamepad-piece" data-action="attack" aria-label="Attack">⚔️</button>
+  </div>
+  <div class="controls">
+    <label for="tick-slider">Tick rate:</label>
+    <input id="tick-slider" type="range" min="80" max="240" step="10" value="200" />
+    <span class="value" id="tick-value">200 ms</span>
+  </div>
+  <div class="controls">
+    <label for="tap-slider">Tap threshold:</label>
+    <input id="tap-slider" type="range" min="40" max="200" step="10" value="80" />
+    <span class="value" id="tap-value">80 ms</span>
+  </div>
+  <p class="hint">Arrow keys (or buttons below) to move. Tap forward to step, tap a new direction to turn, hold to keep moving. Space (or ⚔️) to attack.</p>
+
+<script>
+(() => {
+  // ---------- Config ----------
+  const TILE_SIZE = 64;
+  const GRID_W = 10;
+  const GRID_H = 10;
+  const INVULN_MS = 1000;
+  const ATTACK_FLASH_MS = 200;     // how long the attack "claw" effect shows
+  const ATTACK_COOLDOWN_MS = 350;  // minimum time between attacks
+
+  let TICK_MS = 200; // tunable at runtime via slider
+
+  // Tile types. DOOR (5) marks a transition tile — stepping onto it
+  // teleports the lobster to the adjacent room.
+  const T = { OPEN: 0, WALL: 1, CHEESE: 2, EXIT: 3, SPAWN: 4, DOOR: 5 };
+
+  // ---------- Rooms ----------
+  // Each room is a 10x10 grid. Doors (T.DOOR = 5) are single tiles on a
+  // room's edge. Stepping onto a door teleports the lobster to the matching
+  // door in the adjacent room, and forward one tile so they don't immediately
+  // re-trigger the return transition.
+  //
+  // Layout (L-shape, 2x2):
+  //   [start]   [east]
+  //   [south]   [southeast]   <- exit is here
+  //
+  // Doors: y=4 for left/right transitions, x=4 for up/down transitions.
+  const ROOMS = {
+    start: [
+      [1,1,1,1,1,1,1,1,1,1],
+      [1,4,0,0,0,0,1,0,0,1],
+      [1,0,1,1,0,0,1,0,0,1],
+      [1,0,0,0,0,0,0,1,0,1],
+      [1,0,0,0,1,0,0,0,0,5], // right door at (9,4)
+      [1,1,0,0,1,1,0,0,0,1],
+      [1,0,0,0,0,0,0,1,1,1],
+      [1,0,0,1,1,0,0,0,0,1],
+      [1,0,2,0,0,0,0,1,0,1],
+      [1,1,1,1,5,1,1,1,1,1], // bottom door at (4,9)
+    ],
+    east: [
+      [1,1,1,1,1,1,1,1,1,1],
+      [1,0,0,0,0,2,0,0,0,1],
+      [1,0,1,1,1,0,0,1,0,1],
+      [1,0,1,0,0,0,0,1,0,1],
+      [5,0,0,0,1,0,0,0,0,1], // left door at (0,4)
+      [1,0,1,0,0,0,1,0,0,1],
+      [1,0,1,1,0,0,1,0,1,1],
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,1,0,0,0,0,0,0,0,1],
+      [1,1,1,1,5,1,1,1,1,1], // bottom door at (4,9)
+    ],
+    south: [
+      [1,1,1,1,5,1,1,1,1,1], // top door at (4,0)
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,0,1,1,0,0,1,1,0,1],
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,0,0,0,1,0,0,0,0,5], // right door at (9,4)
+      [1,1,0,2,1,0,0,0,0,1],
+      [1,0,0,0,0,0,1,1,0,1],
+      [1,0,1,1,0,0,0,0,0,1],
+      [1,0,0,0,0,0,1,0,0,1],
+      [1,1,1,1,1,1,1,1,1,1],
+    ],
+    southeast: [
+      [1,1,1,1,5,1,1,1,1,1], // top door at (4,0)
+      [1,0,0,0,0,0,0,0,0,1],
+      [1,0,1,1,0,0,1,0,0,1],
+      [1,2,0,0,0,1,1,0,0,1],
+      [5,0,0,0,1,0,0,0,0,1], // left door at (0,4)
+      [1,0,0,0,1,0,1,1,0,1],
+      [1,0,1,1,0,0,0,0,0,1],
+      [1,0,0,0,0,1,0,0,0,1],
+      [1,0,0,0,0,0,0,0,3,1], // exit at (8,8)
+      [1,1,1,1,1,1,1,1,1,1],
+    ],
+  };
+
+  // Adjacency: from -> {direction: to}. Doors line up at matching edge
+  // positions, so we don't need to encode coordinates — the entry tile
+  // is computed from the exit position when transitioning.
+  const ROOM_ADJACENCY = {
+    start:     { right: 'east',      down: 'south' },
+    east:      { left:  'start',     down: 'southeast' },
+    south:     { up:    'start',     right: 'southeast' },
+    southeast: { up:    'east',      left:  'south' },
+  };
+
+  // Per-room enemy patrols. Re-spawned at initial positions when the
+  // lobster (re-)enters a room. Patrols are designed not to step on
+  // cheese, exit, spawn, or each other.
+  const ROOM_ENEMIES = {
+    start: [
+      { type: 'octopus', emoji: '🐙', tileX: 4, tileY: 3, dir: { dx: 1,  dy: 0 }, cadence: 3 },
+      { type: 'shark',   emoji: '🦈', tileX: 8, tileY: 3, dir: { dx: 0,  dy: -1 }, cadence: 2 },
+    ],
+    east: [
+      { type: 'octopus', emoji: '🐙', tileX: 4, tileY: 7, dir: { dx: 1,  dy: 0 }, cadence: 3 },
+      { type: 'shark',   emoji: '🦈', tileX: 6, tileY: 2, dir: { dx: 0,  dy: 1 }, cadence: 2 },
+    ],
+    south: [
+      { type: 'shark',   emoji: '🦈', tileX: 3, tileY: 6, dir: { dx: 1,  dy: 0 }, cadence: 2 },
+      { type: 'octopus', emoji: '🐙', tileX: 7, tileY: 4, dir: { dx: 0,  dy: 1 }, cadence: 3 },
+    ],
+    southeast: [
+      { type: 'shark',   emoji: '🦈', tileX: 2, tileY: 7, dir: { dx: 1,  dy: 0 }, cadence: 2 },
+      { type: 'octopus', emoji: '🐙', tileX: 7, tileY: 2, dir: { dx: 0,  dy: 1 }, cadence: 3 },
+      { type: 'shark',   emoji: '🦈', tileX: 6, tileY: 6, dir: { dx: 1,  dy: 0 }, cadence: 2 },
+    ],
+  };
+
+  // Active room state — set up by enterRoom().
+  let currentRoomId;
+  let LEVEL;            // alias to ROOMS[currentRoomId] so existing code works
+
+  // ---------- DOM ----------
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const heartsEl = document.getElementById('hearts');
+  const cheeseEl = document.getElementById('cheese-count');
+  const statusEl = document.getElementById('status');
+  const tickSlider = document.getElementById('tick-slider');
+  const tickValue = document.getElementById('tick-value');
+  const tapSlider = document.getElementById('tap-slider');
+  const tapValue = document.getElementById('tap-value');
+
+  tickSlider.addEventListener('input', () => {
+    TICK_MS = parseInt(tickSlider.value, 10);
+    tickValue.textContent = `${TICK_MS} ms`;
+  });
+  tapSlider.addEventListener('input', () => {
+    TAP_THRESHOLD_MS = parseInt(tapSlider.value, 10);
+    tapValue.textContent = `${TAP_THRESHOLD_MS} ms`;
+  });
+
+  // ---------- State ----------
+  let lobster, enemies, cheeses, exitPos, totalCheese;
+  let hearts;
+  let invulnUntil = 0;
+  let won = false;
+  let tickCount = 0;
+
+  function findTileIn(grid, type) {
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        if (grid[y][x] === type) return { x, y };
+      }
+    }
+    return null;
+  }
+
+  // Reload enemies for the active room from ROOM_ENEMIES — fresh patrols
+  // on every entry. Predictable for the kid: re-entering a room "resets"
+  // the enemies to where they started.
+  function refreshRoomEnemies() {
+    const init = ROOM_ENEMIES[currentRoomId] || [];
+    enemies = init.map(e => ({
+      ...e,
+      dir: { ...e.dir },
+      visualX: e.tileX,
+      visualY: e.tileY,
+      fromX: e.tileX,
+      fromY: e.tileY,
+      moveStart: 0,
+    }));
+  }
+
+  // Switch to a new room. spawnX/spawnY are where the lobster appears.
+  // facingDir is preserved across transitions so movement feels continuous.
+  // viaTransition=true when arriving via a door — sets the suppression flag
+  // so the entry door doesn't immediately bounce the lobster back.
+  function enterRoom(roomId, spawnX, spawnY, viaTransition = false) {
+    currentRoomId = roomId;
+    LEVEL = ROOMS[roomId];
+    refreshRoomEnemies();
+
+    if (lobster) {
+      lobster.tileX = spawnX;
+      lobster.tileY = spawnY;
+      lobster.visualX = spawnX;
+      lobster.visualY = spawnY;
+      lobster.slideFromX = spawnX;
+      lobster.slideFromY = spawnY;
+      lobster.sliding = false;
+      lobster.continuous = false;
+      lobster.justTransitioned = viaTransition;
+    }
+  }
+
+  function resetLevel() {
+    // Initialize the lobster at the start room's spawn tile.
+    const startGrid = ROOMS.start;
+    const spawn = findTileIn(startGrid, T.SPAWN);
+    lobster = {
+      tileX: spawn.x,
+      tileY: spawn.y,
+      visualX: spawn.x,
+      visualY: spawn.y,
+      // Facing is a unit vector. {1,0} = right, {-1,0} = left,
+      // {0,-1} = up, {0,1} = down.
+      facingDir: { dx: 1, dy: 0 },
+      sliding: false,
+      slideStart: 0,
+      slideDuration: TICK_MS,
+      slideFromX: spawn.x,
+      slideFromY: spawn.y,
+      continuous: false,
+      attackUntil: 0,
+      attackCooldownUntil: 0,
+      // True right after a room transition: the lobster is standing on the
+      // entry door, and we want to suppress a re-trigger until they step
+      // off it. Cleared when they move to any non-door tile.
+      justTransitioned: false,
+    };
+
+    // Cheeses are global — collect from every room so the counter
+    // reflects total progress. Each cheese knows its room.
+    cheeses = [];
+    for (const [roomId, grid] of Object.entries(ROOMS)) {
+      for (let y = 0; y < GRID_H; y++) {
+        for (let x = 0; x < GRID_W; x++) {
+          if (grid[y][x] === T.CHEESE) {
+            cheeses.push({ room: roomId, tileX: x, tileY: y, collected: false });
+          }
+        }
+      }
+    }
+    totalCheese = cheeses.length;
+
+    // Find the exit. There should be exactly one across all rooms.
+    exitPos = null;
+    for (const [roomId, grid] of Object.entries(ROOMS)) {
+      const e = findTileIn(grid, T.EXIT);
+      if (e) { exitPos = { room: roomId, tileX: e.x, tileY: e.y }; break; }
+    }
+
+    enterRoom('start', spawn.x, spawn.y);
+
+    hearts = 3;
+    invulnUntil = 0;
+    won = false;
+    tickCount = 0;
+    statusEl.textContent = '';
+    updateHUD();
+  }
+
+  // ---------- Input ----------
+  // Movement model:
+  //   - Tap a direction the lobster is already facing  -> move one tile
+  //   - Tap a different direction                       -> turn only
+  //   - Hold any direction past TAP_THRESHOLD_MS        -> continuous movement
+  //
+  // The "tap to move when already facing" rule fires on keydown — we know
+  // immediately whether facing matches, so single-tile moves feel instant.
+  // The threshold only matters for distinguishing "did you mean to turn?"
+  // from "did you mean to start a hold-move?" on a *different* direction.
+  const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+  const keyDownAt = { ArrowUp: 0, ArrowDown: 0, ArrowLeft: 0, ArrowRight: 0 };
+  const KEY_TO_DIR = {
+    ArrowLeft:  { dx: -1, dy:  0 },
+    ArrowRight: { dx:  1, dy:  0 },
+    ArrowUp:    { dx:  0, dy: -1 },
+    ArrowDown:  { dx:  0, dy:  1 },
+  };
+  let TAP_THRESHOLD_MS = 80;      // tunable via slider
+  let attackQueued = false;       // Space pressed since last attack resolution
+  let tapMoveQueued = null;       // direction queued by a "tap while facing"
+  let doorMoveQueued = false;     // tapping the through-direction while on a door
+
+  // The press/release functions are the single source of truth for input.
+  // Both the keyboard handlers and the on-screen gamepad call into these,
+  // so all the tap-vs-hold / facing / door-through logic lives in one place.
+  function pressDirection(key) {
+    if (!(key in keys)) return;
+    if (keys[key]) return; // already held — ignore (covers gamepad re-fires)
+    keys[key] = true;
+    keyDownAt[key] = performance.now();
+
+    const dir = KEY_TO_DIR[key];
+    const facing = lobster && lobster.facingDir;
+    const alreadyFacing = facing && facing.dx === dir.dx && facing.dy === dir.dy;
+
+    // Standing on a door and pressing the through-direction? That means
+    // "go through this door" — fire the transition regardless of facing.
+    const through = lobster && doorThroughDir(lobster.tileX, lobster.tileY);
+    const isThroughTap = through && through.dx === dir.dx && through.dy === dir.dy;
+
+    if (isThroughTap && lobster && !lobster.sliding) {
+      doorMoveQueued = true;
+      lobster.facingDir = { ...dir };
+    } else if (alreadyFacing && lobster && !lobster.sliding) {
+      // Press in the direction we're already facing -> queue a single-tile
+      // move. Resolved in the render loop, same frame, so it feels instant.
+      tapMoveQueued = { ...dir };
+    } else {
+      // Different direction (or already moving) -> rotate immediately.
+      // The hold-detection in getMoveDirection() will pick this up if the
+      // key stays down past the threshold.
+      if (lobster) lobster.facingDir = { ...dir };
+    }
+  }
+
+  function releaseDirection(key) {
+    if (!(key in keys)) return;
+    keys[key] = false;
+    keyDownAt[key] = 0;
+  }
+
+  function pressAttack() {
+    attackQueued = true;
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.key in keys) {
+      // Ignore OS key-repeat events; they'd reset the press time and
+      // make every keyrepeat look like a fresh tap.
+      if (!e.repeat) pressDirection(e.key);
+      e.preventDefault();
+    } else if (e.key === ' ' || e.code === 'Space') {
+      if (!e.repeat) pressAttack();
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key in keys) {
+      releaseDirection(e.key);
+      e.preventDefault();
+    }
+  });
+
+  // ---------- Gamepad (on-screen, mobile) ----------
+  // Each direction button presses/releases like a keyboard key. The attack
+  // button fires once per press. We use pointer events so a single handler
+  // covers mouse, touch, and stylus. pointerleave releases — if the user
+  // drags off a button without lifting, we treat that as "no longer held."
+  (function wireGamepad() {
+    // The d-pad and attack button are siblings of the canvas (so they can
+    // be laid out flanking the canvas on wide touch screens). We find every
+    // gamepad button by its data attributes rather than a single container.
+    const buttons = document.querySelectorAll('[data-key], [data-action="attack"]');
+    if (!buttons.length) return;
+
+    // Track which keys are pressed via gamepad, so we know what to release
+    // on pointercancel/leave even if the up event lands on a different element.
+    const activePresses = new Map(); // pointerId -> key
+
+    buttons.forEach(btn => {
+      const key = btn.dataset.key;
+      const action = btn.dataset.action;
+
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        btn.setPointerCapture(e.pointerId); // keep events flowing to this btn
+        if (key) {
+          pressDirection(key);
+          activePresses.set(e.pointerId, key);
+          btn.classList.add('pressed');
+        } else if (action === 'attack') {
+          pressAttack();
+          btn.classList.add('pressed');
+          // Auto-clear the visual press state after a brief moment, since
+          // attack is a one-shot (no logical "release").
+          setTimeout(() => btn.classList.remove('pressed'), 120);
+        }
+      });
+
+      const release = (e) => {
+        e.preventDefault();
+        const heldKey = activePresses.get(e.pointerId);
+        if (heldKey) {
+          releaseDirection(heldKey);
+          activePresses.delete(e.pointerId);
+        }
+        btn.classList.remove('pressed');
+      };
+
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      // pointerleave fires when the pointer drags out of the button while
+      // still pressed. Without this, the player could press up, drag off,
+      // release elsewhere, and the lobster would keep walking.
+      btn.addEventListener('pointerleave', release);
+
+      // Block context menu on long-press (mobile).
+      btn.addEventListener('contextmenu', e => e.preventDefault());
+    });
+  })();
+
+  // Returns a direction whose key has been held past the tap threshold.
+  // Quick taps return null here (they only rotate via the keydown handler,
+  // or fire as a single-tile move via tapMoveQueued).
+  function getMoveDirection(now) {
+    // Prefer the most recently pressed key that's past the threshold,
+    // so rapid direction changes feel responsive.
+    let best = null;
+    let bestTime = -Infinity;
+    for (const key of Object.keys(keys)) {
+      if (!keys[key]) continue;
+      const heldFor = now - keyDownAt[key];
+      if (heldFor >= TAP_THRESHOLD_MS && keyDownAt[key] > bestTime) {
+        best = KEY_TO_DIR[key];
+        bestTime = keyDownAt[key];
+      }
+    }
+    return best;
+  }
+
+  // ---------- World queries ----------
+  function isWall(x, y) {
+    if (x < 0 || y < 0 || x >= GRID_W || y >= GRID_H) return true;
+    return LEVEL[y][x] === T.WALL;
+  }
+  function enemyAt(x, y)  { return enemies.find(e => e.tileX === x && e.tileY === y); }
+  // Cheese lookups are scoped to the current room so a cheese in another
+  // room can't be triggered by collision.
+  function cheeseAt(x, y) {
+    return cheeses.find(c =>
+      !c.collected && c.room === currentRoomId && c.tileX === x && c.tileY === y);
+  }
+  function isExitAt(x, y) {
+    return exitPos && exitPos.room === currentRoomId &&
+           exitPos.tileX === x && exitPos.tileY === y;
+  }
+
+  // Door lookup. Given a tile that is a DOOR in the current room, return
+  // the transition target: which room and which tile to land on. The
+  // landing tile is the matching door tile in the new room — the lobster
+  // arrives standing *on* the door, which gives the player a free look
+  // around before committing to step into the new room.
+  // (The justTransitioned flag on the lobster suppresses re-triggering
+  // until they step off this tile.)
+  function doorTarget(x, y) {
+    if (!LEVEL || LEVEL[y] == null || LEVEL[y][x] !== T.DOOR) return null;
+    const adj = ROOM_ADJACENCY[currentRoomId] || {};
+
+    let dirName = null;
+    if (x === GRID_W - 1)      dirName = 'right';
+    else if (x === 0)          dirName = 'left';
+    else if (y === GRID_H - 1) dirName = 'down';
+    else if (y === 0)          dirName = 'up';
+    else return null; // door not on edge — shouldn't happen
+
+    const destRoom = adj[dirName];
+    if (!destRoom) return null;
+
+    // Matching door in destination room is on the opposite edge at the
+    // same cross-axis position.
+    let entryX = x, entryY = y;
+    if (dirName === 'right') entryX = 0;
+    else if (dirName === 'left')  entryX = GRID_W - 1;
+    else if (dirName === 'down')  entryY = 0;
+    else if (dirName === 'up')    entryY = GRID_H - 1;
+
+    return { roomId: destRoom, landX: entryX, landY: entryY };
+  }
+
+  // Fire the room transition for the door the lobster is currently on.
+  // Called both from slide-complete (after stepping onto a door) and from
+  // input handlers when the player presses the through-direction while
+  // standing on the entry door (overrides justTransitioned). Returns true
+  // if a transition fired.
+  function triggerDoorTransition(now) {
+    const door = doorTarget(lobster.tileX, lobster.tileY);
+    if (!door) return false;
+    enterRoom(door.roomId, door.landX, door.landY, /*viaTransition*/ true);
+    handleLobsterCollisions(now);
+    return true;
+  }
+
+  function isDoor(x, y) {
+    return LEVEL && LEVEL[y] && LEVEL[y][x] === T.DOOR;
+  }
+
+  // Returns the unit vector pointing "through" the door at (x,y) — i.e. the
+  // direction that would take the lobster across the threshold. Determined
+  // by which edge the door sits on. Returns null if (x,y) is not a door.
+  function doorThroughDir(x, y) {
+    if (!isDoor(x, y)) return null;
+    if (x === GRID_W - 1) return { dx:  1, dy: 0 };
+    if (x === 0)          return { dx: -1, dy: 0 };
+    if (y === GRID_H - 1) return { dx: 0,  dy:  1 };
+    if (y === 0)          return { dx: 0,  dy: -1 };
+    return null;
+  }
+
+  // ---------- Move logic ----------
+  // Rotation is handled in the keydown handler (immediate visual feedback).
+  // This function only runs when a key has been held past the tap threshold,
+  // i.e. the player wants to actually move. Quick taps never reach here.
+  function tryStartLobsterMove(now) {
+    const dir = getMoveDirection(now);
+    if (!dir) return false;
+
+    // Sync facing to the held direction (covers the case where a previous
+    // tap left the lobster facing one way and a different direction is now
+    // being held — visually we want the lobster to face where it's moving).
+    lobster.facingDir = { dx: dir.dx, dy: dir.dy };
+
+    // On a door, holding the through-direction triggers the transition
+    // immediately. Without this, holding "down" while on a bottom-edge door
+    // would just rotate (since stepping further down is off-grid = wall).
+    const through = doorThroughDir(lobster.tileX, lobster.tileY);
+    if (through && through.dx === dir.dx && through.dy === dir.dy) {
+      return triggerDoorTransition(now);
+    }
+
+    const nx = lobster.tileX + dir.dx;
+    const ny = lobster.tileY + dir.dy;
+    if (isWall(nx, ny)) return false; // blocked (incl. off-grid); just stay rotated
+
+    lobster.slideFromX = lobster.tileX;
+    lobster.slideFromY = lobster.tileY;
+    lobster.tileX = nx;
+    lobster.tileY = ny;
+    lobster.sliding = true;
+    lobster.slideStart = now;
+    lobster.slideDuration = TICK_MS;
+
+    // Continuous if another held-past-threshold key would also be valid
+    // from the new tile. (Stepping onto a door isn't continuous — the
+    // transition will fire on slide complete and break any chain.)
+    lobster.continuous = !isDoor(nx, ny) && canChainNextMove(now);
+
+    handleLobsterCollisions(now);
+    return true;
+  }
+
+  function tryAttack(now) {
+    if (!attackQueued) return;
+    attackQueued = false;
+    if (now < lobster.attackCooldownUntil) return;
+
+    const tx = lobster.tileX + lobster.facingDir.dx;
+    const ty = lobster.tileY + lobster.facingDir.dy;
+
+    lobster.attackUntil = now + ATTACK_FLASH_MS;
+    lobster.attackCooldownUntil = now + ATTACK_COOLDOWN_MS;
+
+    const enemy = enemyAt(tx, ty);
+    if (enemy) {
+      // Defeat this enemy. Splice it out of the array; once defeated, gone
+      // for this run of the level (until respawn).
+      const idx = enemies.indexOf(enemy);
+      if (idx >= 0) enemies.splice(idx, 1);
+    }
+  }
+
+  function tryDoorMove(now) {
+    if (!doorMoveQueued) return;
+    doorMoveQueued = false;
+    if (lobster.sliding) return;
+    // Confirm we're still on a door — input may have been queued before
+    // some other state change moved us off.
+    if (!isDoor(lobster.tileX, lobster.tileY)) return;
+    triggerDoorTransition(now);
+  }
+
+  function tryTapMove(now) {
+    if (!tapMoveQueued) return;
+    if (lobster.sliding) {
+      // Already moving — drop the queued tap. The player meant "go forward
+      // once" but they're already going forward.
+      tapMoveQueued = null;
+      return;
+    }
+    const dir = tapMoveQueued;
+    tapMoveQueued = null;
+
+    // Defensive: only fire if facing still matches (keydown set facing,
+    // but a different key may have changed it before this frame ran).
+    if (lobster.facingDir.dx !== dir.dx || lobster.facingDir.dy !== dir.dy) return;
+
+    const nx = lobster.tileX + dir.dx;
+    const ny = lobster.tileY + dir.dy;
+    if (isWall(nx, ny)) return;
+
+    lobster.slideFromX = lobster.tileX;
+    lobster.slideFromY = lobster.tileY;
+    lobster.tileX = nx;
+    lobster.tileY = ny;
+    lobster.sliding = true;
+    lobster.slideStart = now;
+    lobster.slideDuration = TICK_MS;
+    // If the same key is still held (and will likely be past the threshold
+    // by the time this slide finishes), use linear easing so the transition
+    // into a continuous hold-move is seamless. Otherwise ease-out for the
+    // crisp "land on the tile" feel of a single tap-step.
+    // (Stepping onto a door breaks any chain — transition fires on slide
+    // complete, so use ease-out for a clean "arrive at the door" feel.)
+    lobster.continuous = !isDoor(nx, ny) && canChainNextMove(now + lobster.slideDuration);
+    handleLobsterCollisions(now);
+  }
+
+  function canChainNextMove(now) {
+    const probe = (dx, dy) => !isWall(lobster.tileX + dx, lobster.tileY + dy);
+    const isMoving = (key) =>
+      keys[key] && now - keyDownAt[key] >= TAP_THRESHOLD_MS;
+    if (isMoving('ArrowLeft')  && probe(-1, 0)) return true;
+    if (isMoving('ArrowRight') && probe( 1, 0)) return true;
+    if (isMoving('ArrowUp')    && probe( 0,-1)) return true;
+    if (isMoving('ArrowDown')  && probe( 0, 1)) return true;
+    return false;
+  }
+
+  function moveEnemy(e, now) {
+    e.fromX = e.tileX;
+    e.fromY = e.tileY;
+    e.moveStart = now;
+
+    const fx = e.tileX + e.dir.dx;
+    const fy = e.tileY + e.dir.dy;
+    if (!isWall(fx, fy)) {
+      e.tileX = fx; e.tileY = fy;
+    } else {
+      e.dir.dx = -e.dir.dx;
+      e.dir.dy = -e.dir.dy;
+      const bx = e.tileX + e.dir.dx;
+      const by = e.tileY + e.dir.dy;
+      if (!isWall(bx, by)) { e.tileX = bx; e.tileY = by; }
+      // else: blocked both ways, sit
+    }
+  }
+
+  function tick(now) {
+    if (won) return;
+    tickCount++;
+
+    if (!lobster.sliding) tryStartLobsterMove(now);
+
+    for (const e of enemies) {
+      if (tickCount % e.cadence === 0) {
+        moveEnemy(e, now);
+        if (e.tileX === lobster.tileX && e.tileY === lobster.tileY) {
+          handleEnemyHit(now);
+        }
+      }
+    }
+  }
+
+  function handleLobsterCollisions(now) {
+    const c = cheeseAt(lobster.tileX, lobster.tileY);
+    if (c) { c.collected = true; updateHUD(); }
+
+    if (isExitAt(lobster.tileX, lobster.tileY)) {
+      const remaining = cheeses.filter(c => !c.collected).length;
+      if (remaining === 0) {
+        won = true;
+        statusEl.textContent = '🎉 You escaped!';
+        return;
+      } else {
+        statusEl.textContent = `Find ${remaining} more cheese first!`;
+        setTimeout(() => { if (!won) statusEl.textContent = ''; }, 1500);
+      }
+    }
+
+    if (enemyAt(lobster.tileX, lobster.tileY)) handleEnemyHit(now);
+  }
+
+  function handleEnemyHit(now) {
+    if (now < invulnUntil) return;
+    hearts -= 1;
+    invulnUntil = now + INVULN_MS;
+    updateHUD();
+    if (hearts <= 0) setTimeout(resetLevel, 400);
+  }
+
+  // ---------- Rendering ----------
+  function easeOutQuad(t) { return 1 - (1 - t) * (1 - t); }
+
+  function updateLobsterVisual(now) {
+    if (lobster.sliding) {
+      // While moving, facing always matches the direction of motion. This
+      // prevents a quick tap during a held move from visually rotating the
+      // lobster away from where it's actually traveling.
+      const dx = lobster.tileX - lobster.slideFromX;
+      const dy = lobster.tileY - lobster.slideFromY;
+      if (dx !== 0 || dy !== 0) lobster.facingDir = { dx, dy };
+
+      const t = Math.min(1, (now - lobster.slideStart) / lobster.slideDuration);
+      // Linear during continuous travel — no per-tile deceleration.
+      // Ease-out only on the final tile of a sequence.
+      const eased = lobster.continuous ? t : easeOutQuad(t);
+      lobster.visualX = lobster.slideFromX + (lobster.tileX - lobster.slideFromX) * eased;
+      lobster.visualY = lobster.slideFromY + (lobster.tileY - lobster.slideFromY) * eased;
+
+      if (t >= 1) {
+        lobster.sliding = false;
+        lobster.visualX = lobster.tileX;
+        lobster.visualY = lobster.tileY;
+
+        // Did we just arrive on a door (by stepping onto it from elsewhere)?
+        // Transition immediately. justTransitioned is set when the lobster
+        // arrives on a door via transition; we suppress re-triggering until
+        // they step off it (handled below).
+        if (!lobster.justTransitioned && triggerDoorTransition(now)) {
+          // Don't chain after a transition — give the player a moment
+          // standing on the entry door to look around.
+          return;
+        }
+
+        // Stepping off the entry door clears the suppression flag — the
+        // door is now armed again for the next time we step onto one.
+        if (lobster.justTransitioned && !isDoor(lobster.tileX, lobster.tileY)) {
+          lobster.justTransitioned = false;
+        }
+
+        // Chain immediately if a direction is held past the tap threshold.
+        // Without this we'd wait up to a full TICK_MS before the next slide,
+        // which causes a hitch every tile.
+        if (getMoveDirection(now)) tryStartLobsterMove(now);
+      }
+    } else {
+      lobster.visualX = lobster.tileX;
+      lobster.visualY = lobster.tileY;
+    }
+  }
+
+  function updateEnemyVisuals(now) {
+    for (const e of enemies) {
+      const moveDur = TICK_MS * e.cadence;
+      if (e.moveStart === 0) {
+        e.visualX = e.tileX; e.visualY = e.tileY;
+        continue;
+      }
+      const t = Math.min(1, (now - e.moveStart) / moveDur);
+      const eased = easeOutQuad(t);
+      e.visualX = e.fromX + (e.tileX - e.fromX) * eased;
+      e.visualY = e.fromY + (e.tileY - e.fromY) * eased;
+    }
+  }
+
+  function drawTileBackground() {
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        const even = (x + y) % 2 === 0;
+        ctx.fillStyle = even ? '#f4e4bc' : '#ecd9a8';
+        ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+      }
+    }
+  }
+
+  function drawWalls(now) {
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        if (LEVEL[y][x] === T.WALL) {
+          drawEmoji('🌿', x, y, now, {
+            bobAmount: 2, bobSpeed: 0.002, phase: x * 13 + y * 7,
+          });
+        }
+      }
+    }
+  }
+
+  function drawDoors(now) {
+    for (let y = 0; y < GRID_H; y++) {
+      for (let x = 0; x < GRID_W; x++) {
+        if (LEVEL[y][x] !== T.DOOR) continue;
+        // Doors don't bob — they're solid architecture in a leafy maze.
+        // Slight scale pulse to draw the eye.
+        drawEmoji('🚪', x, y, now, {
+          scale: 1 + Math.sin(now * 0.003 + x * 0.7 + y * 1.1) * 0.04,
+        });
+      }
+    }
+  }
+
+  function drawEmoji(emoji, tileX, tileY, now, opts = {}) {
+    const {
+      bobAmount = 0,
+      bobSpeed = 0.003,
+      phase = 0,
+      facing = 1,        // -1 to flip horizontally (for left-facing)
+      rotation = 0,      // radians; applied AFTER any flip
+      flash = false,
+      scale = 1,
+    } = opts;
+
+    const cx = (tileX + 0.5) * TILE_SIZE;
+    const cy = (tileY + 0.5) * TILE_SIZE;
+    const bob = bobAmount ? Math.sin(now * bobSpeed + phase) * bobAmount : 0;
+
+    ctx.save();
+    ctx.translate(cx, cy + bob);
+    if (rotation !== 0) ctx.rotate(rotation);
+    if (facing === -1) ctx.scale(-1, 1);
+    if (scale !== 1) ctx.scale(scale, scale);
+    if (flash) ctx.globalAlpha = 0.4;
+    ctx.font = `${TILE_SIZE * 0.8}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, 0, 0);
+    ctx.restore();
+  }
+
+  function drawCheese(now) {
+    cheeses.forEach((c, i) => {
+      if (c.collected || c.room !== currentRoomId) return;
+      drawEmoji('🧀', c.tileX, c.tileY, now, {
+        bobAmount: 3, bobSpeed: 0.004, phase: i * 11,
+      });
+    });
+  }
+
+  function drawExit(now) {
+    if (!exitPos || exitPos.room !== currentRoomId) return;
+    const allCollected = cheeses.every(c => c.collected);
+    // Finish flag waves a bit, more excitedly once all cheese is collected.
+    drawEmoji('🏁', exitPos.tileX, exitPos.tileY, now, {
+      bobAmount: allCollected ? 4 : 1.5,
+      bobSpeed: allCollected ? 0.008 : 0.003,
+      scale: allCollected ? 1.05 + Math.sin(now * 0.005) * 0.05 : 1,
+    });
+  }
+
+  function drawEnemies(now) {
+    enemies.forEach((e, i) => {
+      const facing = e.dir.dx !== 0 ? (e.dir.dx > 0 ? 1 : -1) : 1;
+      drawEmoji(e.emoji, e.visualX, e.visualY, now, {
+        bobAmount: 3,
+        bobSpeed: 0.0035,
+        phase: i * 17,
+        facing,
+      });
+    });
+  }
+
+  // Map a facing direction vector to (horizontal-flip, rotation-radians).
+  //
+  // Per the spec the real art pipeline will be: sprites drawn facing right,
+  // flip horizontally for left, rotate ±90° for up/down. But the placeholder
+  // 🦞 emoji is drawn pointing UP, not right — and combining a rotation with
+  // a horizontal flip produces incorrect results. So for the emoji placeholder
+  // we use four pure rotations (no flip). When real right-facing Procreate
+  // art lands, swap to the spec pipeline:
+  //   right  -> facing  1, rotation 0
+  //   left   -> facing -1, rotation 0          // horizontal flip
+  //   up     -> facing  1, rotation -π/2
+  //   down   -> facing  1, rotation +π/2
+  function facingToTransform(dir) {
+    if (dir.dx ===  1) return { facing: 1, rotation:  Math.PI / 2 }; // right
+    if (dir.dx === -1) return { facing: 1, rotation: -Math.PI / 2 }; // left
+    if (dir.dy === -1) return { facing: 1, rotation:  0 };           // up
+    if (dir.dy ===  1) return { facing: 1, rotation:  Math.PI };     // down
+    return { facing: 1, rotation: 0 };
+  }
+
+  function drawLobster(now) {
+    const flash = now < invulnUntil && Math.floor(now / 100) % 2 === 0;
+    const { facing, rotation } = facingToTransform(lobster.facingDir);
+
+    // While attacking, give a tiny lunge toward the target tile so the
+    // attack feels physical even from a stationary lobster.
+    let lungeX = 0, lungeY = 0;
+    if (now < lobster.attackUntil) {
+      const t = 1 - (lobster.attackUntil - now) / ATTACK_FLASH_MS; // 0..1
+      const lunge = Math.sin(t * Math.PI) * 0.2; // peaks mid-attack, returns to 0
+      lungeX = lobster.facingDir.dx * lunge;
+      lungeY = lobster.facingDir.dy * lunge;
+    }
+
+    drawEmoji('🦞', lobster.visualX + lungeX, lobster.visualY + lungeY, now, {
+      bobAmount: lobster.sliding ? 0 : 2,
+      bobSpeed: 0.005,
+      facing,
+      rotation,
+      flash,
+    });
+
+    // Attack effect: a burst on the target tile during the flash window.
+    if (now < lobster.attackUntil) {
+      const tx = lobster.tileX + lobster.facingDir.dx;
+      const ty = lobster.tileY + lobster.facingDir.dy;
+      const t = 1 - (lobster.attackUntil - now) / ATTACK_FLASH_MS; // 0..1
+      const scale = 0.6 + t * 0.8; // grow over the flash duration
+      const alpha = 1 - t;         // fade out
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      drawEmoji('💥', tx, ty, now, { scale });
+      ctx.restore();
+    }
+  }
+
+  function render(now) {
+    tryDoorMove(now);
+    tryTapMove(now);
+    tryAttack(now);
+    updateLobsterVisual(now);
+    updateEnemyVisuals(now);
+    drawTileBackground();
+    drawWalls(now);
+    drawDoors(now);
+    drawCheese(now);
+    drawExit(now);
+    drawEnemies(now);
+    drawLobster(now);
+  }
+
+  // ---------- HUD ----------
+  function updateHUD() {
+    heartsEl.textContent = '❤️ '.repeat(Math.max(0, hearts)).trim() || '💀';
+    const collected = cheeses.filter(c => c.collected).length;
+    cheeseEl.textContent = `Cheese: ${collected} / ${totalCheese}`;
+  }
+
+  // ---------- Main loop ----------
+  let lastTick = 0;
+  function loop(now) {
+    if (now - lastTick >= TICK_MS) {
+      tick(now);
+      lastTick = now;
+    }
+    render(now);
+    requestAnimationFrame(loop);
+  }
+
+  resetLevel();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
