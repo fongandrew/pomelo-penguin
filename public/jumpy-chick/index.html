@@ -324,6 +324,7 @@
 					coyoteTime: 0, // can still jump shortly after leaving a platform
 					jumpBuffer: 0, // queued jump if tapped just before landing
 					lastSafePlatform: null, // most recent platform landed on, for respawn
+					launched: false, // knocked into the water by a side hit — arcing up then down, ignores platforms
 				};
 
 				// Flap mechanic — while held in air, slows descent / gently rises
@@ -340,6 +341,7 @@
 				let splashes = [];
 				let clouds = [];
 				let feathers = [];
+				let dyingEnemies = []; // stomped enemies, launched up and falling into the water
 
 				const GRAVITY = 1500;
 				const JUMP_VEL = -780;
@@ -433,6 +435,7 @@
 					bubbles = [];
 					splashes = [];
 					feathers = [];
+					dyingEnemies = [];
 					cameraX = 0;
 					score = 0;
 					scoreEl.textContent = '0';
@@ -473,6 +476,7 @@
 					chick.deathTime = 0;
 					chick.coyoteTime = 0;
 					chick.jumpBuffer = 0;
+					chick.launched = false;
 					chick.lastSafePlatform = platforms[0];
 
 					initClouds();
@@ -514,10 +518,27 @@
 					}
 				}
 
+				// Poof of feathers — used on every collision/death, and the final game over.
+				function spawnFeathers(x, y, count) {
+					for (let i = 0; i < count; i++) {
+						feathers.push({
+							x,
+							y,
+							vx: (Math.random() - 0.5) * 200,
+							vy: -100 - Math.random() * 150,
+							rot: Math.random() * Math.PI * 2,
+							vrot: (Math.random() - 0.5) * 6,
+							life: 1.5,
+						});
+					}
+				}
+
 				function loseLife() {
 					const losingIndex = lives - 1;
 					lives--;
 					renderLives(losingIndex);
+					// Poof of feathers at the chick on every collision
+					spawnFeathers(chick.x, chick.y, 8);
 					// Splash where chick fell
 					for (let i = 0; i < 12; i++) {
 						splashes.push({
@@ -551,6 +572,8 @@
 						chick.onGround = false;
 						chick.coyoteTime = 0;
 						chick.jumpBuffer = 0;
+						chick.launched = false;
+						airFlapTime = 0; // fresh flap budget on respawn
 						// Snap camera to the chick so the platform is visible immediately
 						cameraX = Math.max(0, chick.x - W * 0.35);
 						respawning = false;
@@ -572,17 +595,7 @@
 						});
 					}
 					// Feathers
-					for (let i = 0; i < 8; i++) {
-						feathers.push({
-							x: chick.x,
-							y: chick.y,
-							vx: (Math.random() - 0.5) * 200,
-							vy: -100 - Math.random() * 150,
-							rot: Math.random() * Math.PI * 2,
-							vrot: (Math.random() - 0.5) * 6,
-							life: 1.5,
-						});
-					}
+					spawnFeathers(chick.x, chick.y, 8);
 
 					finalScoreEl.textContent = score;
 					if (score > best) {
@@ -681,6 +694,7 @@
 						const canFlap =
 							isHolding &&
 							!chick.onGround &&
+							!chick.launched &&
 							chick.vy > FLAP_MAX_VY &&
 							airFlapTime < MAX_AIR_FLAP;
 						if (canFlap) {
@@ -714,8 +728,9 @@
 						chick.onGround = false;
 						for (const p of platforms) {
 							if (chick.x + chick.r > p.x && chick.x - chick.r < p.x + p.w) {
-								// Above top, moving down
+								// Above top, moving down (a launched chick skips landing — it's headed for the water)
 								if (
+									!chick.launched &&
 									chick.vy >= 0 &&
 									chick.y + chick.r >= p.top &&
 									chick.y + chick.r <= p.top + 20 + chick.vy * dt
@@ -724,22 +739,26 @@
 									chick.vy = 0;
 									chick.onGround = true;
 									chick.lastSafePlatform = p;
-									// Score when landing on a new platform
-									if (!p.scored) {
-										p.scored = true;
-										score++;
-										scoreEl.textContent = score;
-										// Little bubbles for celebration
-										for (let i = 0; i < 4; i++) {
-											bubbles.push({
-												x: chick.x + (Math.random() - 0.5) * 30,
-												y: chick.y + chick.r,
-												vy: -40 - Math.random() * 30,
-												life: 1,
-												r: 3 + Math.random() * 4,
-											});
-										}
-									}
+								}
+							}
+						}
+
+						// Score when the chick passes an island (clears its right edge),
+						// even if it flew over without landing.
+						for (const p of platforms) {
+							if (!p.scored && chick.x > p.x + p.w) {
+								p.scored = true;
+								score++;
+								scoreEl.textContent = score;
+								// Little bubbles for celebration
+								for (let i = 0; i < 4; i++) {
+									bubbles.push({
+										x: chick.x + (Math.random() - 0.5) * 30,
+										y: chick.y + chick.r,
+										vy: -40 - Math.random() * 30,
+										life: 1,
+										r: 3 + Math.random() * 4,
+									});
 								}
 							}
 						}
@@ -794,13 +813,34 @@
 								}
 							}
 							// Collision: simple AABB-ish check, chick is a circle
-							if (!respawning) {
+							if (!respawning && !chick.launched) {
 								const dx = Math.abs(chick.x - e.x);
 								const dy = Math.abs(chick.y - (e.y - e.h / 2));
 								if (dx < e.w / 2 + chick.r * 0.6 && dy < e.h / 2 + chick.r * 0.6) {
-									loseLife();
-									// Remove enemy so respawning chick doesn't get hit again
-									p.enemy = null;
+									// Landed on top of the enemy (falling, chick above enemy center)?
+									// Mario-style stomp: bounce off and keep playing.
+									if (chick.vy > 0 && chick.y < e.y - e.h / 2) {
+										chick.vy = -650; // bounce up — no life lost
+										airFlapTime = 0; // refresh the flap budget as a reward
+										// Detach the enemy and send it tumbling away from the chick
+										dyingEnemies.push({
+											...e,
+											vy: -700,
+											vx: (chick.x < e.x ? 1 : -1) * (60 + Math.random() * 90),
+											rot: 0,
+											vrot: (Math.random() - 0.5) * 8,
+											splashed: false,
+										});
+										// Remove the enemy so the bounce doesn't re-trigger it
+										p.enemy = null;
+									} else {
+										// Side hit — knock the chick backwards off the
+										// platform. It arcs into the water (launched =>
+										// ignores platforms) and loses a life on splashdown.
+										chick.vx = -160;
+										chick.vy = -340;
+										chick.launched = true;
+									}
 								}
 							}
 						}
@@ -855,6 +895,29 @@
 						f.life -= dt * 0.5;
 					}
 					feathers = feathers.filter((f) => f.life > 0);
+
+					// Stomped enemies — tumble up, arc over, then splash into the water
+					for (const e of dyingEnemies) {
+						e.vy += GRAVITY * dt;
+						e.x += e.vx * dt;
+						e.y += e.vy * dt;
+						e.rot += e.vrot * dt;
+						e.anim += dt;
+						if (!e.splashed && e.y >= waterY()) {
+							e.splashed = true;
+							for (let i = 0; i < 10; i++) {
+								splashes.push({
+									x: e.x,
+									y: waterY(),
+									vx: (Math.random() - 0.5) * 300,
+									vy: -120 - Math.random() * 200,
+									life: 1,
+									size: 4 + Math.random() * 5,
+								});
+							}
+						}
+					}
+					dyingEnemies = dyingEnemies.filter((e) => e.y < waterY() + 80);
 				}
 
 				// Drawing helpers
@@ -1268,6 +1331,17 @@
 					ctx.restore();
 					// Enemies sit on top of platforms (above water layer)
 					for (const p of platforms) if (p.enemy) drawEnemy(p.enemy);
+					// Stomped enemies tumble through the air on their way into the water
+					for (const e of dyingEnemies) {
+						ctx.save();
+						const cx = e.x - cameraX;
+						const cy = e.y - e.h / 2;
+						ctx.translate(cx, cy);
+						ctx.rotate(e.rot);
+						ctx.translate(-cx, -cy);
+						drawEnemy(e);
+						ctx.restore();
+					}
 					drawBubbles();
 					drawSplashes();
 					drawFeathers();
