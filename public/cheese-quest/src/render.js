@@ -206,6 +206,12 @@ const SHARK_CHOMP_FRAMES = [2, 3, 1];
 const SHARK_CHOMP_FRAME_MS = 120;
 
 /**
+ * Sharks draw at 2× tile size while still occupying one logical tile — see
+ * `drawShark` for how the oversized sprite is anchored over its tile.
+ */
+const SHARK_DRAW_SIZE = TILE_SIZE * 2;
+
+/**
  * Shark facing from its patrol direction. The art faces left, so that's the
  * sensible default when the shark is momentarily boxed in (no direction).
  *
@@ -285,13 +291,12 @@ function drawShark(ctx, visualX, visualY, facing, now, chomping) {
 	if (facing === 'right') ctx.scale(-1, 1);
 	else if (facing === 'up') ctx.rotate(Math.PI / 2);
 	else if (facing === 'down') ctx.rotate(-Math.PI / 2);
-	ctx.drawImage(
-		sprite,
-		-SPRITE_DRAW_SIZE / 2,
-		-SPRITE_DRAW_SIZE / 2,
-		SPRITE_DRAW_SIZE,
-		SPRITE_DRAW_SIZE,
-	);
+	// 2× sprite, but only one tile is the real footprint. In the left-facing
+	// local frame the head fills the occupied tile (local x ∈ [-TILE/2, +TILE/2])
+	// while the back half (tail) trails out to +1.5·TILE — i.e. behind the
+	// facing direction. The extra height splits 50/50 above and below the tile.
+	// The facing transform above rotates this whole layout into place.
+	ctx.drawImage(sprite, -TILE_SIZE / 2, -SHARK_DRAW_SIZE / 2, SHARK_DRAW_SIZE, SHARK_DRAW_SIZE);
 	ctx.restore();
 }
 
@@ -471,12 +476,13 @@ function drawDyingEnemies(ctx, state, now) {
 		ctx.rotate(rot);
 		const sprite = d.type === 'shark' ? sharkSprite(1) : null;
 		if (sprite) {
+			// Centered (not tile-anchored) — it's tumbling off, no longer a footprint.
 			ctx.drawImage(
 				sprite,
-				-SPRITE_DRAW_SIZE / 2,
-				-SPRITE_DRAW_SIZE / 2,
-				SPRITE_DRAW_SIZE,
-				SPRITE_DRAW_SIZE,
+				-SHARK_DRAW_SIZE / 2,
+				-SHARK_DRAW_SIZE / 2,
+				SHARK_DRAW_SIZE,
+				SHARK_DRAW_SIZE,
 			);
 		} else {
 			ctx.font = `${TILE_SIZE * 0.8}px serif`;
