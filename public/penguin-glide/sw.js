@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-const VERSION = '4e1ff7414e';
+const VERSION = '9309c61c0f';
 const CACHE = `penguin-glide-${VERSION}`;
 
 const PRECACHE = [
@@ -20,8 +20,6 @@ const PRECACHE = [
 	'./icon-512.png',
 	'./index.html',
 	'./site.webmanifest',
-	'./web-app-manifest-192x192.png',
-	'./web-app-manifest-512x512.png',
 ];
 
 self.addEventListener('install', (event) => {

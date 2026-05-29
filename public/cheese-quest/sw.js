@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-const VERSION = '131f9669eb';
+const VERSION = '58f8c6bfc8';
 const CACHE = `cheese-quest-${VERSION}`;
 
 const PRECACHE = [
@@ -39,8 +39,6 @@ const PRECACHE = [
 	'./src/ui.js',
 	'./src/world.js',
 	'./styles.css',
-	'./web-app-manifest-192x192.png',
-	'./web-app-manifest-512x512.png',
 ];
 
 self.addEventListener('install', (event) => {

@@ -4,7 +4,7 @@ Guidance for Claude Code working in this repo.
 
 ## What this is
 
-`pomelopenguin.com` is a tiny static site deployed to Netlify by uploading `public/` verbatim. The interesting subproject is **Cheese Quest**, a top-down 2D web game built incrementally at `public/cheese-quest/`. The rest of `public/` (cheese-shop, penguin-glide, www landing) is stable older work.
+`pomelopenguin.com` is a tiny static site deployed to Netlify by uploading `public/` verbatim. The interesting subproject is **Cheese Quest**, a top-down 2D web game built incrementally at `public/cheese-quest/`. The rest of `public/` (cheese-shop, penguin-glide, jumpy-chick, www landing) is stable older work. **Jumpy Chick** (`public/jumpy-chick/`) is a single self-contained `index.html` — a tap-to-flap arcade game with inline CSS/JS (linted in place via `eslint-plugin-html`), plus its own favicons, manifest, and service worker.
 
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
 
@@ -27,6 +27,8 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, styles.css, src/, levels/, assets/
     cheese-shop/index.html
     penguin-glide/index.html
+    jumpy-chick/            # self-contained arcade game (single index.html + sw.js)
+      index.html, sw.js, site.webmanifest, favicon.*, icon-*.png
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
     phases/                # phased breakdown — read this first when working on cheese-quest
@@ -50,6 +52,7 @@ npm run dev:www               # serve public/www at http://localhost:3001
 npm run dev:cheese-quest      # serve public/cheese-quest at http://localhost:3002
 npm run dev:cheese-shop       # serve public/cheese-shop at http://localhost:3003
 npm run dev:penguin-glide     # serve public/penguin-glide at http://localhost:3004
+npm run dev:jumpy-chick       # serve public/jumpy-chick at http://localhost:3005
 
 npm run lint                  # eslint --max-warnings 0 (warnings are fatal)
 npm run typecheck             # tsc --checkJs strict
@@ -71,11 +74,12 @@ npm run optimize:images
 # sw.js is copied verbatim, then prepare-sw runs against dist/ so the SW VERSION
 # and PRECACHE list are stamped from the actually-shipped bytes. Each `deploy:`
 # script does build + netlify deploy in one go. dist/ is gitignored.
-npm run deploy:all                # all four sites; chained, fails fast
+npm run deploy:all                # all five sites; chained, fails fast
 npm run deploy:www                # individual sites
 npm run deploy:cheese-quest
 npm run deploy:cheese-shop
 npm run deploy:penguin-glide
+npm run deploy:jumpy-chick
 # Drop `--prod` (or invoke `netlify deploy` directly) for a draft URL
 # without touching production.
 ```
@@ -93,6 +97,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | cheese-quest  | cheese-quest.pomelopenguin.com   | 94bfb50f-9bb5-4404-a568-b5a4f43ed43e |
 | cheese-shop   | cheese-shop.pomelopenguin.com    | 1741fc5c-aa6c-4b6f-bbf6-d3c7e2e35cf3 |
 | penguin-glide | penguin-glide.pomelopenguin.com  | ca7e76a5-94bb-4428-b840-f5e566a6729a |
+| jumpy-chick   | jumpy-chick.pomelopenguin.com    | 9ed44bd7-c135-43e7-9f05-ed1b449d94e8 |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
 For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.
@@ -106,7 +111,7 @@ For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.
 - **Relative paths within each app's directory** for HTML/CSS/`fetch` URLs: write `./styles.css`, `./src/main.js`, `./levels/level1.txt`, `./assets/foo.png`. The same files then work whether the app is served at `/<app>/` (current single-site mode) or at `/` (after the per-domain split). Trailing-slash visits (`/cheese-quest` without `/`) are handled by `public/_redirects`, not by absolute paths. ES-module `import` statements within `src/` stay relative as they were — the rule applies to URLs, not module specifiers.
 - **Vitest tests use explicit imports**: `import { describe, expect, it } from 'vitest'`. Don't use `globals: true` — it pulls jsdom's `.js` files into tsc and produces ~hundreds of errors.
 - **Playwright for canvas verification**: read game state via `page.evaluate(() => window.__game.state)`, not pixel diffs. Pixel diffs are fragile for procedurally-animated content. Phase 2+ exposes `window.__game` for this.
-- **`cheese-shop/index.html` and `penguin-glide/index.html` are stable.** Don't refactor or extract their inline `<script>` blocks unless asked. They're large (1k+ lines each); the inline scripts get linted in place via `eslint-plugin-html`.
+- **`cheese-shop/index.html`, `penguin-glide/index.html`, and `jumpy-chick/index.html` are stable.** Don't refactor or extract their inline `<script>` blocks unless asked. They're large (1k+ lines each); the inline scripts get linted in place via `eslint-plugin-html`.
 
 ## Cheese Quest — active work
 

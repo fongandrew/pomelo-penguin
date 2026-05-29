@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-const VERSION = 'd96ebf2adf';
+const VERSION = 'c630fd305a';
 const CACHE = `cheese-shop-${VERSION}`;
 
 const PRECACHE = [
@@ -20,8 +20,6 @@ const PRECACHE = [
 	'./icon-512.png',
 	'./index.html',
 	'./site.webmanifest',
-	'./web-app-manifest-192x192.png',
-	'./web-app-manifest-512x512.png',
 ];
 
 self.addEventListener('install', (event) => {
