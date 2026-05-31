@@ -376,7 +376,9 @@
 					// end is capped (top never above ~32% of screen height) so the chick
 					// can always flap up and clear it.
 					const baseTop = H * 0.64;
-					const variation = Math.min(1, index / 80); // 0 → 1 by island 80
+					// Start with a little height spread so even the first islands need a
+					// hop or two, then widen it as the game goes on.
+					const variation = Math.min(1, 0.2 + index / 80); // 0.2 → 1 by island 64
 					const highest = H * 0.32; // tallest island top (capped, clearable)
 					const lowest = H * 0.74; // lowest island top (near water level)
 					const minTop = baseTop - (baseTop - highest) * variation;
