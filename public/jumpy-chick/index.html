@@ -536,6 +536,10 @@
 						// Wait a beat before allowing restart via tap — overlay button handles it
 						return;
 					}
+					// A launched chick (knocked off by a side hit) is mid-knockback and not
+					// controllable. Ignore jumps so a coyote/buffered jump can't override the
+					// backward knockback and fling it forward into the water.
+					if (chick.launched) return;
 					if (chick.onGround || chick.coyoteTime > 0) {
 						chick.vy = JUMP_VEL;
 						chick.onGround = false;
@@ -662,10 +666,12 @@
 				window.addEventListener('keydown', (e) => {
 					if (e.code === 'Space' || e.code === 'ArrowUp') {
 						e.preventDefault();
-						if (!e.repeat) {
-							isHolding = true;
-							jump();
-						}
+						// Re-assert hold on every keydown (including OS auto-repeat) so a
+						// held key always keeps flap alive — even if isHolding desynced to
+						// false earlier (e.g. a focus-change keyup). Only jump on the
+						// first press, not on repeats.
+						isHolding = true;
+						if (!e.repeat) jump();
 					}
 				});
 				window.addEventListener('keyup', (e) => {
