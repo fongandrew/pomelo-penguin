@@ -352,42 +352,71 @@
 					return H * WATER_Y_RATIO;
 				}
 
+				// Islands 61+: forward speed ramps up gradually, reaching 3× the base
+				// speed by ~150 islands later. Below that it's just the base speed.
+				function forwardVel() {
+					const over = score - 60;
+					if (over <= 0) return FORWARD_VEL;
+					return FORWARD_VEL * (1 + 2 * Math.min(1, over / 150));
+				}
+
 				function makePlatform(x, index) {
-					// Variable widths and heights for "uneven islands"
-					const minW = 120,
-						maxW = 180;
-					const w = minW + Math.random() * (maxW - minW);
-					// Top of platform varies in height above water — gentler range
-					const minTop = H * 0.55;
-					const maxTop = H * 0.7;
+					// Width: early islands run wide; as the game goes on a growing
+					// share are short. shortChance climbs from ~10% up to a 70% cap.
+					const shortChance = Math.min(0.7, 0.1 + index * 0.005);
+					let w;
+					if (Math.random() < shortChance) {
+						w = 70 + Math.random() * 40; // short island (70–110)
+					} else {
+						w = 140 + Math.random() * 70; // wide island (140–210)
+					}
+
+					// Height: fairly level early on, then an increasingly wild spread —
+					// some islands tower up, others sit just above the water. The tall
+					// end is capped (top never above ~32% of screen height) so the chick
+					// can always flap up and clear it.
+					const baseTop = H * 0.64;
+					const variation = Math.min(1, index / 80); // 0 → 1 by island 80
+					const highest = H * 0.32; // tallest island top (capped, clearable)
+					const lowest = H * 0.74; // lowest island top (near water level)
+					const minTop = baseTop - (baseTop - highest) * variation;
+					const maxTop = baseTop + (lowest - baseTop) * variation;
 					const top = minTop + Math.random() * (maxTop - minTop);
 					return { x, top, w, scored: false, index, enemy: null };
 				}
 
-				// Enemy spawn: respects constraints (none on first few islands, ≤1 per island, ≤2 per 3 consecutive)
-				// platformsHistory holds recently-generated platforms in order so we can look back.
+				// Enemy spawn, gated by difficulty tier (see table below). recentEnemies
+				// holds the trailing enemy/no-enemy flags so we can enforce per-window
+				// spacing caps. Returns an enemy object, or null for a safe island.
 				function maybeAddEnemy(platform, recentEnemies) {
 					const idx = platform.index;
-					// No enemies on the first 5 islands
-					if (idx < 5) return null;
-					// Constraint: at most 2 enemies in any 3 consecutive islands.
-					// recentEnemies tracks the last two islands' enemy status (booleans).
-					if (
-						recentEnemies.length >= 2 &&
-						recentEnemies[recentEnemies.length - 1] &&
-						recentEnemies[recentEnemies.length - 2]
-					) {
-						// Previous two both had enemies — this one must be safe
-						return null;
-					}
-					// Spawn probability ramps from 25% at island 5 to ~70% by island 30
-					const p = Math.min(0.7, 0.25 + (idx - 5) * 0.018);
-					if (Math.random() > p) return null;
-					const type = Math.random() < 0.5 ? 'cat' : 'crab';
-					// Place enemy somewhere along the platform with a margin so chick can stand
-					// Enemy occupies a small zone; chick lands on either side
-					const margin = 40;
-					const enemyX = platform.x + margin + Math.random() * (platform.w - margin * 2);
+					// Difficulty tiers by island number:
+					//   1–10     no enemies
+					//   11–20    cats only,    ≤1 enemy   per 2 consecutive islands
+					//   21–35    cats + crabs, ≤1 enemy   per 2 consecutive islands
+					//   36–60    cats + crabs, ≤2 enemies per 3 consecutive islands
+					//   61–100   cats + crabs, ≤4 enemies per 5 (forward speed ramps too)
+					//   101+     cats + crabs, ≤4 enemies per 5
+					let tier;
+					if (idx <= 10) return null;
+					else if (idx <= 20) tier = { types: ['cat'], window: 2, max: 1, p: 0.5 };
+					else if (idx <= 35) tier = { types: ['cat', 'crab'], window: 2, max: 1, p: 0.55 };
+					else if (idx <= 60) tier = { types: ['cat', 'crab'], window: 3, max: 2, p: 0.65 };
+					else tier = { types: ['cat', 'crab'], window: 5, max: 4, p: 0.8 };
+
+					// Spacing cap: never exceed `max` enemies in any `window` consecutive
+					// islands. Count enemies among the last (window - 1) islands; if that
+					// already meets the cap, this island must stay safe.
+					const recentCount = recentEnemies.slice(-(tier.window - 1)).filter(Boolean).length;
+					if (recentCount >= tier.max) return null;
+					if (Math.random() > tier.p) return null;
+
+					const type = tier.types[Math.floor(Math.random() * tier.types.length)];
+					// Place the enemy along the platform, leaving room for the chick to
+					// land. Margin shrinks on short islands so placement stays valid.
+					const margin = Math.min(40, platform.w * 0.3);
+					const span = Math.max(0, platform.w - margin * 2);
+					const enemyX = platform.x + margin + Math.random() * span;
 					if (type === 'crab') {
 						// Crab walks left-right along the platform
 						return {
@@ -493,7 +522,7 @@
 					startScreen.classList.add('hidden');
 					gameoverScreen.classList.add('hidden');
 					// Initial forward velocity so kids see motion right away
-					chick.vx = FORWARD_VEL;
+					chick.vx = forwardVel();
 				}
 
 				function jump() {
@@ -511,7 +540,7 @@
 						chick.coyoteTime = 0;
 						chick.flapTime = 0.3;
 						// Tiny forward boost feels good
-						chick.vx = Math.max(chick.vx, FORWARD_VEL);
+						chick.vx = Math.max(chick.vx, forwardVel());
 					} else {
 						// Buffer the jump — if the chick lands within a short window, auto-jump
 						chick.jumpBuffer = 0.18;
@@ -567,7 +596,7 @@
 						p.enemy = null;
 						chick.x = p.x + p.w / 2;
 						chick.y = p.top - chick.r - 60; // drop in from above
-						chick.vx = FORWARD_VEL;
+						chick.vx = forwardVel();
 						chick.vy = 0;
 						chick.onGround = false;
 						chick.coyoteTime = 0;
@@ -712,6 +741,12 @@
 						// Reset flap budget on ground touch
 						if (chick.onGround) {
 							airFlapTime = 0;
+						}
+
+						// Drive horizontal speed toward the (possibly ramped) forward
+						// speed each frame — a launched chick keeps its knockback arc.
+						if (!chick.launched) {
+							chick.vx = forwardVel();
 						}
 
 						chick.x += chick.vx * dt;
@@ -874,13 +909,20 @@
 							const p = makePlatform(nextPlatformX + gap, nextPlatformIndex++);
 							p.enemy = maybeAddEnemy(p, recentEnemyFlags);
 							recentEnemyFlags.push(!!p.enemy);
-							if (recentEnemyFlags.length > 3) recentEnemyFlags.shift();
+							if (recentEnemyFlags.length > 5) recentEnemyFlags.shift();
 							platforms.push(p);
 							nextPlatformX = p.x + p.w;
 						}
 
-						// Cull old platforms
-						platforms = platforms.filter((p) => p.x + p.w > cameraX - 200);
+						// Cull old platforms — but never drop the last safe island or
+						// anything ahead of it, so a respawn (which snaps the camera back
+						// to that island) lands among its real neighbours instead of on a
+						// lone island a whole screen from the rest. Behind that, keep a
+						// speed-scaled tail, since faster runs overshoot farther before
+						// falling in and would otherwise cull islands that still matter.
+						const safeX = chick.lastSafePlatform ? chick.lastSafePlatform.x : 0;
+						const cullMargin = W + forwardVel() * 4;
+						platforms = platforms.filter((p) => p.x >= safeX || p.x + p.w > cameraX - cullMargin);
 					}
 
 					// Death animation continues physics on chick
