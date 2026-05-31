@@ -325,6 +325,7 @@
 					jumpBuffer: 0, // queued jump if tapped just before landing
 					lastSafePlatform: null, // most recent platform landed on, for respawn
 					launched: false, // knocked into the water by a side hit — arcing up then down, ignores platforms
+					hitFlash: 0, // brief red-flash timer after an enemy impact
 				};
 
 				// Flap mechanic — while held in air, slows descent / gently rises
@@ -633,14 +634,17 @@
 					spawnFeathers(chick.x, chick.y, 8);
 
 					finalScoreEl.textContent = score;
-					if (score > best) {
+					// Compare against the persisted best (re-read fresh) rather than the
+					// in-memory copy, so the "New Best!" banner can't false-positive if
+					// `best` ever gets reset during a run.
+					const storedBest = parseInt(localStorage.getItem('jumpychick_best') || '0', 10);
+					const isNewBest = score > storedBest;
+					if (isNewBest) {
 						best = score;
 						localStorage.setItem('jumpychick_best', String(best));
 						bestEl.textContent = 'BEST ' + best;
-						newBestEl.classList.remove('hidden');
-					} else {
-						newBestEl.classList.add('hidden');
 					}
+					newBestEl.classList.toggle('hidden', !isNewBest);
 
 					// Show overlay after short delay so splash is visible
 					setTimeout(() => {
@@ -760,6 +764,7 @@
 						chick.x += chick.vx * dt;
 						chick.y += chick.vy * dt;
 						chick.flapTime = Math.max(0, chick.flapTime - dt);
+						chick.hitFlash = Math.max(0, chick.hitFlash - dt);
 
 						// Camera follows chick — keep chick at ~35% from left
 						const targetCam = chick.x - W * 0.35;
@@ -904,6 +909,10 @@
 										chick.vx = -160;
 										chick.vy = -340;
 										chick.launched = true;
+										// Impact feedback: flash red and puff feathers right
+										// away so the hit reads even before the splashdown.
+										chick.hitFlash = 0.5;
+										spawnFeathers(chick.x, chick.y, 6);
 									}
 								}
 							}
@@ -1132,6 +1141,11 @@
 					ctx.rotate(chick.rotation);
 
 					const r = chick.r;
+
+					// Damage blink — flicker the whole chick in and out after a hit
+					if (chick.hitFlash > 0 && Math.floor(chick.hitFlash * 20) % 2 === 1) {
+						ctx.globalAlpha = 0.25;
+					}
 
 					// Body
 					ctx.fillStyle = '#ffd83d';
