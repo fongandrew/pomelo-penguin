@@ -5,3 +5,5 @@ docs
 *.min.js
 *.min.css
 package-lock.json
+# Vendored web-font CSS — generated, not ours to reformat.
+public/**/fonts
