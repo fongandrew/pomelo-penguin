@@ -134,10 +134,23 @@
 					8px 8px 0 rgba(0, 0, 0, 0.15);
 				margin-bottom: 8px;
 				letter-spacing: -2px;
+				display: flex;
+				align-items: center;
+			}
+			.title::after,
+			.title::before {
+				content: ' ';
+				display: block;
+				flex: 3 0 1em;
 			}
 			.title .chick {
 				display: inline-block;
 				transform: rotate(-8deg);
+				flex: 0 0 auto;
+			}
+			.title .name {
+				flex: 1 1 auto;
+				padding-left: 24px;
 			}
 			.subtitle {
 				font-size: 20px;
@@ -206,6 +219,9 @@
 				box-shadow: 0 3px 0 rgba(0, 0, 0, 0.2);
 				animation: wiggle 0.5s ease-in-out infinite;
 			}
+			.new-best.hidden {
+				display: none;
+			}
 			@keyframes wiggle {
 				0%,
 				100% {
@@ -221,7 +237,7 @@
 					transform: translateY(0) rotate(-8deg);
 				}
 				50% {
-					transform: translateY(-20px) rotate(-8deg);
+					transform: translateY(-100px) rotate(-8deg);
 				}
 			}
 			.title .chick {
@@ -240,8 +256,13 @@
 		</div>
 
 		<div class="overlay" id="start-screen">
-			<div class="title"><span class="chick">🐥</span> Jumpy Chick</div>
-			<div class="subtitle">Hop across the islands!</div>
+			<div class="title">
+				<span class="chick">🐥</span>
+				<span class="name">Jumpy Chick</span>
+			</div>
+			<div class="subtitle">
+				Help Cornpuff jump across the islands without hitting enemies!
+			</div>
 			<button class="btn" id="start-btn">Play</button>
 			<div class="hint">Tap to jump • Hold to flap 🪽</div>
 		</div>
@@ -403,14 +424,18 @@
 					let tier;
 					if (idx <= 10) return null;
 					else if (idx <= 20) tier = { types: ['cat'], window: 2, max: 1, p: 0.5 };
-					else if (idx <= 35) tier = { types: ['cat', 'crab'], window: 2, max: 1, p: 0.55 };
-					else if (idx <= 60) tier = { types: ['cat', 'crab'], window: 3, max: 2, p: 0.65 };
+					else if (idx <= 35)
+						tier = { types: ['cat', 'crab'], window: 2, max: 1, p: 0.55 };
+					else if (idx <= 60)
+						tier = { types: ['cat', 'crab'], window: 3, max: 2, p: 0.65 };
 					else tier = { types: ['cat', 'crab'], window: 5, max: 4, p: 0.8 };
 
 					// Spacing cap: never exceed `max` enemies in any `window` consecutive
 					// islands. Count enemies among the last (window - 1) islands; if that
 					// already meets the cap, this island must stay safe.
-					const recentCount = recentEnemies.slice(-(tier.window - 1)).filter(Boolean).length;
+					const recentCount = recentEnemies
+						.slice(-(tier.window - 1))
+						.filter(Boolean).length;
 					if (recentCount >= tier.max) return null;
 					if (Math.random() > tier.p) return null;
 
@@ -800,7 +825,10 @@
 							let crossed = false;
 							if (prevFeet <= p.top + 20) {
 								const span = postFeet - prevFeet;
-								const s = span > 0 ? Math.min(1, Math.max(0, (p.top - prevFeet) / span)) : 0;
+								const s =
+									span > 0
+										? Math.min(1, Math.max(0, (p.top - prevFeet) / span))
+										: 0;
 								const crossX = prevX + (chick.x - prevX) * s;
 								crossed = crossX + chick.r > p.x && crossX - chick.r < p.x + p.w;
 							}
@@ -850,7 +878,9 @@
 						}
 
 						// Tilt chick based on velocity
-						const targetRot = chick.onGround ? 0 : Math.max(-0.5, Math.min(0.8, chick.vy / 1200));
+						const targetRot = chick.onGround
+							? 0
+							: Math.max(-0.5, Math.min(0.8, chick.vy / 1200));
 						chick.rotation += (targetRot - chick.rotation) * Math.min(1, dt * 10);
 
 						// Fell in water?
@@ -895,7 +925,9 @@
 										dyingEnemies.push({
 											...e,
 											vy: -700,
-											vx: (chick.x < e.x ? 1 : -1) * (60 + Math.random() * 90),
+											vx:
+												(chick.x < e.x ? 1 : -1) *
+												(60 + Math.random() * 90),
 											rot: 0,
 											vrot: (Math.random() - 0.5) * 8,
 											splashed: false,
@@ -939,7 +971,9 @@
 						// falling in and would otherwise cull islands that still matter.
 						const safeX = chick.lastSafePlatform ? chick.lastSafePlatform.x : 0;
 						const cullMargin = W + forwardVel() * 4;
-						platforms = platforms.filter((p) => p.x >= safeX || p.x + p.w > cameraX - cullMargin);
+						platforms = platforms.filter(
+							(p) => p.x >= safeX || p.x + p.w > cameraX - cullMargin,
+						);
 					}
 
 					// Death animation continues physics on chick
@@ -1160,7 +1194,8 @@
 					ctx.fill();
 
 					// Wing — flaps when jumping
-					const wingAngle = chick.flapTime > 0 ? -0.8 + Math.sin(performance.now() / 50) * 0.3 : -0.2;
+					const wingAngle =
+						chick.flapTime > 0 ? -0.8 + Math.sin(performance.now() / 50) * 0.3 : -0.2;
 					ctx.save();
 					ctx.translate(-4, 2);
 					ctx.rotate(wingAngle);
@@ -1260,10 +1295,26 @@
 						const dir = e.vx >= 0 ? 1 : -1;
 						ctx.fillStyle = '#c92828';
 						ctx.beginPath();
-						ctx.ellipse(ex + dir * (e.w / 2 + 4), cy - 2, 6, 5, dir * 0.4, 0, Math.PI * 2);
+						ctx.ellipse(
+							ex + dir * (e.w / 2 + 4),
+							cy - 2,
+							6,
+							5,
+							dir * 0.4,
+							0,
+							Math.PI * 2,
+						);
 						ctx.fill();
 						ctx.beginPath();
-						ctx.ellipse(ex - dir * (e.w / 2 + 4), cy - 2, 6, 5, -dir * 0.4, 0, Math.PI * 2);
+						ctx.ellipse(
+							ex - dir * (e.w / 2 + 4),
+							cy - 2,
+							6,
+							5,
+							-dir * 0.4,
+							0,
+							Math.PI * 2,
+						);
 						ctx.fill();
 						// Eyes — two stalks
 						ctx.strokeStyle = '#c92828';
