@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createInputController } from '../../public/cheese-quest/src/input.js';
 import {
@@ -8,6 +8,20 @@ import {
 	updateSlide,
 } from '../../public/cheese-quest/src/movement.js';
 import { createInitialState } from '../../public/cheese-quest/src/world.js';
+
+// Freeze the wall clock. `pressDirection` internally stamps `keyDownAt` with
+// `performance.now()`, while these tests roll their own timestamps as
+// `performance.now() + N`. Pinning both to one fixed, integer-valued clock keeps
+// the held-duration math coherent and makes slide-boundary arithmetic exact
+// (t === 1 lands precisely), instead of straddling the real, ever-advancing
+// clock.
+const NOW = 1_000_000;
+beforeEach(() => {
+	vi.spyOn(performance, 'now').mockReturnValue(NOW);
+});
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 /** Helper: build a fresh state + input controller, with the lobster placed at (x, y). */
 function setup(x = 1, y = 1, facing = /** @type {const} */ ('right')) {
