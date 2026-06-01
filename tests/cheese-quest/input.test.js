@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createInputController } from '../public/cheese-quest/src/input.js';
-import { createInitialState } from '../public/cheese-quest/src/world.js';
+import { createInputController } from '../../public/cheese-quest/src/input.js';
+import { createInitialState } from '../../public/cheese-quest/src/world.js';
 
 describe('input controller', () => {
 	let now = 1000;

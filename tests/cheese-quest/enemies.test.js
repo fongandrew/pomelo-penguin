@@ -4,16 +4,19 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { onLobsterContact } from '../public/cheese-quest/src/combat.js';
-import { refreshActiveEnemies, tickEnemies } from '../public/cheese-quest/src/enemies.js';
-import { parseLevel } from '../public/cheese-quest/src/level.js';
-import { createInitialState } from '../public/cheese-quest/src/world.js';
+import { onLobsterContact } from '../../public/cheese-quest/src/combat.js';
+import { refreshActiveEnemies, tickEnemies } from '../../public/cheese-quest/src/enemies.js';
+import { parseLevel } from '../../public/cheese-quest/src/level.js';
+import { createInitialState } from '../../public/cheese-quest/src/world.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Stable test fixture — see tests/fixtures/level1-simple.txt. We don't load
 // the live level1.txt because it gets re-tuned for gameplay (more enemies,
 // maze walls) and would shatter coordinate-precise assertions below.
-const level1Text = readFileSync(path.join(__dirname, 'fixtures', 'level1-simple.txt'), 'utf8');
+const level1Text = readFileSync(
+	path.join(__dirname, '..', 'fixtures', 'level1-simple.txt'),
+	'utf8',
+);
 
 function setup() {
 	const level = parseLevel(level1Text, 1);

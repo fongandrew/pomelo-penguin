@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { loadSettings, saveSettings } from '../public/cheese-quest/src/settings.js';
+import { loadSettings, saveSettings } from '../../public/cheese-quest/src/settings.js';
 
 const KEY = 'cheeseQuest:settings:v1';
 

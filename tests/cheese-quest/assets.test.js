@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { emptyAssetRegistry, loadAssets } from '../public/cheese-quest/src/assets.js';
+import { emptyAssetRegistry, loadAssets } from '../../public/cheese-quest/src/assets.js';
 
 /**
  * Stub the global `Image` so loadAssets resolves deterministically. Each

@@ -4,16 +4,19 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { LevelParseError, parseLevel } from '../public/cheese-quest/src/level.js';
+import { LevelParseError, parseLevel } from '../../public/cheese-quest/src/level.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const tinyLevelText = readFileSync(path.join(__dirname, 'fixtures', 'level-tiny.txt'), 'utf8');
+const tinyLevelText = readFileSync(
+	path.join(__dirname, '..', 'fixtures', 'level-tiny.txt'),
+	'utf8',
+);
 const level1Text = readFileSync(
-	path.join(__dirname, '..', 'public', 'cheese-quest', 'levels', 'level1.txt'),
+	path.join(__dirname, '..', '..', 'public', 'cheese-quest', 'levels', 'level1.txt'),
 	'utf8',
 );
 const level2Text = readFileSync(
-	path.join(__dirname, '..', 'public', 'cheese-quest', 'levels', 'level2.txt'),
+	path.join(__dirname, '..', '..', 'public', 'cheese-quest', 'levels', 'level2.txt'),
 	'utf8',
 );
 

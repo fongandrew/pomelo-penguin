@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { defaultTick, shouldTick, startLoop } from '../public/cheese-quest/src/loop.js';
-import { createInitialState } from '../public/cheese-quest/src/world.js';
+import { defaultTick, shouldTick, startLoop } from '../../public/cheese-quest/src/loop.js';
+import { createInitialState } from '../../public/cheese-quest/src/world.js';
 
 describe('loop', () => {
 	describe('shouldTick', () => {

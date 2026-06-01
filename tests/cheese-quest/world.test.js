@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { parseLevel } from '../public/cheese-quest/src/level.js';
+import { parseLevel } from '../../public/cheese-quest/src/level.js';
 import {
 	createInitialState,
 	doorAt,
@@ -14,10 +14,13 @@ import {
 	GRID_W,
 	isWallAt,
 	TILE_SIZE,
-} from '../public/cheese-quest/src/world.js';
+} from '../../public/cheese-quest/src/world.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const tinyLevelText = readFileSync(path.join(__dirname, 'fixtures', 'level-tiny.txt'), 'utf8');
+const tinyLevelText = readFileSync(
+	path.join(__dirname, '..', 'fixtures', 'level-tiny.txt'),
+	'utf8',
+);
 
 describe('world', () => {
 	it('exposes 64px tiles and a 10×10 grid (master spec § World Structure)', () => {

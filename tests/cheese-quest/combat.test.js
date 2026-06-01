@@ -15,16 +15,19 @@ import {
 	respawn,
 	tryAttack,
 	tryPickupHeart,
-} from '../public/cheese-quest/src/combat.js';
-import { dismissDialogue, parseDialogue } from '../public/cheese-quest/src/dialogue.js';
-import { refreshActiveEnemies } from '../public/cheese-quest/src/enemies.js';
-import { createInputController } from '../public/cheese-quest/src/input.js';
-import { parseLevel } from '../public/cheese-quest/src/level.js';
-import { createInitialState } from '../public/cheese-quest/src/world.js';
+} from '../../public/cheese-quest/src/combat.js';
+import { dismissDialogue, parseDialogue } from '../../public/cheese-quest/src/dialogue.js';
+import { refreshActiveEnemies } from '../../public/cheese-quest/src/enemies.js';
+import { createInputController } from '../../public/cheese-quest/src/input.js';
+import { parseLevel } from '../../public/cheese-quest/src/level.js';
+import { createInitialState } from '../../public/cheese-quest/src/world.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Stable test fixture — see tests/fixtures/level1-simple.txt.
-const level1Text = readFileSync(path.join(__dirname, 'fixtures', 'level1-simple.txt'), 'utf8');
+const level1Text = readFileSync(
+	path.join(__dirname, '..', 'fixtures', 'level1-simple.txt'),
+	'utf8',
+);
 
 function bootLevel1() {
 	const level = parseLevel(level1Text, 1);

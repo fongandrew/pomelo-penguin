@@ -4,7 +4,7 @@ Guidance for Claude Code working in this repo.
 
 ## What this is
 
-`pomelopenguin.com` is a tiny static site deployed to Netlify by uploading `public/` verbatim. The interesting subproject is **Cheese Quest**, a top-down 2D web game built incrementally at `public/cheese-quest/`. The rest of `public/` (cheese-shop, penguin-glide, jumpy-chick, www landing) is stable older work. **Jumpy Chick** (`public/jumpy-chick/`) is a single self-contained `index.html` — a tap-to-flap arcade game with inline CSS/JS (linted in place via `eslint-plugin-html`), plus its own favicons, manifest, and service worker.
+`pomelopenguin.com` is a tiny static site deployed to Netlify by uploading `public/` verbatim. The interesting subproject is **Cheese Quest**, a top-down 2D web game built incrementally at `public/cheese-quest/`. The rest of `public/` (cheese-shop, penguin-glide, www landing) is stable older work. **Jumpy Chick** (`public/jumpy-chick/`) is a tap-to-flap arcade game refactored to mirror Cheese Quest's architecture: a thin `index.html` + `styles.css` plus ES modules under `src/` (`main.js`'s `start()`, a central threaded `state` object, `loop.js`, JSDoc types, a `window.__game` test hook). It has its own favicons, manifest, service worker, and tests (`tests/jumpy-chick/`, `tests/e2e/jumpy-chick/`).
 
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
 
@@ -15,9 +15,12 @@ Each app lives in its own directory under `public/` so we can later split them i
   package.json, eslint.config.js, jsconfig.json, vitest.config.js,
   playwright.config.js, .prettierrc, .prettierignore   # dev tooling, repo-root
   netlify.toml             # root Netlify config (will go away in Phase 2)
-  tests/
-    smoke.test.js          # vitest unit tests (tests/**/*.test.js)
-    e2e/*.spec.js          # playwright browser smokes
+  tests/                     # unit tests grouped by game in subdirectories
+    cheese-quest/*.test.js   # vitest unit tests (glob: tests/**/*.test.js)
+    jumpy-chick/*.test.js    # + helpers.js (shared stubs, not a test file)
+    fixtures/                # shared level fixtures
+    e2e/cheese-quest/*.spec.js   # playwright browser smokes, grouped by game
+    e2e/jumpy-chick/*.spec.js
   public/                  # the deploy target
     _redirects             # / → /www/ (Netlify; trailing slashes handled by default pretty-URL behavior)
     serve.json             # trailingSlash:true + / → /www/ for dev (`serve` doesn't read _redirects)
@@ -27,8 +30,8 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, styles.css, src/, levels/, assets/
     cheese-shop/index.html
     penguin-glide/index.html
-    jumpy-chick/            # self-contained arcade game (single index.html + sw.js)
-      index.html, sw.js, site.webmanifest, favicon.*, icon-*.png
+    jumpy-chick/            # arcade game — ES modules, mirrors cheese-quest's layout
+      index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
     phases/                # phased breakdown — read this first when working on cheese-quest
@@ -111,7 +114,7 @@ For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.
 - **Relative paths within each app's directory** for HTML/CSS/`fetch` URLs: write `./styles.css`, `./src/main.js`, `./levels/level1.txt`, `./assets/foo.png`. The same files then work whether the app is served at `/<app>/` (current single-site mode) or at `/` (after the per-domain split). Trailing-slash visits (`/cheese-quest` without `/`) are handled by `public/_redirects`, not by absolute paths. ES-module `import` statements within `src/` stay relative as they were — the rule applies to URLs, not module specifiers.
 - **Vitest tests use explicit imports**: `import { describe, expect, it } from 'vitest'`. Don't use `globals: true` — it pulls jsdom's `.js` files into tsc and produces ~hundreds of errors.
 - **Playwright for canvas verification**: read game state via `page.evaluate(() => window.__game.state)`, not pixel diffs. Pixel diffs are fragile for procedurally-animated content. Phase 2+ exposes `window.__game` for this.
-- **`cheese-shop/index.html`, `penguin-glide/index.html`, and `jumpy-chick/index.html` are stable.** Don't refactor or extract their inline `<script>` blocks unless asked. They're large (1k+ lines each); the inline scripts get linted in place via `eslint-plugin-html`.
+- **`cheese-shop/index.html` and `penguin-glide/index.html` are stable.** Don't refactor or extract their inline `<script>` blocks unless asked. They're large (1k+ lines each); the inline scripts get linted in place via `eslint-plugin-html`. (Jumpy Chick used to be on this list — it's now refactored into `src/` ES modules like Cheese Quest, so it's fair game.)
 
 ## Cheese Quest — active work
 

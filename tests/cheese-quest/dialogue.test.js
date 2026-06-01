@@ -5,8 +5,8 @@ import {
 	dismissDialogue,
 	parseDialogue,
 	triggerDialogue,
-} from '../public/cheese-quest/src/dialogue.js';
-import { createInitialState } from '../public/cheese-quest/src/world.js';
+} from '../../public/cheese-quest/src/dialogue.js';
+import { createInitialState } from '../../public/cheese-quest/src/world.js';
 
 describe('parseDialogue', () => {
 	it('parses keyed entries with a speaker and one chunk per line', () => {

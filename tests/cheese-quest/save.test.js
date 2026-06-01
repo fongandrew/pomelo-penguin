@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { parseLevel } from '../public/cheese-quest/src/level.js';
+import { parseLevel } from '../../public/cheese-quest/src/level.js';
 import {
 	applyProfileToState,
 	captureProfileFromState,
@@ -14,11 +14,11 @@ import {
 	loadAll,
 	resetProfile,
 	saveProfile,
-} from '../public/cheese-quest/src/save.js';
-import { createInitialState, defeatedEnemyKey } from '../public/cheese-quest/src/world.js';
+} from '../../public/cheese-quest/src/save.js';
+import { createInitialState, defeatedEnemyKey } from '../../public/cheese-quest/src/world.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const tinyText = readFileSync(path.join(__dirname, 'fixtures', 'level-tiny.txt'), 'utf8');
+const tinyText = readFileSync(path.join(__dirname, '..', 'fixtures', 'level-tiny.txt'), 'utf8');
 
 beforeEach(() => {
 	localStorage.clear();

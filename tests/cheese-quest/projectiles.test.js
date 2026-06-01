@@ -4,21 +4,24 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { pickUpRock, tryAttack } from '../public/cheese-quest/src/combat.js';
-import { refreshActiveEnemies } from '../public/cheese-quest/src/enemies.js';
-import { createInputController } from '../public/cheese-quest/src/input.js';
-import { parseLevel } from '../public/cheese-quest/src/level.js';
+import { pickUpRock, tryAttack } from '../../public/cheese-quest/src/combat.js';
+import { refreshActiveEnemies } from '../../public/cheese-quest/src/enemies.js';
+import { createInputController } from '../../public/cheese-quest/src/input.js';
+import { parseLevel } from '../../public/cheese-quest/src/level.js';
 import {
 	PROJECTILE_TILE_MS,
 	projectileVisualTile,
 	resolveProjectileHits,
 	tickProjectiles,
-} from '../public/cheese-quest/src/projectiles.js';
-import { createInitialState } from '../public/cheese-quest/src/world.js';
+} from '../../public/cheese-quest/src/projectiles.js';
+import { createInitialState } from '../../public/cheese-quest/src/world.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Stable test fixture — see tests/fixtures/level2-simple.txt.
-const level2Text = readFileSync(path.join(__dirname, 'fixtures', 'level2-simple.txt'), 'utf8');
+const level2Text = readFileSync(
+	path.join(__dirname, '..', 'fixtures', 'level2-simple.txt'),
+	'utf8',
+);
 
 function bootLevel2() {
 	const level = parseLevel(level2Text, 2);
@@ -169,8 +172,8 @@ describe('projectile-vs-enemy swap regression', () => {
 	// that the projectile resolves against the shark's current tile before
 	// the shark moves away.
 	it('hits the enemy on the tick boundary even when the enemy would have moved away', async () => {
-		const { onLobsterContact } = await import('../public/cheese-quest/src/combat.js');
-		const { tickEnemies } = await import('../public/cheese-quest/src/enemies.js');
+		const { onLobsterContact } = await import('../../public/cheese-quest/src/combat.js');
+		const { tickEnemies } = await import('../../public/cheese-quest/src/enemies.js');
 
 		const { state } = bootLevel2();
 		state.activeEnemies = [
@@ -217,8 +220,8 @@ describe('projectile-vs-enemy walk-onto regression', () => {
 	// Without resolveProjectileHits, the next tick advances past (tilesChecked
 	// already counted that tile) and the rock sails through.
 	it('hits the enemy when it walks onto the projectile’s current tile', async () => {
-		const { onLobsterContact } = await import('../public/cheese-quest/src/combat.js');
-		const { tickEnemies } = await import('../public/cheese-quest/src/enemies.js');
+		const { onLobsterContact } = await import('../../public/cheese-quest/src/combat.js');
+		const { tickEnemies } = await import('../../public/cheese-quest/src/enemies.js');
 
 		const { state } = bootLevel2();
 		state.activeEnemies = [

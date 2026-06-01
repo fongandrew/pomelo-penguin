@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { createInputController } from '../public/cheese-quest/src/input.js';
+import { createInputController } from '../../public/cheese-quest/src/input.js';
 import {
 	canChainNextMove,
 	tryStartHeldMove,
 	tryStartMove,
 	updateSlide,
-} from '../public/cheese-quest/src/movement.js';
-import { createInitialState } from '../public/cheese-quest/src/world.js';
+} from '../../public/cheese-quest/src/movement.js';
+import { createInitialState } from '../../public/cheese-quest/src/world.js';
 
 /** Helper: build a fresh state + input controller, with the lobster placed at (x, y). */
 function setup(x = 1, y = 1, facing = /** @type {const} */ ('right')) {

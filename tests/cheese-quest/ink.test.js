@@ -4,20 +4,20 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { applyDamage } from '../public/cheese-quest/src/combat.js';
+import { applyDamage } from '../../public/cheese-quest/src/combat.js';
 import {
 	defeatEnemy,
 	enemyAt,
 	refreshActiveEnemies,
 	tickInk,
-} from '../public/cheese-quest/src/enemies.js';
-import { parseLevel } from '../public/cheese-quest/src/level.js';
-import { tickProjectiles } from '../public/cheese-quest/src/projectiles.js';
-import { createInitialState, inkKey } from '../public/cheese-quest/src/world.js';
+} from '../../public/cheese-quest/src/enemies.js';
+import { parseLevel } from '../../public/cheese-quest/src/level.js';
+import { tickProjectiles } from '../../public/cheese-quest/src/projectiles.js';
+import { createInitialState, inkKey } from '../../public/cheese-quest/src/world.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const level3Text = readFileSync(
-	path.join(__dirname, '..', 'public', 'cheese-quest', 'levels', 'level3.txt'),
+	path.join(__dirname, '..', '..', 'public', 'cheese-quest', 'levels', 'level3.txt'),
 	'utf8',
 );
 

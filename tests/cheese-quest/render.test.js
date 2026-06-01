@@ -4,8 +4,8 @@ import {
 	sharkFacing,
 	sharkSeesLobster,
 	tileToPixelCenter,
-} from '../public/cheese-quest/src/render.js';
-import { TILE_SIZE } from '../public/cheese-quest/src/world.js';
+} from '../../public/cheese-quest/src/render.js';
+import { TILE_SIZE } from '../../public/cheese-quest/src/world.js';
 
 describe('render', () => {
 	describe('tileToPixelCenter', () => {
