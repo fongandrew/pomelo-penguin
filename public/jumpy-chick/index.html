@@ -1142,10 +1142,11 @@
 					ctx.closePath();
 					ctx.fill();
 
-					// Little grass tufts
+					// Little grass tufts — more blades on wider islands, evenly spaced
 					ctx.fillStyle = '#5fb83c';
-					for (let i = 1; i < 4; i++) {
-						const gx = x + (w / 4) * i;
+					const tufts = Math.max(3, Math.round(w / 24));
+					for (let i = 1; i <= tufts; i++) {
+						const gx = x + (w / (tufts + 1)) * i;
 						ctx.beginPath();
 						ctx.moveTo(gx - 4, y);
 						ctx.lineTo(gx, y - 6);
