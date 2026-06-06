@@ -10,7 +10,7 @@
 import { CHOMP_DURATION, PHASE, SAD_DURATION } from './constants.js';
 import { keyboardLayout, MIDI_INFO } from './pitch.js';
 import { findTargetLeaf, gradeTiming } from './scoring.js';
-import { goToLevelSelect, goToPractice, startGame } from './state.js';
+import { goToLevelSelect, goToPractice, setPracticeClef, startGame } from './state.js';
 import { scrollSpeed, yForDia } from './view.js';
 
 /** @typedef {import('./state.js').State} State */
@@ -113,6 +113,7 @@ export function pressNote(state, midi, effects, audio) {
  * @property {HTMLElement | null} levelsBtn Results "Levels" → back to the picker.
  * @property {HTMLElement | null} practiceBtn Picker "Free Play" → practice mode.
  * @property {HTMLElement | null} practiceBackBtn Practice "Songs" → back to the picker.
+ * @property {HTMLElement | null} practiceClefBtn Practice clef toggle (treble ↔ bass).
  * @property {HTMLElement | null} muteBtn HUD mute toggle.
  * @property {HTMLInputElement | null} volumeSlider Master volume slider.
  * @property {HTMLInputElement | null} showStaffToggle Practice "show on staff" checkbox.
@@ -137,6 +138,7 @@ export function attachInput({
 	levelsBtn,
 	practiceBtn,
 	practiceBackBtn,
+	practiceClefBtn,
 	muteBtn,
 	volumeSlider,
 	showStaffToggle,
@@ -235,6 +237,9 @@ export function attachInput({
 	onButton(levelsBtn, () => goToLevelSelect(state, effects));
 	onButton(practiceBtn, () => goToPractice(state, effects));
 	onButton(practiceBackBtn, () => goToLevelSelect(state, effects));
+	onButton(practiceClefBtn, () =>
+		setPracticeClef(state, effects, state.clef === 'treble' ? 'bass' : 'treble'),
+	);
 
 	// Mute toggle — flips audio, persists, and updates the button glyph.
 	onButton(muteBtn, () => {

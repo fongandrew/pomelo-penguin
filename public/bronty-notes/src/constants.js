@@ -49,9 +49,6 @@ export const CHOMP_DURATION = 0.36;
 /** localStorage key prefix for the persisted best streak, suffixed by level id. */
 export const BEST_KEY = 'brontynotes_best';
 
-/** localStorage key for the highest unlocked level id. */
-export const UNLOCKED_KEY = 'brontynotes_unlocked';
-
 /** localStorage keys for the persisted audio settings. */
 export const MUTE_KEY = 'brontynotes_muted';
 export const VOLUME_KEY = 'brontynotes_volume';

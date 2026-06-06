@@ -7,6 +7,7 @@ import {
 	goToLevelSelect,
 	goToPractice,
 	resetGame,
+	setPracticeClef,
 	songEndTime,
 	startGame,
 } from '../../public/bronty-notes/src/state.js';
@@ -91,16 +92,16 @@ describe('startGame', () => {
 });
 
 describe('goToLevelSelect', () => {
-	it('flips to SELECT and renders the grid with the unlock state', () => {
+	it('flips to SELECT and renders the full level grid', () => {
 		const state = makeState();
-		const effects = stubEffects({ readUnlocked: () => 2 });
+		const effects = stubEffects();
 		goToLevelSelect(state, effects);
 		expect(state.phase).toBe(PHASE.SELECT);
-		expect(effects.showLevelSelect).toHaveBeenCalledWith(expect.any(Array), 2);
+		expect(effects.showLevelSelect).toHaveBeenCalledWith(expect.any(Array));
 	});
 });
 
-describe('goToPractice', () => {
+describe('goToPractice / setPracticeClef', () => {
 	it('enters free play on the treble board with no leaves', () => {
 		const state = makeState();
 		const effects = stubEffects();
@@ -112,5 +113,17 @@ describe('goToPractice', () => {
 		expect(state.leaves).toEqual([]);
 		expect(effects.setupKeyboard).toHaveBeenLastCalledWith('treble', []);
 		expect(effects.showPractice).toHaveBeenCalled();
+	});
+
+	it('switches the free-play clef and re-anchors the board', () => {
+		const state = makeState();
+		const effects = stubEffects();
+		goToPractice(state, effects);
+		setPracticeClef(state, effects, 'bass');
+
+		expect(state.clef).toBe('bass');
+		expect(state.layout.glyph).toBe('\u{1D122}');
+		expect(effects.setupKeyboard).toHaveBeenLastCalledWith('bass', []);
+		expect(effects.setPracticeClefUI).toHaveBeenLastCalledWith('bass');
 	});
 });

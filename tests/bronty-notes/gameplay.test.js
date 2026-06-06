@@ -152,23 +152,4 @@ describe('endSong', () => {
 			expect.objectContaining({ isNewBest: false }),
 		);
 	});
-
-	it('unlocks the next level when clearing a level for the first time', () => {
-		const { state, effects } = playing(); // readUnlocked → 1, levelId 1
-		endSong(state, effects);
-		expect(effects.writeUnlocked).toHaveBeenCalledWith(2);
-		expect(effects.showResults).toHaveBeenCalledWith(
-			expect.objectContaining({ unlockedNext: true }),
-		);
-	});
-
-	it('does not re-unlock when the next level is already unlocked', () => {
-		const { state } = playing();
-		const effects = stubEffects({ readUnlocked: () => 4 });
-		endSong(state, effects);
-		expect(effects.writeUnlocked).not.toHaveBeenCalled();
-		expect(effects.showResults).toHaveBeenCalledWith(
-			expect.objectContaining({ unlockedNext: false }),
-		);
-	});
 });

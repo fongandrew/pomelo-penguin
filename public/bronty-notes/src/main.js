@@ -102,6 +102,7 @@ export function start() {
 		levelsBtn: els.levelsBtn,
 		practiceBtn: els.practiceBtn,
 		practiceBackBtn: els.practiceBackBtn,
+		practiceClefBtn: els.practiceClefBtn,
 		muteBtn: els.muteBtn,
 		volumeSlider: els.volumeSlider,
 		showStaffToggle: els.showStaffToggle,

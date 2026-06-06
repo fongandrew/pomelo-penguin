@@ -47,8 +47,9 @@ export function midiToFreq(midi) {
 
 /**
  * Info about a playable pitch: its letter (with `#` for accidentals), octave,
- * and diatonic staff position (accidentals borrow the lower natural's line,
- * nudged a half-step for rough placement — they're never leaf targets in v1).
+ * and diatonic staff position. A sharp shares its natural's line/space — that's
+ * how it's notated (C♯ sits on C's line with a ♯), so the letter pops up at the
+ * same height as the plain note.
  *
  * @typedef {object} PitchInfo
  * @property {string} letter
@@ -71,7 +72,7 @@ export function midiToInfo(midi) {
 	}
 	const lower = SEMI_TO_LETTER[semitone - 1];
 	if (lower === undefined) throw new Error(`bad semitone: ${semitone}`);
-	return { letter: lower + '#', octave, dia: diatonic(lower, octave) + 0.5 };
+	return { letter: lower + '#', octave, dia: diatonic(lower, octave) };
 }
 
 /** @type {Record<number, PitchInfo>} MIDI → PitchInfo across the full C2–C6 span. */

@@ -18,9 +18,14 @@ import { diatonic } from './pitch.js';
  * Per-clef staff geometry, all in diatonic units. `anchorDia` is the middle
  * line (the vertical pivot); `bottomLineDia`/`topLineDia` bound the 5 lines;
  * `landmarkDia` is Bronty's resting head height (treble: the G line; bass: the
- * F line — spec §2); `clef` is the Noto Music glyph for the symbol.
+ * F line — spec §2); `glyph` is the Noto Music symbol. The `clef*` fields tune
+ * how the glyph is drawn: `clefHSpaces` its height in staff spaces, `clefCenter`
+ * the line its bounding box centers on, `clefX` its horizontal placement, and
+ * `clefDy` a small vertical nudge (staff spaces). The treble glyph is tall and
+ * curls well past the staff; the bass glyph is squat and hugs the upper lines,
+ * so they need different sizes and anchors.
  *
- * @type {Record<Clef, { anchorDia: number, bottomLineDia: number, topLineDia: number, landmarkDia: number, glyph: string }>}
+ * @type {Record<Clef, { anchorDia: number, bottomLineDia: number, topLineDia: number, landmarkDia: number, glyph: string, clefHSpaces: number, clefCenter: number, clefX: number, clefDy: number }>}
  */
 export const CLEF_GEOM = {
 	treble: {
@@ -29,6 +34,10 @@ export const CLEF_GEOM = {
 		topLineDia: diatonic('F', 5),
 		landmarkDia: diatonic('G', 4),
 		glyph: '\u{1D11E}', // 𝄞
+		clefHSpaces: 7.0,
+		clefCenter: diatonic('B', 4),
+		clefX: 12,
+		clefDy: 0.18,
 	},
 	bass: {
 		anchorDia: diatonic('D', 3),
@@ -36,6 +45,11 @@ export const CLEF_GEOM = {
 		topLineDia: diatonic('A', 3),
 		landmarkDia: diatonic('F', 3),
 		glyph: '\u{1D122}', // 𝄢
+		// Squat glyph: ~3 spaces tall, centered just above the F line.
+		clefHSpaces: 3.2,
+		clefCenter: diatonic('E', 3),
+		clefX: 12,
+		clefDy: 0,
 	},
 };
 
@@ -55,6 +69,10 @@ export const CLEF_GEOM = {
  * @property {number} topLineDia Diatonic position of the highest staff line.
  * @property {number} landmarkDia Bronty's resting head height (the clef landmark).
  * @property {string} glyph The clef glyph to draw.
+ * @property {number} clefHSpaces Glyph height in staff spaces.
+ * @property {number} clefCenter Diatonic line the glyph's bounding box centers on.
+ * @property {number} clefX Glyph horizontal placement (px from the left).
+ * @property {number} clefDy Vertical nudge for the glyph, in staff spaces.
  */
 
 /**
@@ -81,6 +99,10 @@ export function computeLayout(view, clef = 'treble') {
 		topLineDia: geom.topLineDia,
 		landmarkDia: geom.landmarkDia,
 		glyph: geom.glyph,
+		clefHSpaces: geom.clefHSpaces,
+		clefCenter: geom.clefCenter,
+		clefX: geom.clefX,
+		clefDy: geom.clefDy,
 	};
 }
 

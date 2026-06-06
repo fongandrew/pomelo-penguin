@@ -240,15 +240,15 @@ export function startGame(state, effects, levelId = state.levelId) {
 }
 
 /**
- * Show the level picker: flip to SELECT and render the level grid with the
- * current unlock state. Used from the title screen and the results screen.
+ * Show the level picker: flip to SELECT and render the level grid. Every level
+ * is open. Used from the title screen and the results screen.
  *
  * @param {State} state
  * @param {Effects} effects
  */
 export function goToLevelSelect(state, effects) {
 	state.phase = PHASE.SELECT;
-	effects.showLevelSelect(LEVELS, effects.readUnlocked());
+	effects.showLevelSelect(LEVELS);
 }
 
 /**
@@ -271,5 +271,23 @@ export function goToPractice(state, effects) {
 	state.bronty.tuck = 1;
 	// Every key playable, none specially highlighted.
 	effects.setupKeyboard('treble', []);
+	effects.setPracticeClefUI('treble');
 	effects.showPractice();
+}
+
+/**
+ * Switch the free-play clef (treble ↔ bass): re-anchor the layout + keyboard and
+ * clear any lingering staff markers.
+ *
+ * @param {State} state
+ * @param {Effects} effects
+ * @param {Clef} clef
+ */
+export function setPracticeClef(state, effects, clef) {
+	state.clef = clef;
+	state.layout = computeLayout(state.view, clef);
+	state.marks = [];
+	state.popups = [];
+	effects.setupKeyboard(clef, []);
+	effects.setPracticeClefUI(clef);
 }

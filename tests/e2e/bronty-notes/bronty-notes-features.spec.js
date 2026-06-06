@@ -53,6 +53,12 @@ test('free play shows the practice screen and marks pressed notes on the staff',
 		return g.state.marks.length - before;
 	});
 	expect(after).toBe(0);
+
+	// The clef toggle switches free play to bass and re-anchors the keyboard.
+	await page.locator('#practiceClefBtn').click();
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.clef())).toBe('bass');
+	await expect(page.locator('#keyboard [data-midi="36"]')).toBeAttached();
+	await expect(page.locator('#keyboard [data-midi="84"]')).toHaveCount(0);
 });
 
 test('a bass level re-anchors the keyboard to C2–C4', async ({ page }) => {

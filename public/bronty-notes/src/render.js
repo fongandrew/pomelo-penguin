@@ -84,10 +84,10 @@ function drawStaff(ctx, state) {
  * @param {Layout} layout
  */
 function drawClef(ctx, layout) {
-	const targetH = 7.0 * layout.lineGap;
+	const targetH = layout.clefHSpaces * layout.lineGap;
 	ctx.save();
 	ctx.fillStyle = '#3f2a12';
-	ctx.textAlign = 'center';
+	ctx.textAlign = 'left';
 	ctx.textBaseline = 'alphabetic';
 	let size = targetH;
 	ctx.font = `${size}px "Noto Music"`;
@@ -100,8 +100,9 @@ function drawClef(ctx, layout) {
 	}
 	const asc = m.actualBoundingBoxAscent || size * 0.7;
 	const desc = m.actualBoundingBoxDescent || size * 0.3;
-	const baselineY = yForDia(layout, layout.anchorDia) + (asc - desc) / 2 + 0.18 * layout.lineGap;
-	ctx.fillText(layout.glyph, 46, baselineY);
+	const baselineY =
+		yForDia(layout, layout.clefCenter) + (asc - desc) / 2 + layout.clefDy * layout.lineGap;
+	ctx.fillText(layout.glyph, layout.clefX, baselineY);
 	ctx.restore();
 }
 

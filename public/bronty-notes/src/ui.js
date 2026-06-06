@@ -6,7 +6,7 @@
  * is null-guarded.
  */
 
-import { BEST_KEY, MUTE_KEY, UNLOCKED_KEY, VOLUME_KEY } from './constants.js';
+import { BEST_KEY, MUTE_KEY, VOLUME_KEY } from './constants.js';
 import { keyboardLayout, nameToMidi } from './pitch.js';
 
 /** @typedef {import('./levels.js').Level} Level */
@@ -27,7 +27,6 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {HTMLElement | null} resScore
  * @property {HTMLElement | null} resBest
  * @property {HTMLElement | null} resNewBest
- * @property {HTMLElement | null} resUnlock
  * @property {HTMLElement | null} rotate
  * @property {HTMLElement | null} practiceScreen
  * @property {HTMLElement | null} startBtn
@@ -35,6 +34,7 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {HTMLElement | null} levelsBtn
  * @property {HTMLElement | null} practiceBtn
  * @property {HTMLElement | null} practiceBackBtn
+ * @property {HTMLElement | null} practiceClefBtn
  * @property {HTMLElement | null} muteBtn
  * @property {HTMLInputElement | null} volumeSlider
  * @property {HTMLInputElement | null} showStaffToggle
@@ -46,7 +46,6 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {number} bestStreak Longest streak this run.
  * @property {number} total Total notes in the song.
  * @property {boolean} isNewBest Whether this run beat the stored best streak.
- * @property {boolean} unlockedNext Whether clearing this run unlocked a new level.
  */
 
 /**
@@ -59,14 +58,13 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {(midi: number, on: boolean) => void} keyDown
  * @property {(clef: Clef, noteSet: string[]) => void} setupKeyboard Rebuild keyboard for a clef + highlight.
  * @property {(noteSet: string[]) => void} highlightNoteSet
- * @property {(levels: Level[], unlockedMax: number) => void} showLevelSelect
+ * @property {(levels: Level[]) => void} showLevelSelect
  * @property {() => void} showPractice
+ * @property {(clef: Clef) => void} setPracticeClefUI Update the free-play clef toggle label.
  * @property {(payload: ResultsPayload) => void} showResults
  * @property {() => void} hideOverlays
  * @property {(levelId: number) => number} readBest
  * @property {(levelId: number, value: number) => void} writeBest
- * @property {() => number} readUnlocked
- * @property {(levelId: number) => void} writeUnlocked
  * @property {(muted: boolean) => void} setMuteUI
  * @property {(volume: number) => void} setVolumeUI
  * @property {() => boolean} readMuted
@@ -91,7 +89,6 @@ export function findUIElements() {
 		resScore: document.getElementById('resScore'),
 		resBest: document.getElementById('resBest'),
 		resNewBest: document.getElementById('resNewBest'),
-		resUnlock: document.getElementById('resUnlock'),
 		rotate: document.getElementById('rotate'),
 		practiceScreen: document.getElementById('practice'),
 		startBtn: document.getElementById('startBtn'),
@@ -99,6 +96,7 @@ export function findUIElements() {
 		levelsBtn: document.getElementById('levelsBtn'),
 		practiceBtn: document.getElementById('practiceBtn'),
 		practiceBackBtn: document.getElementById('practiceBackBtn'),
+		practiceClefBtn: document.getElementById('practiceClefBtn'),
 		muteBtn: document.getElementById('muteBtn'),
 		volumeSlider: /** @type {HTMLInputElement | null} */ (document.getElementById('volume')),
 		showStaffToggle: /** @type {HTMLInputElement | null} */ (
@@ -173,20 +171,17 @@ export function createEffects(els) {
 				el.classList.toggle('active', active.has(midi));
 			});
 		},
-		showLevelSelect(levels, unlockedMax) {
+		showLevelSelect(levels) {
 			const grid = els.levelGrid;
 			if (grid) {
 				grid.innerHTML = '';
 				for (const lvl of levels) {
-					const locked = lvl.id > unlockedMax;
 					const card = document.createElement('button');
-					card.className = 'level-card' + (locked ? ' locked' : '');
-					card.disabled = locked;
-					// Only unlocked cards carry a target; the input layer ignores the rest.
-					if (!locked) card.dataset['level'] = String(lvl.id);
+					card.className = 'level-card';
+					card.dataset['level'] = String(lvl.id);
 					const num = document.createElement('span');
 					num.className = 'lvl-num';
-					num.textContent = locked ? '🔒' : String(lvl.id);
+					num.textContent = String(lvl.id);
 					const name = document.createElement('span');
 					name.className = 'lvl-name';
 					name.textContent = lvl.name;
@@ -205,7 +200,12 @@ export function createEffects(els) {
 			els.resultsScreen?.classList.add('hidden');
 			els.practiceScreen?.classList.remove('hidden');
 		},
-		showResults({ score, bestStreak, total, isNewBest, unlockedNext }) {
+		setPracticeClefUI(clef) {
+			if (els.practiceClefBtn) {
+				els.practiceClefBtn.textContent = clef === 'bass' ? '𝄢 Bass' : '𝄞 Treble';
+			}
+		},
+		showResults({ score, bestStreak, total, isNewBest }) {
 			const ratio = total > 0 ? score / total : 0;
 			const mood = ratio > 0.8 ? '🤩' : ratio > 0.55 ? '😄' : ratio > 0.3 ? '🙂' : '😟';
 			const title =
@@ -221,7 +221,6 @@ export function createEffects(els) {
 			if (els.resScore) els.resScore.textContent = String(score);
 			if (els.resBest) els.resBest.textContent = String(bestStreak);
 			if (els.resNewBest) els.resNewBest.classList.toggle('hidden', !isNewBest);
-			if (els.resUnlock) els.resUnlock.classList.toggle('hidden', !unlockedNext);
 			els.resultsScreen?.classList.remove('hidden');
 		},
 		hideOverlays() {
@@ -235,13 +234,6 @@ export function createEffects(els) {
 		},
 		writeBest(levelId, value) {
 			localStorage.setItem(`${BEST_KEY}_${levelId}`, String(value));
-		},
-		readUnlocked() {
-			// Level 1 is always unlocked.
-			return Math.max(1, parseInt(localStorage.getItem(UNLOCKED_KEY) || '1', 10));
-		},
-		writeUnlocked(levelId) {
-			localStorage.setItem(UNLOCKED_KEY, String(levelId));
 		},
 		setMuteUI(muted) {
 			if (els.muteBtn) els.muteBtn.textContent = muted ? '🔇' : '🔊';

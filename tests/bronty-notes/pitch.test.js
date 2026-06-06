@@ -38,10 +38,10 @@ describe('MIDI_INFO / NAME_TO_MIDI', () => {
 		expect(MIDI_INFO[67]?.letter).toBe('G');
 	});
 
-	it('places a black key a half-step above its natural neighbor', () => {
-		// 61 = C#4, borrows C4's line + 0.5.
+	it('places a sharp on the same staff line as its natural', () => {
+		// 61 = C#4, notated on C4's line (with a sharp).
 		expect(MIDI_INFO[61]?.letter).toBe('C#');
-		expect(MIDI_INFO[61]?.dia).toBeCloseTo(diatonic('C', 4) + 0.5);
+		expect(MIDI_INFO[61]?.dia).toBe(diatonic('C', 4));
 	});
 });
 
