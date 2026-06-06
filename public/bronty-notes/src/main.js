@@ -1,0 +1,150 @@
+/**
+ * Entry point. `start()` wires the canvas, state, effects, audio, input, and
+ * loop, then boots the static menu scene and exposes a `window.__game` test
+ * hook. Boot order is load-bearing: the view must be sized (resize) before
+ * `resetGame`, which reads `view`/`layout` to lay out the staff and Bronty.
+ */
+
+import { createAudio } from './audio.js';
+import { PHASE } from './constants.js';
+import { attachInput, pressNote } from './input.js';
+import { getLevel } from './levels.js';
+import { startLoop } from './loop.js';
+import { draw } from './render.js';
+import { createInitialState, resetGame, startGame } from './state.js';
+import { buildKeyboard, createEffects, findUIElements } from './ui.js';
+import { update } from './update.js';
+import { computeLayout } from './view.js';
+
+/** @typedef {import('./state.js').State} State */
+/** @typedef {import('./ui.js').Effects} Effects */
+/** @typedef {import('./audio.js').Audio} Audio */
+
+export function start() {
+	const canvas = /** @type {HTMLCanvasElement | null} */ (document.getElementById('cv'));
+	if (!canvas) {
+		console.error('bronty-notes: #cv canvas not found');
+		return;
+	}
+	const ctx = canvas.getContext('2d');
+	if (!ctx) {
+		console.error('bronty-notes: 2d context unavailable');
+		return;
+	}
+	const gameCanvas = canvas;
+	const renderCtx = ctx;
+
+	const state = createInitialState();
+	const els = findUIElements();
+	const effects = createEffects(els);
+	const audio = createAudio();
+
+	function resize() {
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		const w = gameCanvas.clientWidth || window.innerWidth;
+		const h = gameCanvas.clientHeight || window.innerHeight;
+		state.view.dpr = dpr;
+		state.view.w = w;
+		state.view.h = h;
+		gameCanvas.width = Math.round(w * dpr);
+		gameCanvas.height = Math.round(h * dpr);
+		renderCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		state.layout = computeLayout(state.view);
+		checkOrientation();
+	}
+
+	/** Toggle the portrait "turn me sideways" interstitial (spec §3). */
+	function checkOrientation() {
+		const portrait =
+			window.innerHeight > window.innerWidth &&
+			Math.min(window.innerWidth, window.innerHeight) < 820;
+		els.rotate?.classList.toggle('hidden', !portrait);
+	}
+
+	resize();
+	window.addEventListener('resize', resize);
+	window.addEventListener('orientationchange', resize);
+
+	// Build the keyboard and light up this level's active note range.
+	if (els.keyboard) buildKeyboard(els.keyboard);
+	effects.highlightNoteSet(getLevel(state.levelId).noteSet);
+
+	// Static menu scene.
+	resetGame(state, effects);
+	state.phase = PHASE.MENU;
+
+	const teardownInput = attachInput({
+		state,
+		effects,
+		audio,
+		keyboard: els.keyboard ?? document.createElement('div'),
+		startBtn: els.startBtn,
+		againBtn: els.againBtn,
+	});
+
+	const stop = startLoop({
+		state,
+		tick: (s, dt) => update(s, dt, effects),
+		draw: (s) => draw(renderCtx, s),
+	});
+
+	exposeDebug(state, effects, audio, () => {
+		teardownInput();
+		window.removeEventListener('resize', resize);
+		window.removeEventListener('orientationchange', resize);
+		stop();
+	});
+
+	console.log('bronty notes booted');
+}
+
+/**
+ * Expose a `window.__game` hook for e2e tests: live state, pause/resume, a stop
+ * teardown, and deterministic drivers.
+ *
+ * @param {State} state
+ * @param {Effects} effects
+ * @param {Audio} audio
+ * @param {() => void} stop
+ */
+function exposeDebug(state, effects, audio, stop) {
+	const win = /** @type {Window & { __game?: object }} */ (window);
+	win.__game = {
+		state,
+		pause() {
+			state.paused = true;
+		},
+		resume() {
+			state.paused = false;
+		},
+		stop,
+		debug: {
+			phase: () => state.phase,
+			score: () => state.score,
+			streak: () => state.streak,
+			bestStreak: () => state.bestStreak,
+			clock: () => state.clock,
+			leaves: () => state.leaves.map((l) => ({ name: l.name, t: l.tAtLine, state: l.state })),
+			/** @param {number} [levelId] */
+			start(levelId) {
+				startGame(state, effects, levelId);
+			},
+			/** @param {number} midi */
+			press(midi) {
+				return pressNote(state, midi, effects, audio);
+			},
+			/** @param {number} t */
+			setClock(t) {
+				state.clock = t;
+			},
+			/** @param {number} [dt] */
+			tick(dt = 0.016) {
+				update(state, dt, effects);
+			},
+			/** @param {import('./state.js').Phase} p */
+			setPhase(p) {
+				state.phase = p;
+			},
+		},
+	};
+}

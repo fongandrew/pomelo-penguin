@@ -4,7 +4,7 @@ A sight-reading game for an early reader (K–2). Notes scroll right→left as *
 **Bronty** stretches his neck up and down to eat the leaf at the right height. Because
 vertical position on a staff *is* pitch, reaching the correct height = reading the note.
 
-Target: a single standalone HTML/JS file. No build tooling, no external assets required.
+Target: Plain HTML/JS file. No build tooling, no external assets required.
 
 ---
 

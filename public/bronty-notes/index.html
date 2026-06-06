@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+		/>
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<title>Bronty Notes</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<meta name="apple-mobile-web-app-title" content="Bronty Notes" />
+		<link rel="manifest" href="./site.webmanifest" />
+		<meta name="theme-color" content="#5b2bc0" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&family=Noto+Music&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<div id="app">
+			<div id="stage">
+				<canvas id="cv"></canvas>
+				<div id="hud">
+					<div id="streakBadge" class="badge">
+						<span id="streakFlames"></span>
+						<span class="lbl">streak</span>
+						<span class="val" id="streakVal">0</span>
+					</div>
+					<div class="badge">
+						<span class="lbl">score</span>
+						<span class="val" id="scoreVal">0</span>
+					</div>
+				</div>
+			</div>
+			<div id="kb-wrap"><div id="keyboard"></div></div>
+
+			<div id="start" class="overlay">
+				<div id="bigBronty">🦕</div>
+				<h1>Bronty Notes</h1>
+				<p>
+					A leaf floats in for every note. When it reaches Bronty, press that note on the
+					piano and his neck stretches out to chomp it! Keep a streak going to make him
+					happy. 🎵
+				</p>
+				<button class="btn" id="startBtn">Play!</button>
+			</div>
+
+			<div id="results" class="overlay hidden">
+				<div class="result-mood" id="resMood">😄</div>
+				<h1 id="resTitle">Yum!</h1>
+				<div class="new-best hidden" id="resNewBest">★ New Best! ★</div>
+				<div class="stat-row">
+					<div class="stat">
+						<div class="n" id="resScore">0</div>
+						<div class="k">notes eaten</div>
+					</div>
+					<div class="stat">
+						<div class="n" id="resBest">0</div>
+						<div class="k">best streak</div>
+					</div>
+				</div>
+				<button class="btn" id="againBtn">Play again</button>
+			</div>
+
+			<div id="rotate" class="overlay hidden">
+				<div class="ph">📱</div>
+				<h1>Turn me sideways!</h1>
+				<p>Bronty needs a wide screen to munch. Rotate your device to landscape.</p>
+			</div>
+		</div>
+
+		<script type="module">
+			import { start } from './src/main.js';
+
+			start();
+
+			if (
+				'serviceWorker' in navigator &&
+				location.hostname !== 'localhost' &&
+				location.hostname !== '127.0.0.1'
+			) {
+				navigator.serviceWorker.register('./sw.js').catch(() => {});
+			}
+		</script>
+	</body>
+</html>

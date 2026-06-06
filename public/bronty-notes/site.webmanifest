@@ -1,0 +1,19 @@
+{
+	"name": "Bronty Notes",
+	"short_name": "Bronty Notes",
+	"id": "./",
+	"start_url": "./",
+	"scope": "./",
+	"icons": [
+		{
+			"src": "./favicon.svg",
+			"sizes": "any",
+			"type": "image/svg+xml",
+			"purpose": "any maskable"
+		}
+	],
+	"theme_color": "#5b2bc0",
+	"background_color": "#2a1056",
+	"display": "standalone",
+	"orientation": "landscape"
+}

@@ -1,0 +1,51 @@
+/**
+ * Tuning constants and the phase enum. No logic lives here — every other module
+ * imports its magic numbers from this file so the gameplay feel is tweakable in
+ * one place. Defaults are deliberately *loose* (slow scroll, wide timing
+ * windows) so an early reader has lots of time to find each note. See spec §5.
+ */
+
+/**
+ * Timing windows for grading a press, in seconds. Loose on purpose. `hit` is the
+ * full crossing window (any correct press while the leaf overlaps the hit line
+ * counts); `good` and `perfect` are tighter bands around the beat center that
+ * earn nicer feedback but the same +1 score.
+ *
+ * @type {{ perfect: number, good: number }}
+ */
+export const TUNING = {
+	perfect: 0.12, // ±120 ms — sparkle
+	good: 0.22, // ±220 ms
+};
+
+/** Extra pixels of slack added to the leaf half-width when sizing the hit window. */
+export const HIT_GRACE_PX = 26;
+
+/** Seconds a leaf takes to travel from the right edge to the hit line (slow = generous). */
+export const TRAVEL_SEC = 4.8;
+
+/** Floor on scroll speed (px/s) so very narrow screens still feel like motion. */
+export const MIN_SPEED = 110;
+
+/** Silent lead-in before the first leaf reaches the line (seconds). */
+export const LEAD_IN = 3.0;
+
+/** Trailing time after the last leaf crosses before the results screen (seconds). */
+export const TAIL = 2.2;
+
+/** How long Bronty stays sad after a wrong/missed note (seconds). */
+export const SAD_DURATION = 0.65;
+
+/** Duration of a chomp lunge (seconds). */
+export const CHOMP_DURATION = 0.36;
+
+/** localStorage key prefix for the persisted best streak, suffixed by level id. */
+export const BEST_KEY = 'brontynotes_best';
+
+/**
+ * Game phase. `MENU` shows the title screen, `PLAY` is the live song, `OVER` is
+ * the celebration/results screen.
+ *
+ * @type {{ MENU: 0, PLAY: 1, OVER: 2 }}
+ */
+export const PHASE = { MENU: 0, PLAY: 1, OVER: 2 };

@@ -1,0 +1,349 @@
+/**
+ * All canvas drawing. Pure output: reads `state` (+ its `layout`/`clock`) and
+ * paints; it never mutates game state beyond Bronty's eased display fields
+ * (`x`/`y`/`mouth`/`tuck`, which are presentation-only). Game-time animations key
+ * off `state.clock` (seconds) so they stay in sync with the simulation and pause
+ * with it. The staff, the leaves, and Bronty's neck all derive their height from
+ * the same `yForDia`, so a note's pixel position always equals its pitch.
+ */
+
+import { CHOMP_DURATION, PHASE } from './constants.js';
+import { getLevel } from './levels.js';
+import { diatonic, nameToMidi } from './pitch.js';
+import { leafX } from './scoring.js';
+import { scrollSpeed, yForDia } from './view.js';
+
+/** @typedef {import('./state.js').State} State */
+/** @typedef {import('./state.js').Leaf} Leaf */
+/** @typedef {import('./view.js').Layout} Layout */
+
+const STAFF_TOP_DIA = diatonic('F', 5);
+const STAFF_BOT_DIA = diatonic('E', 4);
+
+// Treble-clef glyph from the Noto Music webfont. Drawn only once the font has
+// loaded; until then the staff renders without it (no layout shift, no error).
+const CLEF_CHAR = '𝄞';
+let clefFontReady = false;
+if (typeof document !== 'undefined' && document.fonts?.load) {
+	document.fonts
+		.load('48px "Noto Music"')
+		.then(() => {
+			clefFontReady = true;
+		})
+		.catch(() => {});
+}
+
+/**
+ * Paint a full frame.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ */
+export function draw(ctx, state) {
+	const { view, layout } = state;
+	ctx.clearRect(0, 0, view.w, view.h);
+	drawStaff(ctx, state);
+	drawHitLine(ctx, layout);
+	drawLeaves(ctx, state);
+	drawBronty(ctx, state);
+	drawPopups(ctx, state);
+}
+
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ */
+function drawStaff(ctx, state) {
+	const { view, layout } = state;
+	const top = yForDia(layout, STAFF_TOP_DIA);
+	const bot = yForDia(layout, STAFF_BOT_DIA);
+	const pad = layout.lineGap * 1.6;
+
+	ctx.fillStyle = 'rgba(255,246,227,0.93)';
+	ctx.fillRect(0, top - pad, view.w, bot - top + pad * 2);
+
+	ctx.strokeStyle = '#caa56f';
+	ctx.lineWidth = 2;
+	for (let d = STAFF_BOT_DIA; d <= STAFF_TOP_DIA; d += 2) {
+		const y = yForDia(layout, d);
+		ctx.beginPath();
+		ctx.moveTo(0, y);
+		ctx.lineTo(view.w, y);
+		ctx.stroke();
+	}
+
+	if (clefFontReady) drawTrebleClef(ctx, layout);
+}
+
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Layout} layout
+ */
+function drawTrebleClef(ctx, layout) {
+	const anchorDia = diatonic('B', 4);
+	const targetH = 7.0 * layout.lineGap;
+	ctx.save();
+	ctx.fillStyle = '#3f2a12';
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'alphabetic';
+	let size = targetH;
+	ctx.font = `${size}px "Noto Music"`;
+	let m = ctx.measureText(CLEF_CHAR);
+	const h = (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0);
+	if (h > 0) {
+		size *= targetH / h;
+		ctx.font = `${size}px "Noto Music"`;
+		m = ctx.measureText(CLEF_CHAR);
+	}
+	const asc = m.actualBoundingBoxAscent || size * 0.7;
+	const desc = m.actualBoundingBoxDescent || size * 0.3;
+	const baselineY = yForDia(layout, anchorDia) + (asc - desc) / 2 + 0.18 * layout.lineGap;
+	ctx.fillText(CLEF_CHAR, 46, baselineY);
+	ctx.restore();
+}
+
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Layout} layout
+ */
+function drawHitLine(ctx, layout) {
+	const top = yForDia(layout, STAFF_TOP_DIA) - layout.lineGap * 1.6;
+	const bot = yForDia(layout, STAFF_BOT_DIA) + layout.lineGap * 1.6;
+	const g = ctx.createLinearGradient(layout.hitX - 8, 0, layout.hitX + 8, 0);
+	g.addColorStop(0, 'rgba(255,126,196,0)');
+	g.addColorStop(0.5, 'rgba(255,126,196,.85)');
+	g.addColorStop(1, 'rgba(255,126,196,0)');
+	ctx.fillStyle = g;
+	ctx.fillRect(layout.hitX - 9, top, 18, bot - top);
+	ctx.fillStyle = 'rgba(255,211,78,.95)';
+	ctx.beginPath();
+	ctx.arc(layout.hitX, top - 6, 5, 0, 7);
+	ctx.arc(layout.hitX, bot + 6, 5, 0, 7);
+	ctx.fill();
+}
+
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ */
+function drawLeaves(ctx, state) {
+	const { view, layout, clock, bronty } = state;
+	const speed = scrollSpeed(view, layout);
+	const level = getLevel(state.levelId);
+	const noteSet = new Set(level.noteSet.map(nameToMidi));
+	const landmark = new Set([diatonic('C', 4), diatonic('G', 4)]);
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+
+	for (const leaf of state.leaves) {
+		let x = leafX(leaf, layout, speed, clock);
+		let y = yForDia(layout, leaf.dia);
+		let scale = 1;
+		let alpha = 1;
+
+		if (leaf.state === 'hit') {
+			// Fly into Bronty's mouth and shrink.
+			const k = Math.min((clock - leaf.eatT) / 0.3, 1);
+			x += (bronty.x - x) * k;
+			y += (bronty.y - y) * k;
+			scale = 1 - 0.85 * k;
+			alpha = 1 - k;
+			if (k >= 1) continue;
+		} else if (leaf.state === 'missed') {
+			const k = Math.min((clock - leaf.missT) / 0.5, 1);
+			alpha = 1 - k;
+			y += k * 30;
+			if (k >= 1) continue;
+		}
+		if (x < -60 || x > view.w + 60) continue;
+
+		const rx = layout.leafRx;
+		const ry = layout.lineGap * 0.4;
+
+		// Ledger lines for notes sitting off the 5-line staff.
+		const halfW = rx + 11;
+		ctx.strokeStyle = '#8a571c';
+		ctx.lineWidth = 4.5;
+		ctx.lineCap = 'round';
+		for (let d = STAFF_BOT_DIA - 2; d >= leaf.dia; d -= 2) {
+			const yy = yForDia(layout, d);
+			ctx.beginPath();
+			ctx.moveTo(x - halfW, yy);
+			ctx.lineTo(x + halfW, yy);
+			ctx.stroke();
+		}
+		for (let d = STAFF_TOP_DIA + 2; d <= leaf.dia; d += 2) {
+			const yy = yForDia(layout, d);
+			ctx.beginPath();
+			ctx.moveTo(x - halfW, yy);
+			ctx.lineTo(x + halfW, yy);
+			ctx.stroke();
+		}
+		ctx.lineCap = 'butt';
+
+		ctx.save();
+		ctx.globalAlpha = alpha;
+		ctx.translate(x, y);
+		ctx.scale(scale, scale);
+		// Landmark notes get a distinct anchor color (spec §11).
+		ctx.fillStyle = landmark.has(leaf.dia)
+			? '#ffd34e'
+			: noteSet.has(leaf.midi)
+				? '#74c947'
+				: '#9bd06f';
+		ctx.beginPath();
+		ctx.ellipse(0, 0, rx, ry, Math.PI * 0.12, 0, 7);
+		ctx.fill();
+		ctx.strokeStyle = '#4f9e2c';
+		ctx.lineWidth = 2;
+		ctx.stroke();
+		ctx.strokeStyle = 'rgba(60,125,34,.55)';
+		ctx.lineWidth = 1.5;
+		ctx.beginPath();
+		ctx.moveTo(-rx * 0.7, ry * 0.25);
+		ctx.lineTo(rx * 0.7, -ry * 0.25);
+		ctx.stroke();
+		// Early-level letter inside the leaf (spec §11).
+		if (level.showNoteNames) {
+			ctx.fillStyle = '#1f5410';
+			ctx.font = `${layout.lineGap * 0.9}px 'Lilita One', cursive`;
+			ctx.fillText(leaf.letter, 0, 1);
+		}
+		ctx.restore();
+	}
+}
+
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ */
+function drawBronty(ctx, state) {
+	const { view, layout, clock, bronty, streak } = state;
+	const playing = state.phase === PHASE.PLAY;
+
+	// Resolve chomp/rest target.
+	if (bronty.mode === 'chomp' && clock > bronty.chompUntil) bronty.mode = 'rest';
+	if (bronty.mode === 'rest') {
+		bronty.tx = 58;
+		bronty.ty = yForDia(layout, diatonic('G', 4));
+	}
+	const k = bronty.mode === 'chomp' ? 0.35 : 0.12;
+	bronty.x += (bronty.tx - bronty.x) * k;
+	bronty.y += (bronty.ty - bronty.y) * k;
+
+	let openTarget = 0;
+	if (bronty.mode === 'chomp') {
+		openTarget = bronty.chompUntil - clock > CHOMP_DURATION * 0.4 ? 1 : 0.1;
+	}
+	bronty.mouth += (openTarget - bronty.mouth) * 0.4;
+
+	const sad = clock < bronty.sadUntil;
+	let mood = Math.min(streak / 5, 1);
+	if (sad) mood = -1;
+
+	// Tuck the whole body straight down out of the way until play begins.
+	bronty.tuck += ((playing ? 0 : 1) - bronty.tuck) * 0.09;
+	ctx.save();
+	ctx.translate(0, layout.lineGap * 3.4 * bronty.tuck);
+
+	// Neck: a tapering stack of circles from the bottom-left anchor to the head.
+	const ax = -8;
+	const ay = view.h + 10;
+	const hx = bronty.x;
+	const hy = bronty.y;
+	const segs = 14;
+	const cx = -8 + (hx + 30) * 0.15;
+	const cy = view.h * 0.45;
+	for (let i = 0; i <= segs; i++) {
+		const t = i / segs;
+		const px = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * hx;
+		const py = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * cy + t * t * hy;
+		const r = 26 - 12 * t;
+		ctx.fillStyle = i % 2 ? '#268367' : '#2f9777';
+		ctx.beginPath();
+		ctx.arc(px, py, r, 0, 7);
+		ctx.fill();
+	}
+
+	// Head.
+	ctx.save();
+	ctx.translate(hx, hy);
+	ctx.fillStyle = '#37b08a';
+	ctx.beginPath();
+	ctx.ellipse(0, 0, 30, 24, 0, 0, 7);
+	ctx.fill();
+	ctx.beginPath();
+	ctx.ellipse(20, 4, 16, 13, 0, 0, 7);
+	ctx.fill();
+	ctx.fillStyle = 'rgba(189,238,222,.6)';
+	ctx.beginPath();
+	ctx.ellipse(-4, 8, 16, 9, 0, 0, 7);
+	ctx.fill();
+
+	const eyeY = -8;
+	ctx.fillStyle = '#fff';
+	ctx.beginPath();
+	ctx.arc(2, eyeY, 8, 0, 7);
+	ctx.fill();
+	ctx.fillStyle = '#22303a';
+	const look = sad ? 2 : -1;
+	ctx.beginPath();
+	ctx.arc(2 + look, eyeY + (sad ? 2 : 0), 4, 0, 7);
+	ctx.fill();
+
+	ctx.strokeStyle = '#1f6b53';
+	ctx.lineWidth = 3;
+	ctx.lineCap = 'round';
+	ctx.beginPath();
+	if (sad) {
+		ctx.moveTo(-4, eyeY - 9);
+		ctx.lineTo(8, eyeY - 12);
+	} else {
+		ctx.moveTo(-4, eyeY - 12);
+		ctx.lineTo(8, eyeY - 11);
+	}
+	ctx.stroke();
+
+	ctx.fillStyle = '#7a2233';
+	ctx.strokeStyle = '#1f6b53';
+	ctx.lineWidth = 3;
+	if (bronty.mouth > 0.15) {
+		ctx.beginPath();
+		ctx.moveTo(10, 6);
+		ctx.lineTo(34, 6 - 8 * bronty.mouth);
+		ctx.lineTo(34, 10 + 10 * bronty.mouth);
+		ctx.closePath();
+		ctx.fill();
+	} else {
+		ctx.beginPath();
+		ctx.moveTo(12, 10);
+		ctx.quadraticCurveTo(22, 10 + mood * 9, 32, 10);
+		ctx.stroke();
+	}
+	ctx.restore();
+	ctx.restore();
+}
+
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ */
+function drawPopups(ctx, state) {
+	const { layout, clock } = state;
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	state.popups = state.popups.filter((p) => clock - p.born < 0.7);
+	for (const p of state.popups) {
+		const k = (clock - p.born) / 0.7;
+		const a = 1 - k;
+		const s = 1 + k * 0.8;
+		ctx.save();
+		ctx.globalAlpha = a;
+		ctx.fillStyle = '#fff';
+		ctx.font = `${layout.lineGap * 1.9 * s}px 'Lilita One', cursive`;
+		ctx.shadowColor = 'rgba(255,126,196,.9)';
+		ctx.shadowBlur = 18;
+		ctx.fillText(p.letter, layout.hitX, yForDia(layout, p.dia) - k * 22);
+		ctx.restore();
+	}
+}

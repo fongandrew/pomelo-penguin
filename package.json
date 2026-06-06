@@ -11,6 +11,7 @@
 		"dev:cheese-shop": "serve public/cheese-shop -l 3003",
 		"dev:penguin-glide": "serve public/penguin-glide -l 3004",
 		"dev:jumpy-chick": "serve public/jumpy-chick -l 3005",
+		"dev:bronty-notes": "serve public/bronty-notes -l 3006",
 		"eslint": "eslint --report-unused-disable-directives --max-warnings 0",
 		"lint": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\"",
 		"lint:fix": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\" --fix",
