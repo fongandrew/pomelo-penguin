@@ -11,7 +11,7 @@ import { attachInput, pressNote } from './input.js';
 import { getLevel } from './levels.js';
 import { startLoop } from './loop.js';
 import { draw } from './render.js';
-import { createInitialState, resetGame, startGame } from './state.js';
+import { createInitialState, goToLevelSelect, resetGame, startGame } from './state.js';
 import { buildKeyboard, createEffects, findUIElements } from './ui.js';
 import { update } from './update.js';
 import { computeLayout } from './view.js';
@@ -78,8 +78,10 @@ export function start() {
 		effects,
 		audio,
 		keyboard: els.keyboard ?? document.createElement('div'),
+		levelGrid: els.levelGrid,
 		startBtn: els.startBtn,
 		againBtn: els.againBtn,
+		levelsBtn: els.levelsBtn,
 	});
 
 	const stop = startLoop({
@@ -128,6 +130,9 @@ function exposeDebug(state, effects, audio, stop) {
 			/** @param {number} [levelId] */
 			start(levelId) {
 				startGame(state, effects, levelId);
+			},
+			select() {
+				goToLevelSelect(state, effects);
 			},
 			/** @param {number} midi */
 			press(midi) {

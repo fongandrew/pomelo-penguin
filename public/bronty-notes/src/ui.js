@@ -6,8 +6,10 @@
  * is null-guarded.
  */
 
-import { BEST_KEY } from './constants.js';
+import { BEST_KEY, UNLOCKED_KEY } from './constants.js';
 import { BLACK, nameToMidi, WHITE } from './pitch.js';
+
+/** @typedef {import('./levels.js').Level} Level */
 
 /**
  * @typedef {object} UIElements
@@ -16,15 +18,19 @@ import { BLACK, nameToMidi, WHITE } from './pitch.js';
  * @property {HTMLElement | null} streakFlames
  * @property {HTMLElement | null} keyboard
  * @property {HTMLElement | null} startScreen
+ * @property {HTMLElement | null} levelSelect
+ * @property {HTMLElement | null} levelGrid
  * @property {HTMLElement | null} resultsScreen
  * @property {HTMLElement | null} resMood
  * @property {HTMLElement | null} resTitle
  * @property {HTMLElement | null} resScore
  * @property {HTMLElement | null} resBest
  * @property {HTMLElement | null} resNewBest
+ * @property {HTMLElement | null} resUnlock
  * @property {HTMLElement | null} rotate
  * @property {HTMLElement | null} startBtn
  * @property {HTMLElement | null} againBtn
+ * @property {HTMLElement | null} levelsBtn
  */
 
 /**
@@ -33,6 +39,7 @@ import { BLACK, nameToMidi, WHITE } from './pitch.js';
  * @property {number} bestStreak Longest streak this run.
  * @property {number} total Total notes in the song.
  * @property {boolean} isNewBest Whether this run beat the stored best streak.
+ * @property {boolean} unlockedNext Whether clearing this run unlocked a new level.
  */
 
 /**
@@ -44,10 +51,13 @@ import { BLACK, nameToMidi, WHITE } from './pitch.js';
  * @property {(streak: number) => void} setStreak
  * @property {(midi: number, on: boolean) => void} keyDown
  * @property {(noteSet: string[]) => void} highlightNoteSet
+ * @property {(levels: Level[], unlockedMax: number) => void} showLevelSelect
  * @property {(payload: ResultsPayload) => void} showResults
  * @property {() => void} hideOverlays
  * @property {(levelId: number) => number} readBest
  * @property {(levelId: number, value: number) => void} writeBest
+ * @property {() => number} readUnlocked
+ * @property {(levelId: number) => void} writeUnlocked
  */
 
 /** @returns {UIElements} */
@@ -58,15 +68,19 @@ export function findUIElements() {
 		streakFlames: document.getElementById('streakFlames'),
 		keyboard: document.getElementById('keyboard'),
 		startScreen: document.getElementById('start'),
+		levelSelect: document.getElementById('levelSelect'),
+		levelGrid: document.getElementById('levelGrid'),
 		resultsScreen: document.getElementById('results'),
 		resMood: document.getElementById('resMood'),
 		resTitle: document.getElementById('resTitle'),
 		resScore: document.getElementById('resScore'),
 		resBest: document.getElementById('resBest'),
 		resNewBest: document.getElementById('resNewBest'),
+		resUnlock: document.getElementById('resUnlock'),
 		rotate: document.getElementById('rotate'),
 		startBtn: document.getElementById('startBtn'),
 		againBtn: document.getElementById('againBtn'),
+		levelsBtn: document.getElementById('levelsBtn'),
 	};
 }
 
@@ -129,7 +143,32 @@ export function createEffects(els) {
 				el.classList.toggle('active', active.has(midi));
 			});
 		},
-		showResults({ score, bestStreak, total, isNewBest }) {
+		showLevelSelect(levels, unlockedMax) {
+			const grid = els.levelGrid;
+			if (grid) {
+				grid.innerHTML = '';
+				for (const lvl of levels) {
+					const locked = lvl.id > unlockedMax;
+					const card = document.createElement('button');
+					card.className = 'level-card' + (locked ? ' locked' : '');
+					card.disabled = locked;
+					// Only unlocked cards carry a target; the input layer ignores the rest.
+					if (!locked) card.dataset['level'] = String(lvl.id);
+					const num = document.createElement('span');
+					num.className = 'lvl-num';
+					num.textContent = locked ? '🔒' : String(lvl.id);
+					const name = document.createElement('span');
+					name.className = 'lvl-name';
+					name.textContent = lvl.name;
+					card.append(num, name);
+					grid.appendChild(card);
+				}
+			}
+			els.startScreen?.classList.add('hidden');
+			els.resultsScreen?.classList.add('hidden');
+			els.levelSelect?.classList.remove('hidden');
+		},
+		showResults({ score, bestStreak, total, isNewBest, unlockedNext }) {
 			const ratio = total > 0 ? score / total : 0;
 			const mood = ratio > 0.8 ? '🤩' : ratio > 0.55 ? '😄' : ratio > 0.3 ? '🙂' : '😟';
 			const title =
@@ -145,10 +184,12 @@ export function createEffects(els) {
 			if (els.resScore) els.resScore.textContent = String(score);
 			if (els.resBest) els.resBest.textContent = String(bestStreak);
 			if (els.resNewBest) els.resNewBest.classList.toggle('hidden', !isNewBest);
+			if (els.resUnlock) els.resUnlock.classList.toggle('hidden', !unlockedNext);
 			els.resultsScreen?.classList.remove('hidden');
 		},
 		hideOverlays() {
 			els.startScreen?.classList.add('hidden');
+			els.levelSelect?.classList.add('hidden');
 			els.resultsScreen?.classList.add('hidden');
 		},
 		readBest(levelId) {
@@ -156,6 +197,13 @@ export function createEffects(els) {
 		},
 		writeBest(levelId, value) {
 			localStorage.setItem(`${BEST_KEY}_${levelId}`, String(value));
+		},
+		readUnlocked() {
+			// Level 1 is always unlocked.
+			return Math.max(1, parseInt(localStorage.getItem(UNLOCKED_KEY) || '1', 10));
+		},
+		writeUnlocked(levelId) {
+			localStorage.setItem(UNLOCKED_KEY, String(levelId));
 		},
 	};
 }

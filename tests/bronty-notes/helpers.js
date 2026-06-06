@@ -20,10 +20,13 @@ export function stubEffects(overrides = {}) {
 		setStreak: vi.fn(),
 		keyDown: vi.fn(),
 		highlightNoteSet: vi.fn(),
+		showLevelSelect: vi.fn(),
 		showResults: vi.fn(),
 		hideOverlays: vi.fn(),
 		readBest: vi.fn(() => 0),
 		writeBest: vi.fn(),
+		readUnlocked: vi.fn(() => 1),
+		writeUnlocked: vi.fn(),
 		...overrides,
 	};
 }

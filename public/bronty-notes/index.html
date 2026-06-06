@@ -40,37 +40,54 @@
 			<div id="kb-wrap"><div id="keyboard"></div></div>
 
 			<div id="start" class="overlay">
-				<div id="bigBronty">🦕</div>
-				<h1>Bronty Notes</h1>
-				<p>
-					A leaf floats in for every note. When it reaches Bronty, press that note on the
-					piano and his neck stretches out to chomp it! Keep a streak going to make him
-					happy. 🎵
-				</p>
-				<button class="btn" id="startBtn">Play!</button>
+				<div class="panel">
+					<div id="bigBronty">🦕</div>
+					<h1>Bronty Notes</h1>
+					<p>
+						A leaf floats in for every note. When it reaches Bronty, press that note
+						on the piano and his neck stretches out to chomp it! Keep a streak going
+						to make him happy. 🎵
+					</p>
+					<button class="btn" id="startBtn">Play!</button>
+				</div>
+			</div>
+
+			<div id="levelSelect" class="overlay hidden">
+				<div class="panel panel-wide">
+					<h1>Pick a Song</h1>
+					<div id="levelGrid" class="level-grid"></div>
+				</div>
 			</div>
 
 			<div id="results" class="overlay hidden">
-				<div class="result-mood" id="resMood">😄</div>
-				<h1 id="resTitle">Yum!</h1>
-				<div class="new-best hidden" id="resNewBest">★ New Best! ★</div>
-				<div class="stat-row">
-					<div class="stat">
-						<div class="n" id="resScore">0</div>
-						<div class="k">notes eaten</div>
+				<div class="panel">
+					<div class="result-mood" id="resMood">😄</div>
+					<h1 id="resTitle">Yum!</h1>
+					<div class="new-best hidden" id="resNewBest">★ New Best! ★</div>
+					<div class="new-best unlock hidden" id="resUnlock">🔓 New song unlocked!</div>
+					<div class="stat-row">
+						<div class="stat">
+							<div class="n" id="resScore">0</div>
+							<div class="k">notes eaten</div>
+						</div>
+						<div class="stat">
+							<div class="n" id="resBest">0</div>
+							<div class="k">best streak</div>
+						</div>
 					</div>
-					<div class="stat">
-						<div class="n" id="resBest">0</div>
-						<div class="k">best streak</div>
+					<div class="btn-row">
+						<button class="btn btn-ghost" id="levelsBtn">Songs</button>
+						<button class="btn" id="againBtn">Play again</button>
 					</div>
 				</div>
-				<button class="btn" id="againBtn">Play again</button>
 			</div>
 
 			<div id="rotate" class="overlay hidden">
-				<div class="ph">📱</div>
-				<h1>Turn me sideways!</h1>
-				<p>Bronty needs a wide screen to munch. Rotate your device to landscape.</p>
+				<div class="panel">
+					<div class="ph">📱</div>
+					<h1>Turn me sideways!</h1>
+					<p>Bronty needs a wide screen to munch. Rotate your device to landscape.</p>
+				</div>
 			</div>
 		</div>
 

@@ -10,13 +10,13 @@
  */
 
 import { LEAD_IN, PHASE, TAIL } from './constants.js';
-import { buildSequence, getLevel, secondsPerBeat } from './levels.js';
+import { buildSequence, getLevel, LEVELS, secondsPerBeat } from './levels.js';
 import { diatonic, MIDI_INFO } from './pitch.js';
 import { computeLayout, yForDia } from './view.js';
 
 /** @typedef {import('./ui.js').Effects} Effects */
 /** @typedef {import('./view.js').Layout} Layout */
-/** @typedef {0 | 1 | 2} Phase */
+/** @typedef {0 | 1 | 2 | 3} Phase */
 /** @typedef {'pending' | 'hit' | 'missed'} LeafState */
 
 /**
@@ -212,4 +212,16 @@ export function startGame(state, effects, levelId = state.levelId) {
 	resetGame(state, effects, levelId);
 	state.phase = PHASE.PLAY;
 	effects.hideOverlays();
+}
+
+/**
+ * Show the level picker: flip to SELECT and render the level grid with the
+ * current unlock state. Used from the title screen and the results screen.
+ *
+ * @param {State} state
+ * @param {Effects} effects
+ */
+export function goToLevelSelect(state, effects) {
+	state.phase = PHASE.SELECT;
+	effects.showLevelSelect(LEVELS, effects.readUnlocked());
 }

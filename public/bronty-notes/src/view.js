@@ -37,7 +37,8 @@ const ANCHOR_DIA = diatonic('B', 4);
 export function computeLayout(view) {
 	const lineGap = Math.min(Math.max(view.h * 0.085, 16), 34);
 	return {
-		hitX: Math.max(150, view.w * 0.24),
+		// Sit the hit line close to the left — near the clef and Bronty's reach.
+		hitX: Math.max(120, view.w * 0.19),
 		centerY: view.h * 0.52,
 		lineGap,
 		half: lineGap / 2,

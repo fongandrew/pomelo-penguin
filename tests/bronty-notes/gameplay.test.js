@@ -26,7 +26,7 @@ describe('pressNote', () => {
 
 	it('always plays the pitch and shows a letter, even off a leaf', () => {
 		const { state, effects, audio } = ctx;
-		state.clock = 3.7; // a gap between leaves
+		state.clock = 1.0; // during the lead-in, no leaf near the line yet
 		const before = state.popups.length;
 		const res = pressNote(state, 60, effects, audio);
 		expect(audio.playNote).toHaveBeenCalledWith(60);
@@ -126,6 +126,25 @@ describe('endSong', () => {
 		expect(effects.writeBest).not.toHaveBeenCalled();
 		expect(effects.showResults).toHaveBeenCalledWith(
 			expect.objectContaining({ isNewBest: false }),
+		);
+	});
+
+	it('unlocks the next level when clearing a level for the first time', () => {
+		const { state, effects } = playing(); // readUnlocked → 1, levelId 1
+		endSong(state, effects);
+		expect(effects.writeUnlocked).toHaveBeenCalledWith(2);
+		expect(effects.showResults).toHaveBeenCalledWith(
+			expect.objectContaining({ unlockedNext: true }),
+		);
+	});
+
+	it('does not re-unlock when the next level is already unlocked', () => {
+		const { state } = playing();
+		const effects = stubEffects({ readUnlocked: () => 4 });
+		endSong(state, effects);
+		expect(effects.writeUnlocked).not.toHaveBeenCalled();
+		expect(effects.showResults).toHaveBeenCalledWith(
+			expect.objectContaining({ unlockedNext: false }),
 		);
 	});
 });

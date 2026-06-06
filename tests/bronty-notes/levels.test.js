@@ -4,6 +4,7 @@ import {
 	buildSequence,
 	getLevel,
 	LEVELS,
+	nextLevelId,
 	secondsPerBeat,
 } from '../../public/bronty-notes/src/levels.js';
 import { nameToMidi } from '../../public/bronty-notes/src/pitch.js';
@@ -12,6 +13,15 @@ describe('getLevel', () => {
 	it('finds a level by id and throws on an unknown one', () => {
 		expect(getLevel(1).id).toBe(1);
 		expect(() => getLevel(999)).toThrow();
+	});
+});
+
+describe('nextLevelId', () => {
+	it('returns the following level id, or null past the end', () => {
+		expect(nextLevelId(1)).toBe(2);
+		const lastId = LEVELS[LEVELS.length - 1]?.id ?? 0;
+		expect(nextLevelId(lastId)).toBeNull();
+		expect(nextLevelId(999)).toBeNull();
 	});
 });
 

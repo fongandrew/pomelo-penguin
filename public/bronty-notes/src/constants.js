@@ -22,13 +22,20 @@ export const TUNING = {
 export const HIT_GRACE_PX = 26;
 
 /** Seconds a leaf takes to travel from the right edge to the hit line (slow = generous). */
-export const TRAVEL_SEC = 4.8;
+export const TRAVEL_SEC = 6.5;
 
 /** Floor on scroll speed (px/s) so very narrow screens still feel like motion. */
-export const MIN_SPEED = 110;
+export const MIN_SPEED = 90;
 
 /** Silent lead-in before the first leaf reaches the line (seconds). */
-export const LEAD_IN = 3.0;
+export const LEAD_IN = 4.0;
+
+/**
+ * Seconds Bronty stays tucked below the staff after a round starts before rising
+ * to his resting height — gives the player a clear look at the clef first, since
+ * his head hovers right over it.
+ */
+export const BRONTY_RISE_DELAY = 1.0;
 
 /** Trailing time after the last leaf crosses before the results screen (seconds). */
 export const TAIL = 2.2;
@@ -42,10 +49,13 @@ export const CHOMP_DURATION = 0.36;
 /** localStorage key prefix for the persisted best streak, suffixed by level id. */
 export const BEST_KEY = 'brontynotes_best';
 
+/** localStorage key for the highest unlocked level id. */
+export const UNLOCKED_KEY = 'brontynotes_unlocked';
+
 /**
- * Game phase. `MENU` shows the title screen, `PLAY` is the live song, `OVER` is
- * the celebration/results screen.
+ * Game phase. `MENU` shows the title screen, `SELECT` the level picker, `PLAY`
+ * the live song, `OVER` the celebration/results screen.
  *
- * @type {{ MENU: 0, PLAY: 1, OVER: 2 }}
+ * @type {{ MENU: 0, PLAY: 1, OVER: 2, SELECT: 3 }}
  */
-export const PHASE = { MENU: 0, PLAY: 1, OVER: 2 };
+export const PHASE = { MENU: 0, PLAY: 1, OVER: 2, SELECT: 3 };

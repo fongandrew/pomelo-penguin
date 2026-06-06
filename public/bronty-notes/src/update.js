@@ -7,6 +7,7 @@
  */
 
 import { PHASE, SAD_DURATION } from './constants.js';
+import { nextLevelId } from './levels.js';
 import { hitWindowSec } from './scoring.js';
 import { songEndTime } from './state.js';
 import { scrollSpeed } from './view.js';
@@ -56,10 +57,17 @@ export function endSong(state, effects) {
 	const stored = effects.readBest(state.levelId);
 	const isNewBest = state.bestStreak > stored;
 	if (isNewBest) effects.writeBest(state.levelId, state.bestStreak);
+
+	// No fail state — finishing the song clears it, which unlocks the next level.
+	const next = nextLevelId(state.levelId);
+	const unlockedNext = next !== null && next > effects.readUnlocked();
+	if (next !== null && unlockedNext) effects.writeUnlocked(next);
+
 	effects.showResults({
 		score: state.score,
 		bestStreak: state.bestStreak,
 		total: state.leaves.length,
 		isNewBest,
+		unlockedNext,
 	});
 }

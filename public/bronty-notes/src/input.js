@@ -10,7 +10,7 @@
 import { CHOMP_DURATION, PHASE, SAD_DURATION } from './constants.js';
 import { KEYMAP, MIDI_INFO } from './pitch.js';
 import { findTargetLeaf, gradeTiming } from './scoring.js';
-import { startGame } from './state.js';
+import { goToLevelSelect, startGame } from './state.js';
 import { scrollSpeed, yForDia } from './view.js';
 
 /** @typedef {import('./state.js').State} State */
@@ -96,19 +96,30 @@ export function pressNote(state, midi, effects, audio) {
  * @property {Effects} effects
  * @property {Audio} audio
  * @property {HTMLElement} keyboard The container holding the key elements (data-midi).
- * @property {HTMLElement | null} startBtn
- * @property {HTMLElement | null} againBtn
+ * @property {HTMLElement | null} levelGrid The level-select grid (cards carry data-level).
+ * @property {HTMLElement | null} startBtn Title "Play" → opens the level picker.
+ * @property {HTMLElement | null} againBtn Results "Play again" → replays the current level.
+ * @property {HTMLElement | null} levelsBtn Results "Levels" → back to the picker.
  */
 
 /**
  * Wire all input listeners (screen keys via pointer events, computer keys via
- * KEYMAP, and the start/again buttons). Returns a teardown that removes every
- * listener.
+ * KEYMAP, the level-select grid, and the navigation buttons). Returns a teardown
+ * that removes every listener.
  *
  * @param {InputTargets} targets
  * @returns {() => void}
  */
-export function attachInput({ state, effects, audio, keyboard, startBtn, againBtn }) {
+export function attachInput({
+	state,
+	effects,
+	audio,
+	keyboard,
+	levelGrid,
+	startBtn,
+	againBtn,
+	levelsBtn,
+}) {
 	/** @type {Array<() => void>} */
 	const cleanups = [];
 	/**
@@ -177,20 +188,44 @@ export function attachInput({ state, effects, audio, keyboard, startBtn, againBt
 	on(window, 'keydown', onKeyDown);
 	on(window, 'keyup', onKeyUp);
 
-	/** @param {Event} e */
-	const onStart = (e) => {
-		e.preventDefault();
-		e.stopPropagation();
-		audio.ensure();
-		startGame(state, effects);
+	/**
+	 * Bind a button to an action on both click and touchstart (the latter so it
+	 * fires before the synthetic click on mobile).
+	 *
+	 * @param {HTMLElement | null} btn
+	 * @param {() => void} action
+	 */
+	const onButton = (btn, action) => {
+		if (!btn) return;
+		/** @param {Event} e */
+		const handler = (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			audio.ensure();
+			action();
+		};
+		on(btn, 'click', handler);
+		on(btn, 'touchstart', handler, { passive: false });
 	};
-	if (startBtn) {
-		on(startBtn, 'click', onStart);
-		on(startBtn, 'touchstart', onStart, { passive: false });
-	}
-	if (againBtn) {
-		on(againBtn, 'click', onStart);
-		on(againBtn, 'touchstart', onStart, { passive: false });
+
+	// Title "Play" opens the picker; results "Play again" replays; "Levels" returns.
+	onButton(startBtn, () => goToLevelSelect(state, effects));
+	onButton(againBtn, () => startGame(state, effects));
+	onButton(levelsBtn, () => goToLevelSelect(state, effects));
+
+	// Picking an unlocked level card starts that level.
+	if (levelGrid) {
+		/** @param {Event} e */
+		const onPick = (e) => {
+			const el = /** @type {HTMLElement | null} */ (e.target);
+			const card = el?.closest?.('[data-level]');
+			if (!(card instanceof HTMLElement)) return;
+			e.preventDefault();
+			audio.ensure();
+			const levelId = Number(card.dataset['level']);
+			if (Number.isFinite(levelId)) startGame(state, effects, levelId);
+		};
+		on(levelGrid, 'click', onPick);
 	}
 
 	return () => {

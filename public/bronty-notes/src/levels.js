@@ -28,12 +28,40 @@ import { nameToMidi } from './pitch.js';
 export const LEVELS = [
 	{
 		id: 1,
-		name: 'Hello, Middle C',
+		name: 'Hot Cross Buns',
 		clef: 'treble',
-		noteSet: ['C4', 'D4', 'E4', 'G4'],
+		noteSet: ['C4', 'D4', 'E4'],
 		bpm: 50,
 		showNoteNames: true,
-		// A gentle micro-melody confined to C4–G4 (Mary-Had-a-Little-Lamb shaped).
+		// Three landmark-ish notes, lots of repetition — the gentlest start.
+		sequence: [
+			'E4',
+			'D4',
+			'C4',
+			'E4',
+			'D4',
+			'C4',
+			'C4',
+			'C4',
+			'C4',
+			'C4',
+			'D4',
+			'D4',
+			'D4',
+			'D4',
+			'E4',
+			'D4',
+			'C4',
+		],
+	},
+	{
+		id: 2,
+		name: "Mary's Lamb",
+		clef: 'treble',
+		noteSet: ['C4', 'D4', 'E4', 'G4'],
+		bpm: 55,
+		showNoteNames: true,
+		// A gentle micro-melody confined to C4–G4.
 		sequence: [
 			'E4',
 			'D4',
@@ -53,6 +81,72 @@ export const LEVELS = [
 			'C4',
 		],
 	},
+	{
+		id: 3,
+		name: 'Twinkle, Twinkle',
+		clef: 'treble',
+		noteSet: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4'],
+		bpm: 60,
+		showNoteNames: true,
+		// Adds F4 and A4 — the staff fills out toward Treble G and beyond.
+		sequence: [
+			'C4',
+			'C4',
+			'G4',
+			'G4',
+			'A4',
+			'A4',
+			'G4',
+			'F4',
+			'F4',
+			'E4',
+			'E4',
+			'D4',
+			'D4',
+			'C4',
+		],
+	},
+	{
+		id: 4,
+		name: 'Ode to Joy',
+		clef: 'treble',
+		noteSet: ['C4', 'D4', 'E4', 'F4', 'G4'],
+		bpm: 72,
+		showNoteNames: false,
+		// Faster, letters off — the player reads the staff on their own now.
+		sequence: [
+			'E4',
+			'E4',
+			'F4',
+			'G4',
+			'G4',
+			'F4',
+			'E4',
+			'D4',
+			'C4',
+			'C4',
+			'D4',
+			'E4',
+			'E4',
+			'D4',
+			'D4',
+			'E4',
+			'E4',
+			'F4',
+			'G4',
+			'G4',
+			'F4',
+			'E4',
+			'D4',
+			'C4',
+			'C4',
+			'D4',
+			'E4',
+			'D4',
+			'C4',
+			'C4',
+		],
+	},
 ];
 
 /**
@@ -65,6 +159,20 @@ export function getLevel(id) {
 	const level = LEVELS.find((l) => l.id === id);
 	if (!level) throw new Error(`unknown level id: ${id}`);
 	return level;
+}
+
+/**
+ * The id of the level after `id` in `LEVELS` order, or null if it's the last.
+ * Used by the unlock progression (clearing a level unlocks the next).
+ *
+ * @param {number} id
+ * @returns {number | null}
+ */
+export function nextLevelId(id) {
+	const i = LEVELS.findIndex((l) => l.id === id);
+	if (i === -1) return null;
+	const next = LEVELS[i + 1];
+	return next ? next.id : null;
 }
 
 /**

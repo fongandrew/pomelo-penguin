@@ -4,6 +4,7 @@ import { LEAD_IN, PHASE, TAIL } from '../../public/bronty-notes/src/constants.js
 import { getLevel, secondsPerBeat } from '../../public/bronty-notes/src/levels.js';
 import {
 	createInitialState,
+	goToLevelSelect,
 	resetGame,
 	songEndTime,
 	startGame,
@@ -72,5 +73,15 @@ describe('startGame', () => {
 		startGame(state, effects, 1);
 		expect(state.phase).toBe(PHASE.PLAY);
 		expect(effects.hideOverlays).toHaveBeenCalled();
+	});
+});
+
+describe('goToLevelSelect', () => {
+	it('flips to SELECT and renders the grid with the unlock state', () => {
+		const state = makeState();
+		const effects = stubEffects({ readUnlocked: () => 2 });
+		goToLevelSelect(state, effects);
+		expect(state.phase).toBe(PHASE.SELECT);
+		expect(effects.showLevelSelect).toHaveBeenCalledWith(expect.any(Array), 2);
 	});
 });

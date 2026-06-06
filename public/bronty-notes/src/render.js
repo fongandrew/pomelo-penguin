@@ -7,7 +7,7 @@
  * the same `yForDia`, so a note's pixel position always equals its pitch.
  */
 
-import { CHOMP_DURATION, PHASE } from './constants.js';
+import { BRONTY_RISE_DELAY, CHOMP_DURATION, PHASE } from './constants.js';
 import { getLevel } from './levels.js';
 import { diatonic, nameToMidi } from './pitch.js';
 import { leafX } from './scoring.js';
@@ -241,8 +241,11 @@ function drawBronty(ctx, state) {
 	let mood = Math.min(streak / 5, 1);
 	if (sad) mood = -1;
 
-	// Tuck the whole body straight down out of the way until play begins.
-	bronty.tuck += ((playing ? 0 : 1) - bronty.tuck) * 0.09;
+	// Tuck the whole body straight down out of the way until play begins — and
+	// hold the tuck for the first second so his head doesn't cover the clef
+	// before the player has seen it.
+	const raised = playing && clock > BRONTY_RISE_DELAY;
+	bronty.tuck += ((raised ? 0 : 1) - bronty.tuck) * 0.09;
 	ctx.save();
 	ctx.translate(0, layout.lineGap * 3.4 * bronty.tuck);
 
