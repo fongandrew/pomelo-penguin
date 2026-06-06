@@ -203,12 +203,6 @@ function drawLeaves(ctx, state) {
 		ctx.moveTo(-rx * 0.7, ry * 0.25);
 		ctx.lineTo(rx * 0.7, -ry * 0.25);
 		ctx.stroke();
-		// Early-level letter inside the leaf (spec §11).
-		if (level.showNoteNames) {
-			ctx.fillStyle = '#1f5410';
-			ctx.font = `${layout.lineGap * 0.9}px 'Lilita One', cursive`;
-			ctx.fillText(leaf.letter, 0, 1);
-		}
 		ctx.restore();
 	}
 }

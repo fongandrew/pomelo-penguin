@@ -14,7 +14,6 @@ import { nameToMidi } from './pitch.js';
  * @property {'treble' | 'bass'} clef
  * @property {string[]} noteSet Note names highlighted on the keyboard for this level.
  * @property {number} bpm Tempo — sets the spacing between successive leaves.
- * @property {boolean} showNoteNames Whether early-level letters appear inside the leaves.
  * @property {string[]} sequence Authored note names, in play order.
  */
 
@@ -32,7 +31,6 @@ export const LEVELS = [
 		clef: 'treble',
 		noteSet: ['C4', 'D4', 'E4'],
 		bpm: 50,
-		showNoteNames: true,
 		// Three landmark-ish notes, lots of repetition — the gentlest start.
 		sequence: [
 			'E4',
@@ -60,7 +58,6 @@ export const LEVELS = [
 		clef: 'treble',
 		noteSet: ['C4', 'D4', 'E4', 'G4'],
 		bpm: 55,
-		showNoteNames: true,
 		// A gentle micro-melody confined to C4–G4.
 		sequence: [
 			'E4',
@@ -87,7 +84,6 @@ export const LEVELS = [
 		clef: 'treble',
 		noteSet: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4'],
 		bpm: 60,
-		showNoteNames: true,
 		// Adds F4 and A4 — the staff fills out toward Treble G and beyond.
 		sequence: [
 			'C4',
@@ -112,8 +108,7 @@ export const LEVELS = [
 		clef: 'treble',
 		noteSet: ['C4', 'D4', 'E4', 'F4', 'G4'],
 		bpm: 72,
-		showNoteNames: false,
-		// Faster, letters off — the player reads the staff on their own now.
+		// Faster and a wider phrase — a step up once the first songs feel easy.
 		sequence: [
 			'E4',
 			'E4',
