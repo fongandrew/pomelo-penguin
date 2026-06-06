@@ -1,26 +1,44 @@
 /**
- * Level data and the sequence builder. A level is the four-knob tuple from spec
- * §6 — `(clef, note set, scroll speed, rhythm)` — plus presentation toggles and
- * a note sequence. Sequences are stored as data (spec §7) so new tunes are easy
- * to add; v1 ships one authored treble level (the prototype's micro-melody).
+ * Level data + the sequence builder. A level is the four-knob tuple from spec
+ * §6 — `(clef, note set, scroll speed, rhythm)` — plus a note sequence stored as
+ * data (spec §7) so new tunes are easy to add. A sequence is either authored
+ * (an array of note names or `{ pitch, dur }` entries) or `'auto'`, in which
+ * case `buildSequence` generates a constrained-random micro-melody biased toward
+ * the clef's landmark notes with capped leaps. The progression walks treble →
+ * bass, landmarks → full range, slow → fast, and uniform → mixed rhythm.
  */
 
 import { nameToMidi } from './pitch.js';
+
+/**
+ * A sequence entry: a bare note name (a quarter note) or an explicit
+ * `{ pitch, dur }` where `dur` is the length in beats.
+ *
+ * @typedef {string | { pitch: string, dur: number }} SeqEntry
+ */
 
 /**
  * @typedef {object} Level
  * @property {number} id Stable identifier, also used as the best-streak storage suffix.
  * @property {string} name Short kid-facing title.
  * @property {'treble' | 'bass'} clef
- * @property {string[]} noteSet Note names highlighted on the keyboard for this level.
- * @property {number} bpm Tempo — sets the spacing between successive leaves.
- * @property {string[]} sequence Authored note names, in play order.
+ * @property {string[]} noteSet Highlighted keys + the pool `'auto'` draws from.
+ * @property {number} bpm Tempo — scales the beat→seconds spacing between leaves.
+ * @property {number} travelSec Seconds a leaf takes to cross the screen (lower = faster).
+ * @property {'uniform' | 'mixed'} [rhythm] Rhythm complexity for `'auto'` generation.
+ * @property {number} [length] Note count for `'auto'` sequences.
+ * @property {'auto' | SeqEntry[]} sequence
  */
 
+/** Landmark notes per clef — anchors the random generator biases toward (spec §6). */
+const LANDMARKS = {
+	treble: ['C4', 'G4'],
+	bass: ['C4', 'F3'],
+};
+
 /**
- * The level list. Index 0 is the milestone-1 starter song. More levels (the
- * spec's progression table) slot in here later; everything downstream reads a
- * level by id, never by hard-coded note data.
+ * The level progression. Everything downstream reads a level by id, never by
+ * hard-coded note data.
  *
  * @type {Level[]}
  */
@@ -31,6 +49,7 @@ export const LEVELS = [
 		clef: 'treble',
 		noteSet: ['C4', 'D4', 'E4'],
 		bpm: 50,
+		travelSec: 6.5,
 		// Three landmark-ish notes, lots of repetition — the gentlest start.
 		sequence: [
 			'E4',
@@ -58,6 +77,7 @@ export const LEVELS = [
 		clef: 'treble',
 		noteSet: ['C4', 'D4', 'E4', 'G4'],
 		bpm: 55,
+		travelSec: 6.5,
 		// A gentle micro-melody confined to C4–G4.
 		sequence: [
 			'E4',
@@ -84,6 +104,7 @@ export const LEVELS = [
 		clef: 'treble',
 		noteSet: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4'],
 		bpm: 60,
+		travelSec: 5.6,
 		// Adds F4 and A4 — the staff fills out toward Treble G and beyond.
 		sequence: [
 			'C4',
@@ -107,8 +128,10 @@ export const LEVELS = [
 		name: 'Ode to Joy',
 		clef: 'treble',
 		noteSet: ['C4', 'D4', 'E4', 'F4', 'G4'],
-		bpm: 72,
-		// Faster and a wider phrase — a step up once the first songs feel easy.
+		bpm: 66,
+		travelSec: 5.2,
+		rhythm: 'mixed',
+		// Mixed durations: dotted-quarter + eighth figures and half-note phrase ends.
 		sequence: [
 			'E4',
 			'E4',
@@ -122,9 +145,9 @@ export const LEVELS = [
 			'C4',
 			'D4',
 			'E4',
-			'E4',
-			'D4',
-			'D4',
+			{ pitch: 'E4', dur: 1.5 },
+			{ pitch: 'D4', dur: 0.5 },
+			{ pitch: 'D4', dur: 2 },
 			'E4',
 			'E4',
 			'F4',
@@ -137,10 +160,102 @@ export const LEVELS = [
 			'C4',
 			'D4',
 			'E4',
-			'D4',
+			{ pitch: 'D4', dur: 1.5 },
+			{ pitch: 'C4', dur: 0.5 },
+			{ pitch: 'C4', dur: 2 },
+		],
+	},
+	{
+		id: 5,
+		name: 'Treble Scramble',
+		clef: 'treble',
+		noteSet: [
 			'C4',
+			'D4',
+			'E4',
+			'F4',
+			'G4',
+			'A4',
+			'B4',
+			'C5',
+			'D5',
+			'E5',
+			'F5',
+			'G5',
+			'A5',
+			'B5',
+			'C6',
+		],
+		bpm: 80,
+		travelSec: 4.2,
+		rhythm: 'mixed',
+		length: 20,
+		// Full treble range, fast, mixed rhythm — endless practice, freshly generated.
+		sequence: 'auto',
+	},
+	{
+		id: 6,
+		name: 'Bass Hello',
+		clef: 'bass',
+		noteSet: ['F3', 'G3', 'A3', 'B3', 'C4'],
+		bpm: 52,
+		travelSec: 6.5,
+		// First bass song, anchored on the F line and Middle C.
+		sequence: ['C4', 'B3', 'A3', 'G3', 'F3', 'F3', 'G3', 'A3', 'B3', 'C4', 'C4', 'A3', 'F3'],
+	},
+	{
+		id: 7,
+		name: 'Bass Steps',
+		clef: 'bass',
+		noteSet: ['C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3', 'C4'],
+		bpm: 58,
+		travelSec: 5.6,
+		// Walks the whole octave below Middle C, stepwise.
+		sequence: [
+			'C4',
+			'B3',
+			'A3',
+			'G3',
+			'F3',
+			'E3',
+			'D3',
+			'C3',
+			'D3',
+			'E3',
+			'F3',
+			'G3',
+			'A3',
+			'B3',
 			'C4',
 		],
+	},
+	{
+		id: 8,
+		name: 'Deep Bass',
+		clef: 'bass',
+		noteSet: [
+			'C2',
+			'D2',
+			'E2',
+			'F2',
+			'G2',
+			'A2',
+			'B2',
+			'C3',
+			'D3',
+			'E3',
+			'F3',
+			'G3',
+			'A3',
+			'B3',
+			'C4',
+		],
+		bpm: 84,
+		travelSec: 4.2,
+		rhythm: 'mixed',
+		length: 22,
+		// Full bass range, fast, mixed — the toughest, generated fresh each run.
+		sequence: 'auto',
 	},
 ];
 
@@ -171,7 +286,7 @@ export function nextLevelId(id) {
 }
 
 /**
- * Seconds per beat — the spacing between successive leaves crossing the line.
+ * Seconds per beat — the base spacing between successive leaves crossing the line.
  *
  * @param {Level} level
  * @returns {number}
@@ -184,16 +299,103 @@ export function secondsPerBeat(level) {
  * @typedef {object} SeqNote
  * @property {string} name Note name (e.g. "E4").
  * @property {number} midi
- * @property {number} beat Beat index within the song (0-based).
+ * @property {number} beat Start beat within the song (cumulative, accounts for durations).
+ * @property {number} durationBeats Length of the note in beats.
  */
 
 /**
- * Resolve a level's authored sequence into `{ name, midi, beat }` entries. Kept
- * separate from leaf construction (state.js) so it's pure and unit-testable.
+ * Pick a step between scale degrees for the random walk: mostly ±1, capped at a
+ * ±2 leap so notes mostly step to neighbors early (spec §7).
+ *
+ * @param {() => number} rng
+ * @returns {number}
+ */
+function pickStep(rng) {
+	const steps = [-2, -1, -1, -1, 1, 1, 1, 2];
+	return steps[Math.floor(rng() * steps.length)] ?? 1;
+}
+
+/**
+ * Generate a constrained-random melody over `noteSet`: start on a landmark,
+ * then walk by small steps, periodically snapping back toward a landmark so the
+ * line stays anchored and singable.
+ *
+ * @param {string[]} noteSet
+ * @param {number} length
+ * @param {string[]} landmarks
+ * @param {() => number} rng
+ * @returns {string[]}
+ */
+function genPitches(noteSet, length, landmarks, rng) {
+	const sorted = noteSet
+		.map((name) => ({ name, midi: nameToMidi(name) }))
+		.sort((a, b) => a.midi - b.midi);
+	const landmarkIdx = sorted
+		.map((e, i) => (landmarks.includes(e.name) ? i : -1))
+		.filter((i) => i >= 0);
+	const startPool = landmarkIdx.length ? landmarkIdx : [Math.floor(sorted.length / 2)];
+
+	let idx = startPool[Math.floor(rng() * startPool.length)] ?? 0;
+	const out = [sorted[idx]?.name ?? (sorted[0]?.name || 'C4')];
+	for (let i = 1; i < length; i++) {
+		if (landmarkIdx.length && rng() < 0.25) {
+			idx = landmarkIdx[Math.floor(rng() * landmarkIdx.length)] ?? idx;
+		} else {
+			idx = Math.max(0, Math.min(sorted.length - 1, idx + pickStep(rng)));
+		}
+		out.push(sorted[idx]?.name ?? out[out.length - 1] ?? 'C4');
+	}
+	return out;
+}
+
+/**
+ * Generate per-note durations. Uniform → all quarters; mixed → a weighted blend
+ * of quarters, eighths, and halves, always ending on a half for a clean finish.
+ *
+ * @param {number} length
+ * @param {'uniform' | 'mixed'} rhythm
+ * @param {() => number} rng
+ * @returns {number[]}
+ */
+function genDurations(length, rhythm, rng) {
+	if (rhythm !== 'mixed') return new Array(length).fill(1);
+	const choices = [1, 1, 1, 1, 2, 0.5, 0.5];
+	const out = [];
+	for (let i = 0; i < length; i++) {
+		out.push(i === length - 1 ? 2 : (choices[Math.floor(rng() * choices.length)] ?? 1));
+	}
+	return out;
+}
+
+/**
+ * Resolve a level into `{ name, midi, beat, durationBeats }` entries. Authored
+ * sequences pass through; `'auto'` is generated from the level's note set and
+ * rhythm. Pure (rng injected) so it's unit-testable. Kept separate from leaf
+ * construction (state.js).
  *
  * @param {Level} level
+ * @param {() => number} [rng]
  * @returns {SeqNote[]}
  */
-export function buildSequence(level) {
-	return level.sequence.map((name, beat) => ({ name, midi: nameToMidi(name), beat }));
+export function buildSequence(level, rng = Math.random) {
+	/** @type {Array<{ name: string, dur: number }>} */
+	let entries;
+	if (level.sequence === 'auto') {
+		const length = level.length ?? 16;
+		const rhythm = level.rhythm ?? 'uniform';
+		const pitches = genPitches(level.noteSet, length, LANDMARKS[level.clef], rng);
+		const durs = genDurations(length, rhythm, rng);
+		entries = pitches.map((name, i) => ({ name, dur: durs[i] ?? 1 }));
+	} else {
+		entries = level.sequence.map((e) =>
+			typeof e === 'string' ? { name: e, dur: 1 } : { name: e.pitch, dur: e.dur },
+		);
+	}
+
+	let beat = 0;
+	return entries.map((e) => {
+		const note = { name: e.name, midi: nameToMidi(e.name), beat, durationBeats: e.dur };
+		beat += e.dur;
+		return note;
+	});
 }

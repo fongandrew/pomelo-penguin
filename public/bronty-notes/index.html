@@ -56,6 +56,34 @@
 				<div class="panel panel-wide">
 					<h1>Pick a Song</h1>
 					<div id="levelGrid" class="level-grid"></div>
+					<div class="ls-footer">
+						<button class="btn btn-ghost" id="practiceBtn">🎹 Free Play</button>
+						<label class="volume-row">
+							<span>🔈</span>
+							<input
+								type="range"
+								id="volume"
+								min="0"
+								max="100"
+								value="80"
+								aria-label="Volume"
+							/>
+							<span>🔊</span>
+						</label>
+					</div>
+				</div>
+			</div>
+
+			<div id="practice" class="practice-screen hidden">
+				<div class="practice-bar">
+					<div class="pb-left">
+						<button class="btn btn-ghost btn-sm" id="practiceBackBtn">← Songs</button>
+						<span class="practice-title">Free Play</span>
+					</div>
+					<label class="toggle">
+						<input type="checkbox" id="showStaffToggle" checked />
+						<span>Show on staff</span>
+					</label>
 				</div>
 			</div>
 
@@ -89,6 +117,8 @@
 					<p>Bronty needs a wide screen to munch. Rotate your device to landscape.</p>
 				</div>
 			</div>
+
+			<button id="muteBtn" class="icon-btn" aria-label="Mute or unmute">🔊</button>
 		</div>
 
 		<script type="module">

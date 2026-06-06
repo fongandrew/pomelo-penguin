@@ -21,6 +21,7 @@ function leaf(over) {
 		dia: 28,
 		letter: 'C',
 		beat: 0,
+		durationBeats: 1,
 		tAtLine: 5,
 		state: 'pending',
 		eatT: 0,

@@ -79,6 +79,30 @@ describe('pressNote', () => {
 	});
 });
 
+describe('pressNote — practice mode', () => {
+	it('marks the staff position when show-staff is on, never scores', () => {
+		const { state, effects, audio } = playing();
+		state.phase = PHASE.PRACTICE;
+		state.showStaff = true;
+		const res = pressNote(state, 64, effects, audio);
+		expect(audio.playNote).toHaveBeenCalledWith(64);
+		expect(res.outcome).toBe('none');
+		expect(state.marks).toHaveLength(1);
+		expect(state.popups).toHaveLength(1);
+		expect(state.score).toBe(0);
+	});
+
+	it('plays sound but shows nothing on the staff when show-staff is off', () => {
+		const { state, effects, audio } = playing();
+		state.phase = PHASE.PRACTICE;
+		state.showStaff = false;
+		pressNote(state, 64, effects, audio);
+		expect(audio.playNote).toHaveBeenCalledWith(64);
+		expect(state.marks).toHaveLength(0);
+		expect(state.popups).toHaveLength(0);
+	});
+});
+
 describe('update — miss detection', () => {
 	it('retires a leaf that drifts past uneaten and breaks the streak', () => {
 		const { state, effects } = playing();

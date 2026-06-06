@@ -9,14 +9,15 @@
  * deterministic and unit-testable.
  */
 
-import { LEAD_IN, PHASE, TAIL } from './constants.js';
+import { LEAD_IN, PHASE, TAIL, TRAVEL_SEC } from './constants.js';
 import { buildSequence, getLevel, LEVELS, secondsPerBeat } from './levels.js';
 import { diatonic, MIDI_INFO } from './pitch.js';
 import { computeLayout, yForDia } from './view.js';
 
 /** @typedef {import('./ui.js').Effects} Effects */
 /** @typedef {import('./view.js').Layout} Layout */
-/** @typedef {0 | 1 | 2 | 3} Phase */
+/** @typedef {import('./view.js').Clef} Clef */
+/** @typedef {0 | 1 | 2 | 3 | 4} Phase */
 /** @typedef {'pending' | 'hit' | 'missed'} LeafState */
 
 /**
@@ -38,8 +39,9 @@ import { computeLayout, yForDia } from './view.js';
  * @property {string} name Note name, e.g. "E4".
  * @property {number} midi
  * @property {number} dia Diatonic staff position (shared with Bronty's neck height).
- * @property {string} letter Note letter for the in-leaf label and eat popup.
- * @property {number} beat Beat index in the song.
+ * @property {string} letter Note letter for the eat popup.
+ * @property {number} beat Start beat in the song.
+ * @property {number} durationBeats Note length in beats — scales the leaf size (rhythm).
  * @property {number} tAtLine Clock time (s) the leaf reaches the hit line.
  * @property {LeafState} state
  * @property {number} eatT Clock time it was eaten (for the fly-into-mouth animation).
@@ -75,11 +77,22 @@ import { computeLayout, yForDia } from './view.js';
  */
 
 /**
+ * A practice-mode staff marker: a notehead drawn at the hit line at a pressed
+ * note's height (spec §8 "show staff position"), fading over time.
+ *
+ * @typedef {object} Mark
+ * @property {number} dia
+ * @property {number} born Clock time it appeared.
+ */
+
+/**
  * @typedef {object} State
  * @property {View} view
  * @property {Layout} layout Recomputed on resize; shared by update + draw.
  * @property {Phase} phase
  * @property {number} levelId
+ * @property {Clef} clef Active clef (drives layout, keyboard, and landmarks).
+ * @property {number} travelSec Active per-level scroll speed (seconds to cross).
  * @property {number} clock Seconds since the current song started.
  * @property {number} score +1 per correct note, cumulative, never decreases (spec §5).
  * @property {number} streak Consecutive correct notes; drives Bronty's happiness.
@@ -87,6 +100,8 @@ import { computeLayout, yForDia } from './view.js';
  * @property {Leaf[]} leaves
  * @property {Bronty} bronty
  * @property {Popup[]} popups
+ * @property {Mark[]} marks Practice-mode staff noteheads.
+ * @property {boolean} showStaff Practice toggle — light up pressed notes on the staff.
  * @property {boolean} paused Test/e2e hook — freezes simulation while draw continues.
  * @property {() => number} rng Hookable RNG (default Math.random) for deterministic tests.
  */
@@ -101,9 +116,11 @@ import { computeLayout, yForDia } from './view.js';
 export function createInitialState() {
 	return {
 		view: { w: 0, h: 0, dpr: 1 },
-		layout: { hitX: 0, centerY: 0, lineGap: 0, half: 0, leafRx: 0 },
+		layout: computeLayout({ w: 0, h: 0, dpr: 1 }, 'treble'),
 		phase: PHASE.MENU,
 		levelId: 1,
+		clef: 'treble',
+		travelSec: TRAVEL_SEC,
 		clock: 0,
 		score: 0,
 		streak: 0,
@@ -122,6 +139,8 @@ export function createInitialState() {
 			tuck: 1,
 		},
 		popups: [],
+		marks: [],
+		showStaff: true,
 		paused: false,
 		rng: Math.random,
 	};
@@ -139,8 +158,10 @@ export function createInitialState() {
  */
 export function resetGame(state, effects, levelId = state.levelId) {
 	state.levelId = levelId;
-	state.layout = computeLayout(state.view);
 	const level = getLevel(levelId);
+	state.clef = level.clef;
+	state.travelSec = level.travelSec;
+	state.layout = computeLayout(state.view, level.clef);
 	const spb = secondsPerBeat(level);
 
 	state.clock = 0;
@@ -149,9 +170,9 @@ export function resetGame(state, effects, levelId = state.levelId) {
 	state.bestStreak = 0;
 	state.popups = [];
 
-	// One leaf per note, spaced a beat apart, after a silent lead-in. LEAD_IN is
-	// folded into tAtLine via the levels module's beat spacing + a fixed offset.
-	state.leaves = buildSequence(level).map((note) => {
+	// One leaf per note, its start beat (cumulative, honoring durations) mapped to
+	// a crossing time after the silent lead-in.
+	state.leaves = buildSequence(level, state.rng).map((note) => {
 		const info = MIDI_INFO[note.midi];
 		const dia = info ? info.dia : diatonic('B', 4);
 		const letter = info ? info.letter : '?';
@@ -161,6 +182,7 @@ export function resetGame(state, effects, levelId = state.levelId) {
 			dia,
 			letter,
 			beat: note.beat,
+			durationBeats: note.durationBeats,
 			tAtLine: LEAD_IN + note.beat * spb,
 			state: /** @type {LeafState} */ ('pending'),
 			eatT: 0,
@@ -169,8 +191,11 @@ export function resetGame(state, effects, levelId = state.levelId) {
 		};
 	});
 
-	// Bronty starts resting at the treble landmark (the G line).
-	const restY = yForDia(state.layout, diatonic('G', 4));
+	// Rebuild the keyboard for this clef and light up its active note range.
+	effects.setupKeyboard(level.clef, level.noteSet);
+
+	// Bronty starts resting at the clef landmark (treble: G line; bass: F line).
+	const restY = yForDia(state.layout, state.layout.landmarkDia);
 	Object.assign(state.bronty, {
 		x: 58,
 		y: restY,
@@ -224,4 +249,27 @@ export function startGame(state, effects, levelId = state.levelId) {
 export function goToLevelSelect(state, effects) {
 	state.phase = PHASE.SELECT;
 	effects.showLevelSelect(LEVELS, effects.readUnlocked());
+}
+
+/**
+ * Enter the free-play playground (spec §8): treble board, every key active, no
+ * leaves and no scoring. Pressing keys plays pitches and — when `showStaff` is
+ * on — lights up where each note sits on the staff. Bronty stays tucked away.
+ *
+ * @param {State} state
+ * @param {Effects} effects
+ */
+export function goToPractice(state, effects) {
+	state.phase = PHASE.PRACTICE;
+	state.clef = 'treble';
+	state.travelSec = TRAVEL_SEC;
+	state.layout = computeLayout(state.view, 'treble');
+	state.clock = 0;
+	state.leaves = [];
+	state.popups = [];
+	state.marks = [];
+	state.bronty.tuck = 1;
+	// Every key playable, none specially highlighted.
+	effects.setupKeyboard('treble', []);
+	effects.showPractice();
 }

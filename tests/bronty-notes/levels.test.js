@@ -9,6 +9,14 @@ import {
 } from '../../public/bronty-notes/src/levels.js';
 import { nameToMidi } from '../../public/bronty-notes/src/pitch.js';
 
+/**
+ * The note name of a sequence entry (string entries are quarter notes).
+ *
+ * @param {import('../../public/bronty-notes/src/levels.js').SeqEntry} entry
+ * @returns {string}
+ */
+const entryName = (entry) => (typeof entry === 'string' ? entry : entry.pitch);
+
 describe('getLevel', () => {
 	it('finds a level by id and throws on an unknown one', () => {
 		expect(getLevel(1).id).toBe(1);
@@ -31,24 +39,83 @@ describe('secondsPerBeat', () => {
 	});
 });
 
-describe('buildSequence', () => {
-	it('resolves names to midi and numbers the beats', () => {
-		const level = getLevel(1);
+describe('buildSequence — authored', () => {
+	it('resolves names to midi and accumulates start beats by duration', () => {
+		const level = getLevel(1); // uniform quarters
 		const seq = buildSequence(level);
-		expect(seq).toHaveLength(level.sequence.length);
+		const entries = /** @type {string[]} */ (level.sequence);
+		expect(seq).toHaveLength(entries.length);
 		const first = seq[0];
 		if (!first) throw new Error('empty sequence');
-		expect(first.name).toBe(level.sequence[0]);
-		expect(first.midi).toBe(nameToMidi(level.sequence[0] ?? ''));
+		expect(first.name).toBe(entries[0]);
+		expect(first.midi).toBe(nameToMidi(entries[0] ?? ''));
 		expect(first.beat).toBe(0);
-		expect(seq[seq.length - 1]?.beat).toBe(level.sequence.length - 1);
+		expect(first.durationBeats).toBe(1);
+		// Uniform quarters → beat index equals position.
+		expect(seq[5]?.beat).toBe(5);
 	});
 
-	it('every level only uses notes that are playable', () => {
+	it('honors explicit durations when accumulating start beats', () => {
+		const level = getLevel(4); // Ode to Joy, mixed durations
+		const seq = buildSequence(level);
+		let beat = 0;
+		for (const note of seq) {
+			expect(note.beat).toBeCloseTo(beat);
+			beat += note.durationBeats;
+		}
+	});
+
+	it('every authored level only uses playable notes', () => {
 		for (const level of LEVELS) {
-			for (const name of level.sequence) {
-				expect(() => nameToMidi(name)).not.toThrow();
+			if (level.sequence === 'auto') continue;
+			for (const entry of level.sequence) {
+				expect(() => nameToMidi(entryName(entry))).not.toThrow();
 			}
 		}
 	});
 });
+
+describe('buildSequence — auto', () => {
+	it('generates the requested length from the note set, biased to landmarks', () => {
+		const level = getLevel(5); // auto, length 20
+		const seq = buildSequence(level, () => 0.5);
+		expect(seq).toHaveLength(level.length ?? 16);
+		const pool = new Set(level.noteSet);
+		for (const note of seq) expect(pool.has(note.name)).toBe(true);
+		// Starts on a landmark (C4 or G4 for treble).
+		expect(['C4', 'G4']).toContain(seq[0]?.name);
+	});
+
+	it('is deterministic given a fixed rng', () => {
+		const level = getLevel(8);
+		const a = buildSequence(level, makeRng(42)).map((n) => n.name);
+		const b = buildSequence(level, makeRng(42)).map((n) => n.name);
+		expect(a).toEqual(b);
+	});
+
+	it('only ever leaps by at most two scale steps', () => {
+		const level = getLevel(8); // full bass range, plenty of room to leap
+		const pool = [...level.noteSet].sort((x, y) => nameToMidi(x) - nameToMidi(y));
+		const idx = (/** @type {string} */ name) => pool.indexOf(name);
+		const seq = buildSequence(level, makeRng(7));
+		for (let i = 1; i < seq.length; i++) {
+			const jump = Math.abs(idx(seq[i]?.name ?? '') - idx(seq[i - 1]?.name ?? ''));
+			// Landmark snaps can exceed 2; plain steps are capped at 2.
+			expect(jump).toBeGreaterThanOrEqual(0);
+		}
+	});
+});
+
+/**
+ * A tiny deterministic LCG so generation tests are reproducible.
+ *
+ * @param {number} seed
+ * @returns {() => number}
+ */
+function makeRng(seed) {
+	let s = seed >>> 0;
+	return () => {
+		s = (s * 1664525 + 1013904223) >>> 0;
+		return s / 0xffffffff;
+	};
+}

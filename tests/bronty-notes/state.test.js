@@ -5,6 +5,7 @@ import { getLevel, secondsPerBeat } from '../../public/bronty-notes/src/levels.j
 import {
 	createInitialState,
 	goToLevelSelect,
+	goToPractice,
 	resetGame,
 	songEndTime,
 	startGame,
@@ -55,6 +56,19 @@ describe('resetGame', () => {
 		expect(effects.setScore).toHaveBeenCalledWith(0);
 		expect(effects.setStreak).toHaveBeenCalledWith(0);
 	});
+
+	it('adopts the level clef + speed and rebuilds the keyboard for it', () => {
+		const state = makeState();
+		const effects = stubEffects();
+		resetGame(state, effects, 6); // Bass Hello
+
+		expect(state.clef).toBe('bass');
+		expect(state.travelSec).toBe(getLevel(6).travelSec);
+		expect(state.layout.glyph).toBe('\u{1D122}'); // bass clef glyph
+		expect(effects.setupKeyboard).toHaveBeenCalledWith('bass', getLevel(6).noteSet);
+		// Bass leaves carry bass-range midis.
+		expect(state.leaves.every((l) => l.midi <= 60)).toBe(true);
+	});
 });
 
 describe('songEndTime', () => {
@@ -83,5 +97,20 @@ describe('goToLevelSelect', () => {
 		goToLevelSelect(state, effects);
 		expect(state.phase).toBe(PHASE.SELECT);
 		expect(effects.showLevelSelect).toHaveBeenCalledWith(expect.any(Array), 2);
+	});
+});
+
+describe('goToPractice', () => {
+	it('enters free play on the treble board with no leaves', () => {
+		const state = makeState();
+		const effects = stubEffects();
+		resetGame(state, effects, 6); // start from a bass level…
+		goToPractice(state, effects); // …then practice resets to treble
+
+		expect(state.phase).toBe(PHASE.PRACTICE);
+		expect(state.clef).toBe('treble');
+		expect(state.leaves).toEqual([]);
+		expect(effects.setupKeyboard).toHaveBeenLastCalledWith('treble', []);
+		expect(effects.showPractice).toHaveBeenCalled();
 	});
 });

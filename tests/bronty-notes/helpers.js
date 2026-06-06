@@ -19,14 +19,22 @@ export function stubEffects(overrides = {}) {
 		setScore: vi.fn(),
 		setStreak: vi.fn(),
 		keyDown: vi.fn(),
+		setupKeyboard: vi.fn(),
 		highlightNoteSet: vi.fn(),
 		showLevelSelect: vi.fn(),
+		showPractice: vi.fn(),
 		showResults: vi.fn(),
 		hideOverlays: vi.fn(),
 		readBest: vi.fn(() => 0),
 		writeBest: vi.fn(),
 		readUnlocked: vi.fn(() => 1),
 		writeUnlocked: vi.fn(),
+		setMuteUI: vi.fn(),
+		setVolumeUI: vi.fn(),
+		readMuted: vi.fn(() => false),
+		writeMuted: vi.fn(),
+		readVolume: vi.fn(() => 0.8),
+		writeVolume: vi.fn(),
 		...overrides,
 	};
 }
@@ -44,6 +52,8 @@ export function stubAudio(overrides = {}) {
 		sparkle: vi.fn(),
 		setMuted: vi.fn(),
 		isMuted: vi.fn(() => true),
+		setVolume: vi.fn(),
+		getVolume: vi.fn(() => 0.8),
 		...overrides,
 	};
 }

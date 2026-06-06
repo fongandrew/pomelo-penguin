@@ -17,8 +17,10 @@ test('title opens the picker; only level 1 is unlocked on a fresh save', async (
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase())).toBe(3);
 
 	const cards = page.locator('#levelGrid .level-card');
-	await expect(cards).toHaveCount(4);
-	await expect(page.locator('#levelGrid .level-card.locked')).toHaveCount(3);
+	const total = await cards.count();
+	expect(total).toBeGreaterThanOrEqual(8);
+	// On a fresh save everything but level 1 is locked.
+	await expect(page.locator('#levelGrid .level-card.locked')).toHaveCount(total - 1);
 
 	// The one unlocked card starts its level.
 	await page.locator('#levelGrid .level-card:not(.locked)').click();
@@ -42,8 +44,9 @@ test('clearing a level unlocks the next one', async ({ page }) => {
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase())).toBe(2);
 	await expect(page.locator('#resUnlock')).toBeVisible();
 
-	// Back to the picker → level 2 is now unlocked (only 2 locked remain).
+	// Back to the picker → level 2 is now unlocked (one fewer locked card).
 	await page.locator('#levelsBtn').click();
 	await expect(page.locator('#levelSelect')).toBeVisible();
-	await expect(page.locator('#levelGrid .level-card.locked')).toHaveCount(2);
+	const total = await page.locator('#levelGrid .level-card').count();
+	await expect(page.locator('#levelGrid .level-card.locked')).toHaveCount(total - 2);
 });

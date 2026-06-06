@@ -8,8 +8,7 @@
  */
 
 import { BRONTY_RISE_DELAY, CHOMP_DURATION, PHASE } from './constants.js';
-import { getLevel } from './levels.js';
-import { diatonic, nameToMidi } from './pitch.js';
+import { diatonic } from './pitch.js';
 import { leafX } from './scoring.js';
 import { scrollSpeed, yForDia } from './view.js';
 
@@ -17,12 +16,14 @@ import { scrollSpeed, yForDia } from './view.js';
 /** @typedef {import('./state.js').Leaf} Leaf */
 /** @typedef {import('./view.js').Layout} Layout */
 
-const STAFF_TOP_DIA = diatonic('F', 5);
-const STAFF_BOT_DIA = diatonic('E', 4);
+/** Landmark diatonic positions per clef (distinct leaf color — spec §6/§11). */
+const LANDMARK_DIA = {
+	treble: new Set([diatonic('C', 4), diatonic('G', 4)]),
+	bass: new Set([diatonic('C', 4), diatonic('F', 3)]),
+};
 
-// Treble-clef glyph from the Noto Music webfont. Drawn only once the font has
+// The clef glyph comes from the Noto Music webfont. Drawn only once the font has
 // loaded; until then the staff renders without it (no layout shift, no error).
-const CLEF_CHAR = '𝄞';
 let clefFontReady = false;
 if (typeof document !== 'undefined' && document.fonts?.load) {
 	document.fonts
@@ -45,6 +46,7 @@ export function draw(ctx, state) {
 	drawStaff(ctx, state);
 	drawHitLine(ctx, layout);
 	drawLeaves(ctx, state);
+	drawMarks(ctx, state);
 	drawBronty(ctx, state);
 	drawPopups(ctx, state);
 }
@@ -55,8 +57,8 @@ export function draw(ctx, state) {
  */
 function drawStaff(ctx, state) {
 	const { view, layout } = state;
-	const top = yForDia(layout, STAFF_TOP_DIA);
-	const bot = yForDia(layout, STAFF_BOT_DIA);
+	const top = yForDia(layout, layout.topLineDia);
+	const bot = yForDia(layout, layout.bottomLineDia);
 	const pad = layout.lineGap * 1.6;
 
 	ctx.fillStyle = 'rgba(255,246,227,0.93)';
@@ -64,7 +66,7 @@ function drawStaff(ctx, state) {
 
 	ctx.strokeStyle = '#caa56f';
 	ctx.lineWidth = 2;
-	for (let d = STAFF_BOT_DIA; d <= STAFF_TOP_DIA; d += 2) {
+	for (let d = layout.bottomLineDia; d <= layout.topLineDia; d += 2) {
 		const y = yForDia(layout, d);
 		ctx.beginPath();
 		ctx.moveTo(0, y);
@@ -72,15 +74,16 @@ function drawStaff(ctx, state) {
 		ctx.stroke();
 	}
 
-	if (clefFontReady) drawTrebleClef(ctx, layout);
+	if (clefFontReady) drawClef(ctx, layout);
 }
 
 /**
+ * Draw the active clef glyph, sized to the staff and centered on its anchor line.
+ *
  * @param {CanvasRenderingContext2D} ctx
  * @param {Layout} layout
  */
-function drawTrebleClef(ctx, layout) {
-	const anchorDia = diatonic('B', 4);
+function drawClef(ctx, layout) {
 	const targetH = 7.0 * layout.lineGap;
 	ctx.save();
 	ctx.fillStyle = '#3f2a12';
@@ -88,17 +91,17 @@ function drawTrebleClef(ctx, layout) {
 	ctx.textBaseline = 'alphabetic';
 	let size = targetH;
 	ctx.font = `${size}px "Noto Music"`;
-	let m = ctx.measureText(CLEF_CHAR);
+	let m = ctx.measureText(layout.glyph);
 	const h = (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0);
 	if (h > 0) {
 		size *= targetH / h;
 		ctx.font = `${size}px "Noto Music"`;
-		m = ctx.measureText(CLEF_CHAR);
+		m = ctx.measureText(layout.glyph);
 	}
 	const asc = m.actualBoundingBoxAscent || size * 0.7;
 	const desc = m.actualBoundingBoxDescent || size * 0.3;
-	const baselineY = yForDia(layout, anchorDia) + (asc - desc) / 2 + 0.18 * layout.lineGap;
-	ctx.fillText(CLEF_CHAR, 46, baselineY);
+	const baselineY = yForDia(layout, layout.anchorDia) + (asc - desc) / 2 + 0.18 * layout.lineGap;
+	ctx.fillText(layout.glyph, 46, baselineY);
 	ctx.restore();
 }
 
@@ -107,8 +110,8 @@ function drawTrebleClef(ctx, layout) {
  * @param {Layout} layout
  */
 function drawHitLine(ctx, layout) {
-	const top = yForDia(layout, STAFF_TOP_DIA) - layout.lineGap * 1.6;
-	const bot = yForDia(layout, STAFF_BOT_DIA) + layout.lineGap * 1.6;
+	const top = yForDia(layout, layout.topLineDia) - layout.lineGap * 1.6;
+	const bot = yForDia(layout, layout.bottomLineDia) + layout.lineGap * 1.6;
 	const g = ctx.createLinearGradient(layout.hitX - 8, 0, layout.hitX + 8, 0);
 	g.addColorStop(0, 'rgba(255,126,196,0)');
 	g.addColorStop(0.5, 'rgba(255,126,196,.85)');
@@ -128,10 +131,8 @@ function drawHitLine(ctx, layout) {
  */
 function drawLeaves(ctx, state) {
 	const { view, layout, clock, bronty } = state;
-	const speed = scrollSpeed(view, layout);
-	const level = getLevel(state.levelId);
-	const noteSet = new Set(level.noteSet.map(nameToMidi));
-	const landmark = new Set([diatonic('C', 4), diatonic('G', 4)]);
+	const speed = scrollSpeed(view, layout, state.travelSec);
+	const landmark = LANDMARK_DIA[state.clef];
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 
@@ -157,22 +158,24 @@ function drawLeaves(ctx, state) {
 		}
 		if (x < -60 || x > view.w + 60) continue;
 
-		const rx = layout.leafRx;
-		const ry = layout.lineGap * 0.4;
+		// Leaf size grows with note duration — a visible rhythm cue (spec §6).
+		const durScale = Math.max(0.8, Math.min(1.5, Math.sqrt(leaf.durationBeats)));
+		const rx = layout.leafRx * durScale;
+		const ry = layout.lineGap * 0.4 * durScale;
 
 		// Ledger lines for notes sitting off the 5-line staff.
 		const halfW = rx + 11;
 		ctx.strokeStyle = '#8a571c';
 		ctx.lineWidth = 4.5;
 		ctx.lineCap = 'round';
-		for (let d = STAFF_BOT_DIA - 2; d >= leaf.dia; d -= 2) {
+		for (let d = layout.bottomLineDia - 2; d >= leaf.dia; d -= 2) {
 			const yy = yForDia(layout, d);
 			ctx.beginPath();
 			ctx.moveTo(x - halfW, yy);
 			ctx.lineTo(x + halfW, yy);
 			ctx.stroke();
 		}
-		for (let d = STAFF_TOP_DIA + 2; d <= leaf.dia; d += 2) {
+		for (let d = layout.topLineDia + 2; d <= leaf.dia; d += 2) {
 			const yy = yForDia(layout, d);
 			ctx.beginPath();
 			ctx.moveTo(x - halfW, yy);
@@ -185,23 +188,74 @@ function drawLeaves(ctx, state) {
 		ctx.globalAlpha = alpha;
 		ctx.translate(x, y);
 		ctx.scale(scale, scale);
-		// Landmark notes get a distinct anchor color (spec §11).
-		ctx.fillStyle = landmark.has(leaf.dia)
-			? '#ffd34e'
-			: noteSet.has(leaf.midi)
-				? '#74c947'
-				: '#9bd06f';
+		// Landmark notes get a distinct anchor color (spec §6/§11).
+		ctx.fillStyle = landmark.has(leaf.dia) ? '#ffd34e' : '#74c947';
 		ctx.beginPath();
 		ctx.ellipse(0, 0, rx, ry, Math.PI * 0.12, 0, 7);
 		ctx.fill();
 		ctx.strokeStyle = '#4f9e2c';
 		ctx.lineWidth = 2;
 		ctx.stroke();
+		// Long notes (halves) get a hollow center — a gentle nod to notation.
+		if (leaf.durationBeats >= 2) {
+			ctx.fillStyle = 'rgba(255,246,227,0.85)';
+			ctx.beginPath();
+			ctx.ellipse(0, 0, rx * 0.5, ry * 0.5, Math.PI * 0.12, 0, 7);
+			ctx.fill();
+		}
 		ctx.strokeStyle = 'rgba(60,125,34,.55)';
 		ctx.lineWidth = 1.5;
 		ctx.beginPath();
 		ctx.moveTo(-rx * 0.7, ry * 0.25);
 		ctx.lineTo(rx * 0.7, -ry * 0.25);
+		ctx.stroke();
+		ctx.restore();
+	}
+}
+
+/**
+ * Draw the practice-mode staff markers: a notehead at the hit line at each
+ * recently-pressed note's height, with ledger lines, fading out (spec §8).
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ */
+function drawMarks(ctx, state) {
+	const { layout, clock } = state;
+	state.marks = state.marks.filter((mk) => clock - mk.born < 1.4);
+	if (state.marks.length === 0) return;
+	const rx = layout.leafRx;
+	const ry = layout.lineGap * 0.4;
+	const halfW = rx + 11;
+	for (const mk of state.marks) {
+		const alpha = 1 - (clock - mk.born) / 1.4;
+		const y = yForDia(layout, mk.dia);
+		ctx.save();
+		ctx.globalAlpha = Math.max(0, alpha);
+		ctx.strokeStyle = '#8a571c';
+		ctx.lineWidth = 4.5;
+		ctx.lineCap = 'round';
+		for (let d = layout.bottomLineDia - 2; d >= mk.dia; d -= 2) {
+			const yy = yForDia(layout, d);
+			ctx.beginPath();
+			ctx.moveTo(layout.hitX - halfW, yy);
+			ctx.lineTo(layout.hitX + halfW, yy);
+			ctx.stroke();
+		}
+		for (let d = layout.topLineDia + 2; d <= mk.dia; d += 2) {
+			const yy = yForDia(layout, d);
+			ctx.beginPath();
+			ctx.moveTo(layout.hitX - halfW, yy);
+			ctx.lineTo(layout.hitX + halfW, yy);
+			ctx.stroke();
+		}
+		ctx.lineCap = 'butt';
+		ctx.fillStyle = '#37b08a';
+		ctx.strokeStyle = '#1f6b53';
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.ellipse(layout.hitX, y, rx, ry, Math.PI * 0.12, 0, 7);
+		ctx.fill();
 		ctx.stroke();
 		ctx.restore();
 	}
@@ -219,7 +273,7 @@ function drawBronty(ctx, state) {
 	if (bronty.mode === 'chomp' && clock > bronty.chompUntil) bronty.mode = 'rest';
 	if (bronty.mode === 'rest') {
 		bronty.tx = 58;
-		bronty.ty = yForDia(layout, diatonic('G', 4));
+		bronty.ty = yForDia(layout, layout.landmarkDia);
 	}
 	const k = bronty.mode === 'chomp' ? 0.35 : 0.12;
 	bronty.x += (bronty.tx - bronty.x) * k;

@@ -16,17 +16,20 @@ import { scrollSpeed } from './view.js';
 /** @typedef {import('./ui.js').Effects} Effects */
 
 /**
- * Advance the simulation by `dt` seconds. No-op unless the game is in PLAY.
+ * Advance the simulation by `dt` seconds. The clock also ticks in PRACTICE so
+ * the staff markers fade, but only PLAY runs the leaf/scoring/end logic.
  *
  * @param {State} state
  * @param {number} dt Seconds since the last tick.
  * @param {Effects} effects
  */
 export function update(state, dt, effects) {
-	if (state.phase !== PHASE.PLAY) return;
+	if (state.phase !== PHASE.PLAY && state.phase !== PHASE.PRACTICE) return;
 
 	state.clock += dt;
-	const speed = scrollSpeed(state.view, state.layout);
+	if (state.phase !== PHASE.PLAY) return;
+
+	const speed = scrollSpeed(state.view, state.layout, state.travelSec);
 	const window = hitWindowSec(state.layout, speed);
 
 	for (const leaf of state.leaves) {

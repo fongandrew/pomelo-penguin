@@ -8,9 +8,9 @@
  */
 
 import { CHOMP_DURATION, PHASE, SAD_DURATION } from './constants.js';
-import { KEYMAP, MIDI_INFO } from './pitch.js';
+import { keyboardLayout, MIDI_INFO } from './pitch.js';
 import { findTargetLeaf, gradeTiming } from './scoring.js';
-import { goToLevelSelect, startGame } from './state.js';
+import { goToLevelSelect, goToPractice, startGame } from './state.js';
 import { scrollSpeed, yForDia } from './view.js';
 
 /** @typedef {import('./state.js').State} State */
@@ -59,11 +59,22 @@ export function pressNote(state, midi, effects, audio) {
 	audio.playNote(midi);
 
 	const info = MIDI_INFO[midi];
+
+	// Free play: optionally show where the note sits on the staff, never score.
+	if (state.phase === PHASE.PRACTICE) {
+		if (state.showStaff && info) {
+			state.popups.push({ letter: info.letter, dia: info.dia, born: state.clock });
+			state.marks.push({ dia: info.dia, born: state.clock });
+		}
+		return { outcome: 'none', grade: null };
+	}
+
+	// Always-on letter at the hit line (spec §11).
 	if (info) state.popups.push({ letter: info.letter, dia: info.dia, born: state.clock });
 
 	if (state.phase !== PHASE.PLAY) return { outcome: 'none', grade: null };
 
-	const speed = scrollSpeed(state.view, state.layout);
+	const speed = scrollSpeed(state.view, state.layout, state.travelSec);
 	const target = findTargetLeaf(state.leaves, state.layout, speed, state.clock);
 	if (!target) return { outcome: 'none', grade: null };
 
@@ -100,6 +111,11 @@ export function pressNote(state, midi, effects, audio) {
  * @property {HTMLElement | null} startBtn Title "Play" → opens the level picker.
  * @property {HTMLElement | null} againBtn Results "Play again" → replays the current level.
  * @property {HTMLElement | null} levelsBtn Results "Levels" → back to the picker.
+ * @property {HTMLElement | null} practiceBtn Picker "Free Play" → practice mode.
+ * @property {HTMLElement | null} practiceBackBtn Practice "Songs" → back to the picker.
+ * @property {HTMLElement | null} muteBtn HUD mute toggle.
+ * @property {HTMLInputElement | null} volumeSlider Master volume slider.
+ * @property {HTMLInputElement | null} showStaffToggle Practice "show on staff" checkbox.
  */
 
 /**
@@ -119,6 +135,11 @@ export function attachInput({
 	startBtn,
 	againBtn,
 	levelsBtn,
+	practiceBtn,
+	practiceBackBtn,
+	muteBtn,
+	volumeSlider,
+	showStaffToggle,
 }) {
 	/** @type {Array<() => void>} */
 	const cleanups = [];
@@ -170,7 +191,7 @@ export function attachInput({
 	/** @param {Event} e */
 	const onKeyDown = (e) => {
 		const ke = /** @type {KeyboardEvent} */ (e);
-		const midi = keyMidi(ke);
+		const midi = keyMidi(ke, state.clef);
 		if (midi === null) return;
 		if (held.has(midi)) return;
 		held.add(midi);
@@ -180,7 +201,7 @@ export function attachInput({
 	/** @param {Event} e */
 	const onKeyUp = (e) => {
 		const ke = /** @type {KeyboardEvent} */ (e);
-		const midi = keyMidi(ke);
+		const midi = keyMidi(ke, state.clef);
 		if (midi === null) return;
 		held.delete(midi);
 		effects.keyDown(midi, false);
@@ -212,6 +233,42 @@ export function attachInput({
 	onButton(startBtn, () => goToLevelSelect(state, effects));
 	onButton(againBtn, () => startGame(state, effects));
 	onButton(levelsBtn, () => goToLevelSelect(state, effects));
+	onButton(practiceBtn, () => goToPractice(state, effects));
+	onButton(practiceBackBtn, () => goToLevelSelect(state, effects));
+
+	// Mute toggle — flips audio, persists, and updates the button glyph.
+	onButton(muteBtn, () => {
+		const muted = !audio.isMuted();
+		audio.setMuted(muted);
+		effects.writeMuted(muted);
+		effects.setMuteUI(muted);
+	});
+
+	// Volume slider (0..100 → 0..1), persisted; a non-zero volume also unmutes.
+	if (volumeSlider) {
+		/** @param {Event} _e */
+		const onVolume = (_e) => {
+			const v = Number(volumeSlider.value) / 100;
+			audio.ensure();
+			audio.setVolume(v);
+			effects.writeVolume(v);
+			if (v > 0 && audio.isMuted()) {
+				audio.setMuted(false);
+				effects.writeMuted(false);
+				effects.setMuteUI(false);
+			}
+		};
+		on(volumeSlider, 'input', onVolume);
+	}
+
+	// Practice "show on staff" toggle.
+	if (showStaffToggle) {
+		/** @param {Event} _e */
+		const onToggle = (_e) => {
+			state.showStaff = showStaffToggle.checked;
+		};
+		on(showStaffToggle, 'change', onToggle);
+	}
 
 	// Picking an unlocked level card starts that level.
 	if (levelGrid) {
@@ -234,14 +291,17 @@ export function attachInput({
 }
 
 /**
- * Map a keyboard event to a MIDI note via KEYMAP, or null if it's not a piano
- * key. Ignored when a modifier is held so browser shortcuts still work.
+ * Map a keyboard event to a MIDI note via the active clef's keymap, or null if
+ * it's not a piano key. Ignored when a modifier is held so browser shortcuts
+ * still work. Clef-aware so the same physical keys play bass or treble depending
+ * on the level.
  *
  * @param {KeyboardEvent} e
+ * @param {import('./view.js').Clef} clef
  * @returns {number | null}
  */
-function keyMidi(e) {
+function keyMidi(e, clef) {
 	if (e.ctrlKey || e.metaKey || e.altKey) return null;
-	const midi = KEYMAP[e.key.toLowerCase()];
+	const midi = keyboardLayout(clef).keymap[e.key.toLowerCase()];
 	return midi === undefined ? null : midi;
 }

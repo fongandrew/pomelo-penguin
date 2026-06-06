@@ -377,3 +377,94 @@ canvas {
 .new-best.unlock {
 	background: #6fcf5a;
 }
+
+/* sound + practice controls */
+.icon-btn {
+	position: fixed;
+	top: 10px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 30;
+	pointer-events: auto;
+	background: rgba(28, 11, 58, 0.55);
+	border: 2px solid rgba(255, 255, 255, 0.25);
+	border-radius: 14px;
+	font-size: 22px;
+	line-height: 1;
+	padding: 8px 12px;
+	cursor: pointer;
+	backdrop-filter: blur(4px);
+}
+.ls-footer {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	align-items: center;
+	justify-content: space-between;
+	width: 100%;
+	margin-top: 18px;
+}
+.volume-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font-size: 18px;
+	color: #fff;
+}
+.volume-row input[type='range'] {
+	width: 140px;
+	accent-color: var(--gold);
+	cursor: pointer;
+}
+.btn-sm {
+	font-size: 18px;
+	padding: 8px 18px;
+}
+.practice-screen {
+	position: absolute;
+	inset: 0;
+	z-index: 20;
+	pointer-events: none;
+}
+.practice-screen.hidden {
+	display: none;
+}
+.practice-bar {
+	pointer-events: auto;
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 16px;
+	background: linear-gradient(rgba(28, 11, 58, 0.92), rgba(28, 11, 58, 0));
+}
+.pb-left {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+.practice-title {
+	font-family: 'Lilita One', cursive;
+	font-size: 24px;
+	color: #fff;
+	text-shadow: 0 2px 0 var(--bronty-d);
+}
+.toggle {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 16px;
+	font-weight: 600;
+	color: #fff;
+	cursor: pointer;
+}
+.toggle input {
+	width: 20px;
+	height: 20px;
+	accent-color: var(--gold);
+	cursor: pointer;
+}

@@ -6,10 +6,11 @@
  * is null-guarded.
  */
 
-import { BEST_KEY, UNLOCKED_KEY } from './constants.js';
-import { BLACK, nameToMidi, WHITE } from './pitch.js';
+import { BEST_KEY, MUTE_KEY, UNLOCKED_KEY, VOLUME_KEY } from './constants.js';
+import { keyboardLayout, nameToMidi } from './pitch.js';
 
 /** @typedef {import('./levels.js').Level} Level */
+/** @typedef {import('./view.js').Clef} Clef */
 
 /**
  * @typedef {object} UIElements
@@ -28,9 +29,15 @@ import { BLACK, nameToMidi, WHITE } from './pitch.js';
  * @property {HTMLElement | null} resNewBest
  * @property {HTMLElement | null} resUnlock
  * @property {HTMLElement | null} rotate
+ * @property {HTMLElement | null} practiceScreen
  * @property {HTMLElement | null} startBtn
  * @property {HTMLElement | null} againBtn
  * @property {HTMLElement | null} levelsBtn
+ * @property {HTMLElement | null} practiceBtn
+ * @property {HTMLElement | null} practiceBackBtn
+ * @property {HTMLElement | null} muteBtn
+ * @property {HTMLInputElement | null} volumeSlider
+ * @property {HTMLInputElement | null} showStaffToggle
  */
 
 /**
@@ -50,14 +57,22 @@ import { BLACK, nameToMidi, WHITE } from './pitch.js';
  * @property {(score: number) => void} setScore
  * @property {(streak: number) => void} setStreak
  * @property {(midi: number, on: boolean) => void} keyDown
+ * @property {(clef: Clef, noteSet: string[]) => void} setupKeyboard Rebuild keyboard for a clef + highlight.
  * @property {(noteSet: string[]) => void} highlightNoteSet
  * @property {(levels: Level[], unlockedMax: number) => void} showLevelSelect
+ * @property {() => void} showPractice
  * @property {(payload: ResultsPayload) => void} showResults
  * @property {() => void} hideOverlays
  * @property {(levelId: number) => number} readBest
  * @property {(levelId: number, value: number) => void} writeBest
  * @property {() => number} readUnlocked
  * @property {(levelId: number) => void} writeUnlocked
+ * @property {(muted: boolean) => void} setMuteUI
+ * @property {(volume: number) => void} setVolumeUI
+ * @property {() => boolean} readMuted
+ * @property {(muted: boolean) => void} writeMuted
+ * @property {() => number} readVolume
+ * @property {(volume: number) => void} writeVolume
  */
 
 /** @returns {UIElements} */
@@ -78,22 +93,33 @@ export function findUIElements() {
 		resNewBest: document.getElementById('resNewBest'),
 		resUnlock: document.getElementById('resUnlock'),
 		rotate: document.getElementById('rotate'),
+		practiceScreen: document.getElementById('practice'),
 		startBtn: document.getElementById('startBtn'),
 		againBtn: document.getElementById('againBtn'),
 		levelsBtn: document.getElementById('levelsBtn'),
+		practiceBtn: document.getElementById('practiceBtn'),
+		practiceBackBtn: document.getElementById('practiceBackBtn'),
+		muteBtn: document.getElementById('muteBtn'),
+		volumeSlider: /** @type {HTMLInputElement | null} */ (document.getElementById('volume')),
+		showStaffToggle: /** @type {HTMLInputElement | null} */ (
+			document.getElementById('showStaffToggle')
+		),
 	};
 }
 
 /**
- * Build the two-octave on-screen keyboard into `container`: 15 white keys as
- * flex children, 10 black keys absolutely positioned over the gaps. Each key
- * carries a `data-midi` attribute the input layer reads.
+ * Build the two-octave on-screen keyboard for a clef into `container`: 15 white
+ * keys as flex children, 10 black keys absolutely positioned over the gaps. Each
+ * key carries a `data-midi` attribute the input layer reads. Bass re-anchors the
+ * window to C2–C4, treble to C4–C6 (spec §4).
  *
  * @param {HTMLElement} container
+ * @param {Clef} [clef]
  */
-export function buildKeyboard(container) {
+export function buildKeyboard(container, clef = 'treble') {
+	const { white, black } = keyboardLayout(clef);
 	container.innerHTML = '';
-	for (const [letter, , midi] of WHITE) {
+	for (const [letter, , midi] of white) {
 		const el = document.createElement('div');
 		el.className = 'wkey';
 		el.dataset['midi'] = String(midi);
@@ -103,8 +129,8 @@ export function buildKeyboard(container) {
 		el.appendChild(name);
 		container.appendChild(el);
 	}
-	const whitePct = 100 / WHITE.length;
-	for (const [whiteIdx, midi] of BLACK) {
+	const whitePct = 100 / white.length;
+	for (const [whiteIdx, midi] of black) {
 		const el = document.createElement('div');
 		el.className = 'bkey';
 		el.dataset['midi'] = String(midi);
@@ -136,6 +162,10 @@ export function createEffects(els) {
 		keyDown(midi, on) {
 			keyEl(midi)?.classList.toggle('down', on);
 		},
+		setupKeyboard(clef, noteSet) {
+			if (els.keyboard) buildKeyboard(els.keyboard, clef);
+			this.highlightNoteSet(noteSet);
+		},
 		highlightNoteSet(noteSet) {
 			const active = new Set(noteSet.map(nameToMidi));
 			els.keyboard?.querySelectorAll('[data-midi]').forEach((el) => {
@@ -166,7 +196,14 @@ export function createEffects(els) {
 			}
 			els.startScreen?.classList.add('hidden');
 			els.resultsScreen?.classList.add('hidden');
+			els.practiceScreen?.classList.add('hidden');
 			els.levelSelect?.classList.remove('hidden');
+		},
+		showPractice() {
+			els.startScreen?.classList.add('hidden');
+			els.levelSelect?.classList.add('hidden');
+			els.resultsScreen?.classList.add('hidden');
+			els.practiceScreen?.classList.remove('hidden');
 		},
 		showResults({ score, bestStreak, total, isNewBest, unlockedNext }) {
 			const ratio = total > 0 ? score / total : 0;
@@ -191,6 +228,7 @@ export function createEffects(els) {
 			els.startScreen?.classList.add('hidden');
 			els.levelSelect?.classList.add('hidden');
 			els.resultsScreen?.classList.add('hidden');
+			els.practiceScreen?.classList.add('hidden');
 		},
 		readBest(levelId) {
 			return parseInt(localStorage.getItem(`${BEST_KEY}_${levelId}`) || '0', 10);
@@ -204,6 +242,26 @@ export function createEffects(els) {
 		},
 		writeUnlocked(levelId) {
 			localStorage.setItem(UNLOCKED_KEY, String(levelId));
+		},
+		setMuteUI(muted) {
+			if (els.muteBtn) els.muteBtn.textContent = muted ? '🔇' : '🔊';
+		},
+		setVolumeUI(volume) {
+			if (els.volumeSlider) els.volumeSlider.value = String(Math.round(volume * 100));
+		},
+		readMuted() {
+			return localStorage.getItem(MUTE_KEY) === '1';
+		},
+		writeMuted(muted) {
+			localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+		},
+		readVolume() {
+			const raw = localStorage.getItem(VOLUME_KEY);
+			const v = raw === null ? 0.8 : parseFloat(raw);
+			return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8;
+		},
+		writeVolume(volume) {
+			localStorage.setItem(VOLUME_KEY, String(volume));
 		},
 	};
 }

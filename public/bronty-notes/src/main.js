@@ -8,11 +8,16 @@
 import { createAudio } from './audio.js';
 import { PHASE } from './constants.js';
 import { attachInput, pressNote } from './input.js';
-import { getLevel } from './levels.js';
 import { startLoop } from './loop.js';
 import { draw } from './render.js';
-import { createInitialState, goToLevelSelect, resetGame, startGame } from './state.js';
-import { buildKeyboard, createEffects, findUIElements } from './ui.js';
+import {
+	createInitialState,
+	goToLevelSelect,
+	goToPractice,
+	resetGame,
+	startGame,
+} from './state.js';
+import { createEffects, findUIElements } from './ui.js';
 import { update } from './update.js';
 import { computeLayout } from './view.js';
 
@@ -49,27 +54,40 @@ export function start() {
 		gameCanvas.width = Math.round(w * dpr);
 		gameCanvas.height = Math.round(h * dpr);
 		renderCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-		state.layout = computeLayout(state.view);
+		state.layout = computeLayout(state.view, state.clef);
 		checkOrientation();
 	}
 
-	/** Toggle the portrait "turn me sideways" interstitial (spec §3). */
+	/**
+	 * Toggle the portrait "turn me sideways" interstitial (spec §3). Also attempt
+	 * the Screen Orientation API lock where supported — the interstitial is the
+	 * reliable fallback when the lock is unavailable or rejected.
+	 */
 	function checkOrientation() {
 		const portrait =
 			window.innerHeight > window.innerWidth &&
 			Math.min(window.innerWidth, window.innerHeight) < 820;
 		els.rotate?.classList.toggle('hidden', !portrait);
+		const orientation = /** @type {any} */ (screen).orientation;
+		if (portrait && orientation?.lock) {
+			// Best-effort; rejects without fullscreen on most browsers — that's fine.
+			Promise.resolve(orientation.lock('landscape')).catch(() => {});
+		}
 	}
 
 	resize();
 	window.addEventListener('resize', resize);
 	window.addEventListener('orientationchange', resize);
 
-	// Build the keyboard and light up this level's active note range.
-	if (els.keyboard) buildKeyboard(els.keyboard);
-	effects.highlightNoteSet(getLevel(state.levelId).noteSet);
+	// Apply persisted audio settings before any sound plays.
+	const muted = effects.readMuted();
+	const volume = effects.readVolume();
+	audio.setMuted(muted);
+	audio.setVolume(volume);
+	effects.setMuteUI(muted);
+	effects.setVolumeUI(volume);
 
-	// Static menu scene.
+	// Static menu scene (resetGame builds the keyboard for the level's clef).
 	resetGame(state, effects);
 	state.phase = PHASE.MENU;
 
@@ -82,6 +100,11 @@ export function start() {
 		startBtn: els.startBtn,
 		againBtn: els.againBtn,
 		levelsBtn: els.levelsBtn,
+		practiceBtn: els.practiceBtn,
+		practiceBackBtn: els.practiceBackBtn,
+		muteBtn: els.muteBtn,
+		volumeSlider: els.volumeSlider,
+		showStaffToggle: els.showStaffToggle,
 	});
 
 	const stop = startLoop({
@@ -134,6 +157,10 @@ function exposeDebug(state, effects, audio, stop) {
 			select() {
 				goToLevelSelect(state, effects);
 			},
+			practice() {
+				goToPractice(state, effects);
+			},
+			clef: () => state.clef,
 			/** @param {number} midi */
 			press(midi) {
 				return pressNote(state, midi, effects, audio);

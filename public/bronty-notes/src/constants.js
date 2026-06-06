@@ -52,10 +52,15 @@ export const BEST_KEY = 'brontynotes_best';
 /** localStorage key for the highest unlocked level id. */
 export const UNLOCKED_KEY = 'brontynotes_unlocked';
 
+/** localStorage keys for the persisted audio settings. */
+export const MUTE_KEY = 'brontynotes_muted';
+export const VOLUME_KEY = 'brontynotes_volume';
+
 /**
  * Game phase. `MENU` shows the title screen, `SELECT` the level picker, `PLAY`
- * the live song, `OVER` the celebration/results screen.
+ * the live song, `OVER` the celebration/results screen, `PRACTICE` the free-play
+ * playground (no scoring, no scroll).
  *
- * @type {{ MENU: 0, PLAY: 1, OVER: 2, SELECT: 3 }}
+ * @type {{ MENU: 0, PLAY: 1, OVER: 2, SELECT: 3, PRACTICE: 4 }}
  */
-export const PHASE = { MENU: 0, PLAY: 1, OVER: 2, SELECT: 3 };
+export const PHASE = { MENU: 0, PLAY: 1, OVER: 2, SELECT: 3, PRACTICE: 4 };
