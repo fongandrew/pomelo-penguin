@@ -279,7 +279,7 @@ function drawMarks(ctx, state) {
  * @param {State} state
  */
 function drawBronty(ctx, state) {
-	const { view, layout, clock, bronty, streak } = state;
+	const { layout, clock, bronty, streak } = state;
 	const playing = state.phase === PHASE.PLAY;
 
 	// Resolve chomp/rest target.
@@ -310,14 +310,18 @@ function drawBronty(ctx, state) {
 	ctx.save();
 	ctx.translate(0, layout.lineGap * 3.4 * bronty.tuck);
 
-	// Neck: a tapering stack of circles from the bottom-left anchor to the head.
-	const ax = -8;
-	const ay = view.h + 10;
+	// Neck: a tapering stack of circles emerging from just off the LEFT edge at
+	// the head's height (spec §2 — emergence height = pitch), curving up to the
+	// head. Anchoring to the head (not the canvas bottom) keeps the neck the same
+	// size on any screen and off the keyboard area — no bottom clipping.
 	const hx = bronty.x;
 	const hy = bronty.y;
-	const segs = 14;
-	const cx = -8 + (hx + 30) * 0.15;
-	const cy = view.h * 0.45;
+	const gap = layout.lineGap;
+	const ax = -40; // off the left edge — the body is implied off-screen
+	const ay = hy + gap * 4.5;
+	const cx = -28;
+	const cy = hy + gap * 1.8;
+	const segs = 16;
 	for (let i = 0; i <= segs; i++) {
 		const t = i / segs;
 		const px = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * hx;
