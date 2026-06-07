@@ -9,7 +9,7 @@
  * deterministic and unit-testable.
  */
 
-import { LEAD_IN, MODE, PHASE, TAIL, TRAVEL_SEC } from './constants.js';
+import { BRONTY, LEAD_IN, MODE, PHASE, TAIL, TRAVEL_SEC } from './constants.js';
 import { buildSequence, getLevel, LEVELS, secondsPerBeat } from './levels.js';
 import { diatonic, MIDI_INFO } from './pitch.js';
 import { computeLayout, yForDia } from './view.js';
@@ -215,12 +215,16 @@ export function resetGame(state, effects, levelId = state.levelId) {
 	effects.setupKeyboard(level.clef);
 
 	// Bronty starts resting at the clef landmark (treble: G line; bass: F line).
+	// `bronty.x/y` is the mouth point, so it sits at the landmark plus the mouth
+	// offset (the head is drawn back-left of it).
 	const restY = yForDia(state.layout, state.layout.landmarkDia);
+	const mouthX = BRONTY.restX + BRONTY.mouthDx;
+	const mouthY = restY + BRONTY.mouthDy;
 	Object.assign(state.bronty, {
-		x: 58,
-		y: restY,
-		tx: 58,
-		ty: restY,
+		x: mouthX,
+		y: mouthY,
+		tx: mouthX,
+		ty: mouthY,
 		mouth: 0,
 		mode: 'rest',
 		chompUntil: 0,

@@ -7,7 +7,7 @@
  * the same `yForDia`, so a note's pixel position always equals its pitch.
  */
 
-import { BRONTY_RISE_DELAY, CHOMP_DURATION, MODE, PHASE } from './constants.js';
+import { BRONTY, BRONTY_RISE_DELAY, CHOMP_DURATION, MODE, PHASE } from './constants.js';
 import { diatonic } from './pitch.js';
 import { leafX } from './scoring.js';
 import { scrollSpeed, yForDia } from './view.js';
@@ -276,12 +276,15 @@ function drawMarks(ctx, state) {
 function drawBronty(ctx, state) {
 	const { layout, clock, bronty, streak } = state;
 	const playing = state.phase === PHASE.PLAY;
+	const gap = layout.lineGap;
+	const restNoteY = yForDia(layout, layout.landmarkDia);
 
-	// Resolve chomp/rest target.
+	// `bronty.x/y` is the MOUTH (bite) point — the thing that eats. Its target is
+	// the note at the hit line during a chomp, or a resting spot by the clef.
 	if (bronty.mode === 'chomp' && clock > bronty.chompUntil) bronty.mode = 'rest';
 	if (bronty.mode === 'rest') {
-		bronty.tx = 58;
-		bronty.ty = yForDia(layout, layout.landmarkDia);
+		bronty.tx = BRONTY.restX + BRONTY.mouthDx;
+		bronty.ty = restNoteY + BRONTY.mouthDy;
 	}
 	const k = bronty.mode === 'chomp' ? 0.35 : 0.12;
 	bronty.x += (bronty.tx - bronty.x) * k;
@@ -297,21 +300,31 @@ function drawBronty(ctx, state) {
 	let mood = Math.min(streak / 5, 1);
 	if (sad) mood = -1;
 
+	// Tilt the head to face the note (snout down for low notes, up for high) so the
+	// leaf goes into the mouth. Then place the head CENTER back-left of the mouth
+	// point, accounting for the tilt — the mouth, not the head center, is on the note.
+	const maxTilt = 0.42;
+	const tilt =
+		Math.max(-1, Math.min(1, (bronty.y - (restNoteY + BRONTY.mouthDy)) / (gap * 5))) * maxTilt;
+	const cos = Math.cos(tilt);
+	const sin = Math.sin(tilt);
+	const hx = bronty.x - (BRONTY.mouthDx * cos - BRONTY.mouthDy * sin);
+	const hy = bronty.y - (BRONTY.mouthDx * sin + BRONTY.mouthDy * cos);
+
 	// Tuck the whole body straight down out of the way until play begins — and
 	// hold the tuck for the first second so his head doesn't cover the clef
 	// before the player has seen it.
 	const raised = playing && clock > BRONTY_RISE_DELAY;
 	bronty.tuck += ((raised ? 0 : 1) - bronty.tuck) * 0.09;
 	ctx.save();
-	ctx.translate(0, layout.lineGap * 3.4 * bronty.tuck);
+	ctx.translate(0, gap * 3.4 * bronty.tuck);
 
-	// Neck: a tapering stack of circles emerging from just off the LEFT edge at
-	// the head's height (spec §2 — emergence height = pitch), curving up to the
-	// head. Anchoring to the head (not the canvas bottom) keeps the neck the same
-	// size on any screen and off the keyboard area — no bottom clipping.
-	const hx = bronty.x;
-	const hy = bronty.y;
-	const gap = layout.lineGap;
+	// Neck: a tapering stack of circles emerging from just off the LEFT edge,
+	// down-and-left of the head, curving up to the BACK of the head (rotated with
+	// the tilt) like a brontosaurus. Anchored to the head, so the same size on any
+	// screen and clear of the keyboard area.
+	const backX = hx + (BRONTY.backDx * cos - BRONTY.backDy * sin);
+	const backY = hy + (BRONTY.backDx * sin + BRONTY.backDy * cos);
 	const ax = -40; // off the left edge — the body is implied off-screen
 	const ay = hy + gap * 4.5;
 	const cx = -28;
@@ -319,8 +332,8 @@ function drawBronty(ctx, state) {
 	const segs = 16;
 	for (let i = 0; i <= segs; i++) {
 		const t = i / segs;
-		const px = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * hx;
-		const py = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * cy + t * t * hy;
+		const px = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * backX;
+		const py = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * cy + t * t * backY;
 		const r = 26 - 12 * t;
 		ctx.fillStyle = i % 2 ? '#268367' : '#2f9777';
 		ctx.beginPath();
@@ -328,11 +341,7 @@ function drawBronty(ctx, state) {
 		ctx.fill();
 	}
 
-	// Head — tilt it to face the note it's reaching for (snout down for low notes,
-	// up for high) so the leaf goes into the mouth, not through the chin.
-	const restY = yForDia(layout, layout.landmarkDia);
-	const maxTilt = 0.42;
-	const tilt = Math.max(-1, Math.min(1, (hy - restY) / (gap * 5))) * maxTilt;
+	// Head.
 	ctx.save();
 	ctx.translate(hx, hy);
 	ctx.rotate(tilt);

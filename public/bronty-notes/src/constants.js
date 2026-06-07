@@ -46,6 +46,15 @@ export const SAD_DURATION = 0.65;
 /** Duration of a chomp lunge (seconds). */
 export const CHOMP_DURATION = 0.36;
 
+/**
+ * Bronty's head geometry. `mouthDx`/`mouthDy` are the offset from the head's
+ * center to its mouth (bite) point in the head's local frame; `state.bronty`'s
+ * position IS the mouth point, so the head is drawn back-left of it and the leaf
+ * flies into the mouth. `restX` is the resting head-center X just inside the
+ * left edge. `backDx`/`backDy` is where the neck attaches at the back of the head.
+ */
+export const BRONTY = { mouthDx: 32, mouthDy: 6, restX: 58, backDx: -22, backDy: 3 };
+
 /** localStorage key prefix for the persisted best streak, suffixed by level id. */
 export const BEST_KEY = 'brontynotes_best';
 
