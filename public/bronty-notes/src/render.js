@@ -79,29 +79,30 @@ function drawStaff(ctx, state) {
 
 /**
  * Draw the active clef glyph, sized to the staff and centered on its anchor line.
+ * Sizing/placement come from the glyph's baked ink ratios (see CLEF_GEOM), not a
+ * runtime `measureText` or pixel scan — both proved unreliable (engine-divergent
+ * metrics; a webfont-load race that cached fallback ratios). The rendered outline
+ * is font-determined and identical across engines, so constants keep the clef
+ * pixel-aligned on Chrome and iPad Safari alike.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {Layout} layout
  */
 function drawClef(ctx, layout) {
 	const targetH = layout.clefHSpaces * layout.lineGap;
+	const inkRatio = layout.clefAscRatio + layout.clefDescRatio;
+	const size = inkRatio > 0 ? targetH / inkRatio : targetH;
+	// Ink center sits (asc - desc)/2 ABOVE the baseline; offset the baseline so the
+	// ink box centers on the clef's anchor line.
+	const baselineY =
+		yForDia(layout, layout.clefCenter) +
+		((layout.clefAscRatio - layout.clefDescRatio) / 2) * size +
+		layout.clefDy * layout.lineGap;
 	ctx.save();
 	ctx.fillStyle = '#3f2a12';
 	ctx.textAlign = 'left';
 	ctx.textBaseline = 'alphabetic';
-	let size = targetH;
 	ctx.font = `${size}px "Noto Music"`;
-	let m = ctx.measureText(layout.glyph);
-	const h = (m.actualBoundingBoxAscent || 0) + (m.actualBoundingBoxDescent || 0);
-	if (h > 0) {
-		size *= targetH / h;
-		ctx.font = `${size}px "Noto Music"`;
-		m = ctx.measureText(layout.glyph);
-	}
-	const asc = m.actualBoundingBoxAscent || size * 0.7;
-	const desc = m.actualBoundingBoxDescent || size * 0.3;
-	const baselineY =
-		yForDia(layout, layout.clefCenter) + (asc - desc) / 2 + layout.clefDy * layout.lineGap;
 	ctx.fillText(layout.glyph, layout.clefX, baselineY);
 	ctx.restore();
 }

@@ -164,7 +164,6 @@ function pressTurn(state, midi, effects) {
  * @property {HTMLElement | null} practiceClefSeg Practice clef segmented control (data-clef).
  * @property {HTMLElement | null} muteBtn HUD mute toggle.
  * @property {HTMLInputElement | null} volumeSlider Master volume slider.
- * @property {HTMLInputElement | null} showStaffToggle Practice "show on staff" checkbox.
  */
 
 /**
@@ -190,7 +189,6 @@ export function attachInput({
 	practiceClefSeg,
 	muteBtn,
 	volumeSlider,
-	showStaffToggle,
 }) {
 	/** @type {Array<() => void>} */
 	const cleanups = [];
@@ -340,15 +338,6 @@ export function attachInput({
 			}
 		};
 		on(volumeSlider, 'input', onVolume);
-	}
-
-	// Practice "show on staff" toggle.
-	if (showStaffToggle) {
-		/** @param {Event} _e */
-		const onToggle = (_e) => {
-			state.showStaff = showStaffToggle.checked;
-		};
-		on(showStaffToggle, 'change', onToggle);
 	}
 
 	// Picking an unlocked level card starts that level.

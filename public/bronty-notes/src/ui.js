@@ -39,7 +39,7 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {HTMLElement | null} practiceClefSeg
  * @property {HTMLElement | null} muteBtn
  * @property {HTMLInputElement | null} volumeSlider
- * @property {HTMLInputElement | null} showStaffToggle
+ * @property {HTMLElement | null} hud
  */
 
 /**
@@ -64,6 +64,7 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {(clef: Clef) => void} setPracticeClefUI Highlight the active free-play clef.
  * @property {(mode: Mode) => void} setModeUI Highlight the active play mode in the picker.
  * @property {(visible: boolean) => void} setBackVisible Show/hide the in-game back button.
+ * @property {(visible: boolean) => void} setHudVisible Show/hide the score/streak HUD (hidden off the play screen).
  * @property {(payload: ResultsPayload) => void} showResults
  * @property {() => void} hideOverlays
  * @property {(levelId: number) => number} readBest
@@ -104,9 +105,7 @@ export function findUIElements() {
 		practiceClefSeg: document.getElementById('practiceClefSeg'),
 		muteBtn: document.getElementById('muteBtn'),
 		volumeSlider: /** @type {HTMLInputElement | null} */ (document.getElementById('volume')),
-		showStaffToggle: /** @type {HTMLInputElement | null} */ (
-			document.getElementById('showStaffToggle')
-		),
+		hud: document.getElementById('hud'),
 	};
 }
 
@@ -224,6 +223,9 @@ export function createEffects(els) {
 		},
 		setBackVisible(visible) {
 			els.backBtn?.classList.toggle('hidden', !visible);
+		},
+		setHudVisible(visible) {
+			els.hud?.classList.toggle('hidden', !visible);
 		},
 		showResults({ score, bestStreak, total, isNewBest }) {
 			const ratio = total > 0 ? score / total : 0;

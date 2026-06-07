@@ -516,18 +516,3 @@ canvas {
 	color: #fff;
 	text-shadow: 0 2px 0 var(--bronty-d);
 }
-.toggle {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	font-size: 16px;
-	font-weight: 600;
-	color: #fff;
-	cursor: pointer;
-}
-.toggle input {
-	width: 20px;
-	height: 20px;
-	accent-color: var(--gold);
-	cursor: pointer;
-}

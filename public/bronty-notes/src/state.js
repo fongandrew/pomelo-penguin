@@ -109,7 +109,7 @@ import { computeLayout, yForDia } from './view.js';
  * @property {Bronty} bronty
  * @property {Popup[]} popups
  * @property {Mark[]} marks Practice-mode staff noteheads.
- * @property {boolean} showStaff Practice toggle — light up pressed notes on the staff.
+ * @property {boolean} showStaff Free-play — always light up pressed notes on the staff.
  * @property {boolean} paused Test/e2e hook — freezes simulation while draw continues.
  * @property {() => number} rng Hookable RNG (default Math.random) for deterministic tests.
  */
@@ -265,6 +265,7 @@ export function startGame(state, effects, levelId = state.levelId) {
 	state.phase = PHASE.PLAY;
 	effects.hideOverlays();
 	effects.setBackVisible(true);
+	effects.setHudVisible(true);
 }
 
 /**
@@ -277,6 +278,7 @@ export function startGame(state, effects, levelId = state.levelId) {
 export function goToLevelSelect(state, effects) {
 	state.phase = PHASE.SELECT;
 	effects.setBackVisible(false);
+	effects.setHudVisible(false);
 	effects.showLevelSelect(LEVELS);
 	effects.setModeUI(state.mode);
 }
@@ -314,6 +316,7 @@ export function goToPractice(state, effects) {
 	state.marks = [];
 	state.bronty.tuck = 1;
 	effects.setBackVisible(false);
+	effects.setHudVisible(false);
 	effects.setupKeyboard('treble');
 	effects.setPracticeClefUI('treble');
 	effects.showPractice();

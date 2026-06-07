@@ -25,7 +25,16 @@ import { diatonic } from './pitch.js';
  * curls well past the staff; the bass glyph is squat and hugs the upper lines,
  * so they need different sizes and anchors.
  *
- * @type {Record<Clef, { anchorDia: number, bottomLineDia: number, topLineDia: number, landmarkDia: number, glyph: string, clefHSpaces: number, clefCenter: number, clefX: number, clefDy: number }>}
+ * `clefAscRatio`/`clefDescRatio` are the glyph's rendered ink extent above/below
+ * the alphabetic baseline as a fraction of font-size. They're baked constants
+ * (measured from the actual Noto-Music outline — identical on Chrome and iPad
+ * Safari) so the renderer sizes and centers the glyph WITHOUT a runtime
+ * `measureText` or pixel scan. `measureText`'s metrics disagree between engines
+ * (WebKit clamps the bass clef's negative descent), and a runtime pixel scan
+ * raced the webfont load and cached a fallback-font ratio — which blew the treble
+ * up ~2.4×. Baked constants are deterministic everywhere.
+ *
+ * @type {Record<Clef, { anchorDia: number, bottomLineDia: number, topLineDia: number, landmarkDia: number, glyph: string, clefHSpaces: number, clefCenter: number, clefX: number, clefDy: number, clefAscRatio: number, clefDescRatio: number }>}
  */
 export const CLEF_GEOM = {
 	treble: {
@@ -38,6 +47,8 @@ export const CLEF_GEOM = {
 		clefCenter: diatonic('B', 4),
 		clefX: 12,
 		clefDy: 0.18,
+		clefAscRatio: 1.34,
+		clefDescRatio: 0.395,
 	},
 	bass: {
 		anchorDia: diatonic('D', 3),
@@ -45,11 +56,14 @@ export const CLEF_GEOM = {
 		topLineDia: diatonic('A', 3),
 		landmarkDia: diatonic('F', 3),
 		glyph: '\u{1D122}', // 𝄢
-		// Squat glyph: ~3 spaces tall, centered just above the F line.
-		clefHSpaces: 3.2,
+		// Squat glyph centered just above the F line, nudged down a hair so the
+		// curl's left end lands on the F line.
+		clefHSpaces: 3.5,
 		clefCenter: diatonic('E', 3),
 		clefX: 12,
-		clefDy: 0,
+		clefDy: 0.22,
+		clefAscRatio: 0.905,
+		clefDescRatio: -0.105,
 	},
 };
 
@@ -73,6 +87,8 @@ export const CLEF_GEOM = {
  * @property {number} clefCenter Diatonic line the glyph's bounding box centers on.
  * @property {number} clefX Glyph horizontal placement (px from the left).
  * @property {number} clefDy Vertical nudge for the glyph, in staff spaces.
+ * @property {number} clefAscRatio Glyph ink extent above the baseline ÷ font-size (baked).
+ * @property {number} clefDescRatio Glyph ink extent below the baseline ÷ font-size (baked).
  * @property {number} contentLeft Wide-screen left shift of the measure, freeing room for Bronty's neck.
  */
 
@@ -127,6 +143,8 @@ export function computeLayout(view, clef = 'treble') {
 		clefCenter: geom.clefCenter,
 		clefX: geom.clefX + contentLeft,
 		clefDy: geom.clefDy,
+		clefAscRatio: geom.clefAscRatio,
+		clefDescRatio: geom.clefDescRatio,
 	};
 }
 

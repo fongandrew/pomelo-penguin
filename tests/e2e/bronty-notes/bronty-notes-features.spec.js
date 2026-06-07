@@ -34,7 +34,7 @@ test('free play shows the practice screen and marks pressed notes on the staff',
 	await expect(page.locator('#practice')).toBeVisible();
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase())).toBe(4);
 
-	// Pressing a key marks the staff (show-staff defaults on) but never scores.
+	// Pressing a key always marks the staff (show-on-staff is always on) but never scores.
 	const marks = await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
 		g.debug.press(64);
@@ -42,16 +42,6 @@ test('free play shows the practice screen and marks pressed notes on the staff',
 	});
 	expect(marks).toBe(1);
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.score())).toBe(0);
-
-	// Turning the toggle off stops the staff markers.
-	await page.locator('#showStaffToggle').uncheck();
-	const after = await page.evaluate(() => {
-		const g = /** @type {any} */ (window).__game;
-		const before = g.state.marks.length;
-		g.debug.press(67);
-		return g.state.marks.length - before;
-	});
-	expect(after).toBe(0);
 
 	// The clef segmented control switches free play to bass and re-anchors keys.
 	await page.locator('#practiceClefSeg .seg-btn[data-clef="bass"]').click();

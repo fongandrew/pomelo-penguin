@@ -120,7 +120,6 @@ export function start() {
 		practiceClefSeg: els.practiceClefSeg,
 		muteBtn: els.muteBtn,
 		volumeSlider: els.volumeSlider,
-		showStaffToggle: els.showStaffToggle,
 	});
 
 	const stop = startLoop({
