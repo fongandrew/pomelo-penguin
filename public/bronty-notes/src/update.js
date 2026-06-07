@@ -64,8 +64,12 @@ export function update(state, dt, effects) {
  * @param {Effects} effects
  */
 function updateTurn(state, dt, effects) {
-	const ease = Math.min(1, dt * TURN_EASE);
-	state.turnScroll += (state.currentIndex - state.turnScroll) * ease;
+	// Freeze the queue while Bronty chomps; once he begins retracting, the eaten
+	// note has cleared and the next can slide up to the line.
+	if (state.clock >= state.turnHoldUntil) {
+		const ease = Math.min(1, dt * TURN_EASE);
+		state.turnScroll += (state.currentIndex - state.turnScroll) * ease;
+	}
 
 	if (state.currentIndex >= state.leaves.length) {
 		if (state.turnEndAt === 0) {

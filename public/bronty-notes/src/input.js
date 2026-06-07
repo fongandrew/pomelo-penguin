@@ -127,6 +127,9 @@ function pressTurn(state, midi, effects) {
 		state.bestStreak = Math.max(state.bestStreak, state.streak);
 		chomp(state, current, false);
 		state.currentIndex += 1;
+		// Hold the queue until Bronty starts pulling his neck back (end of the
+		// chomp), so the next note doesn't slide into him while he's still eating.
+		state.turnHoldUntil = state.clock + CHOMP_DURATION;
 		effects.setScore(state.score);
 		effects.setStreak(state.streak);
 		return { outcome: 'correct', grade: 'hit' };

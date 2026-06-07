@@ -192,6 +192,28 @@ describe('turn mode', () => {
 		expect(first.state).toBe('pending');
 	});
 
+	it('holds the queue while Bronty chomps, then advances it', () => {
+		const { state, effects, audio } = playing(MODE.TURN);
+		// Settle the cursor onto the first note.
+		for (let i = 0; i < 30; i++) update(state, 0.05, effects);
+		const settled = state.turnScroll;
+		expect(settled).toBeCloseTo(0, 1);
+
+		const first = state.leaves[0];
+		if (!first) throw new Error('no leaf');
+		pressNote(state, first.midi, effects, audio);
+		expect(state.currentIndex).toBe(1);
+		expect(state.turnHoldUntil).toBeGreaterThan(state.clock);
+
+		// Mid-chomp: the queue stays put (next note doesn't slide into Bronty).
+		update(state, 0.05, effects);
+		expect(state.turnScroll).toBeCloseTo(settled, 1);
+
+		// Once the hold elapses, the cursor eases toward the next note.
+		for (let i = 0; i < 30; i++) update(state, 0.05, effects);
+		expect(state.turnScroll).toBeGreaterThan(0.5);
+	});
+
 	it('never retires a note for time (no misses), and ends after the last note', () => {
 		const { state, effects } = playing(MODE.TURN);
 		// A long idle tick must not miss anything.

@@ -99,6 +99,7 @@ import { computeLayout, yForDia } from './view.js';
  * @property {number} clock Seconds since the current song started.
  * @property {number} currentIndex Turn mode — index of the note awaiting a press.
  * @property {number} turnScroll Turn mode — eased scroll position (leaf indices).
+ * @property {number} turnHoldUntil Turn mode — freeze the queue until this clock time (while Bronty chomps).
  * @property {number} turnEndAt Turn mode — clock time to show results, once all eaten.
  * @property {number} score +1 per correct note, cumulative, never decreases (spec §5).
  * @property {number} streak Consecutive correct notes; drives Bronty's happiness.
@@ -131,6 +132,7 @@ export function createInitialState() {
 		clock: 0,
 		currentIndex: 0,
 		turnScroll: 0,
+		turnHoldUntil: 0,
 		turnEndAt: 0,
 		score: 0,
 		streak: 0,
@@ -206,6 +208,7 @@ export function resetGame(state, effects, levelId = state.levelId) {
 	// line; nothing is timed.
 	state.currentIndex = 0;
 	state.turnScroll = -1;
+	state.turnHoldUntil = 0;
 	state.turnEndAt = 0;
 
 	// Rebuild the keyboard for this clef and light up its active note range.
