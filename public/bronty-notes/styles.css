@@ -74,6 +74,27 @@ canvas {
 	pointer-events: none;
 	z-index: 5;
 }
+.hud-left {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.hud-btn {
+	pointer-events: auto;
+	background: rgba(28, 11, 58, 0.55);
+	border: 2px solid rgba(255, 255, 255, 0.25);
+	border-radius: 14px;
+	color: #fff;
+	font-size: 22px;
+	font-weight: 900;
+	line-height: 1;
+	padding: 7px 14px;
+	cursor: pointer;
+	backdrop-filter: blur(4px);
+}
+.hud-btn.hidden {
+	display: none;
+}
 .badge {
 	background: rgba(28, 11, 58, 0.55);
 	border: 2px solid rgba(255, 255, 255, 0.25);
@@ -479,7 +500,15 @@ canvas {
 	box-shadow: 0 2px 0 #c98a14;
 }
 .mode-seg {
-	margin: 6px 0 2px;
+	margin: 10px 0 2px;
+}
+.overlay p.ls-tagline {
+	margin: 2px 0 4px;
+	font-size: clamp(13px, 2vw, 17px);
+}
+.title-dino {
+	display: inline-block;
+	transform: scaleX(-1);
 }
 .practice-title {
 	font-family: 'Lilita One', cursive;

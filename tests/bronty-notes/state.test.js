@@ -83,12 +83,13 @@ describe('songEndTime', () => {
 });
 
 describe('startGame', () => {
-	it('flips to PLAY and hides the overlays', () => {
+	it('flips to PLAY, hides the overlays, and shows the back button', () => {
 		const state = makeState();
 		const effects = stubEffects();
 		startGame(state, effects, 1);
 		expect(state.phase).toBe(PHASE.PLAY);
 		expect(effects.hideOverlays).toHaveBeenCalled();
+		expect(effects.setBackVisible).toHaveBeenCalledWith(true);
 	});
 });
 
@@ -100,6 +101,7 @@ describe('goToLevelSelect', () => {
 		expect(state.phase).toBe(PHASE.SELECT);
 		expect(effects.showLevelSelect).toHaveBeenCalledWith(expect.any(Array));
 		expect(effects.setModeUI).toHaveBeenCalledWith(state.mode);
+		expect(effects.setBackVisible).toHaveBeenCalledWith(false);
 	});
 });
 

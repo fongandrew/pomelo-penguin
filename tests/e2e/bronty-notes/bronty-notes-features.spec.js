@@ -30,8 +30,7 @@ test('free play shows the practice screen and marks pressed notes on the staff',
 	await page.goto('/bronty-notes/');
 	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
 
-	await page.locator('#startBtn').click(); // → picker
-	await page.locator('#practiceBtn').click(); // → practice
+	await page.locator('#practiceBtn').click(); // picker (home) → practice
 	await expect(page.locator('#practice')).toBeVisible();
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase())).toBe(4);
 

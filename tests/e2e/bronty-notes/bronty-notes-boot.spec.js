@@ -29,12 +29,13 @@ for (const url of URLS) {
 		await expect(page.locator('canvas#cv')).toBeAttached();
 		await expect.poll(() => consoleLogs).toContain('bronty notes booted');
 
-		// The game hook is live and we start in the menu (phase 0).
+		// The game hook is live and we boot straight into the song picker (phase 3).
 		await page.waitForFunction(
 			() => typeof (/** @type {any} */ (window).__game) !== 'undefined',
 		);
 		const phase = await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase());
-		expect(phase).toBe(0);
+		expect(phase).toBe(3);
+		await expect(page.locator('#levelSelect')).toBeVisible();
 
 		// The two-octave keyboard is built (15 white + 10 black = 25 keys).
 		await expect(page.locator('#keyboard [data-midi]')).toHaveCount(25);

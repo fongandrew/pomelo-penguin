@@ -149,7 +149,7 @@ function pressTurn(state, midi, effects) {
  * @property {HTMLElement} keyboard The container holding the key elements (data-midi).
  * @property {HTMLElement | null} levelGrid The level-select grid (cards carry data-level).
  * @property {HTMLElement | null} modeSeg The mode segmented control (buttons carry data-mode).
- * @property {HTMLElement | null} startBtn Title "Play" → opens the level picker.
+ * @property {HTMLElement | null} backBtn In-game HUD back button → the song picker.
  * @property {HTMLElement | null} againBtn Results "Play again" → replays the current level.
  * @property {HTMLElement | null} levelsBtn Results "Levels" → back to the picker.
  * @property {HTMLElement | null} practiceBtn Picker "Free Play" → practice mode.
@@ -175,7 +175,7 @@ export function attachInput({
 	keyboard,
 	levelGrid,
 	modeSeg,
-	startBtn,
+	backBtn,
 	againBtn,
 	levelsBtn,
 	practiceBtn,
@@ -273,8 +273,8 @@ export function attachInput({
 		on(btn, 'touchstart', handler, { passive: false });
 	};
 
-	// Title "Play" opens the picker; results "Play again" replays; "Levels" returns.
-	onButton(startBtn, () => goToLevelSelect(state, effects));
+	// In-game back + results "Songs" return to the picker; "Play again" replays.
+	onButton(backBtn, () => goToLevelSelect(state, effects));
 	onButton(againBtn, () => startGame(state, effects));
 	onButton(levelsBtn, () => goToLevelSelect(state, effects));
 	onButton(practiceBtn, () => goToPractice(state, effects));

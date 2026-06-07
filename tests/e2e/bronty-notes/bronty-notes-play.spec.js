@@ -63,8 +63,7 @@ test('turn mode is the default and waits for the right key, no clock', async ({ 
 	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
 	await page.evaluate(() => localStorage.clear());
 
-	// The picker shows turn mode selected by default.
-	await page.locator('#startBtn').click();
+	// The picker (home screen) shows turn mode selected by default.
 	await expect(page.locator('#modeSeg .seg-btn[data-mode="turn"]')).toHaveClass(/active/);
 
 	// Play the whole song by pressing the right notes in order — no time passes.

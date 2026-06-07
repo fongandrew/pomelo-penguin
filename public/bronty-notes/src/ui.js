@@ -20,7 +20,7 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {HTMLElement | null} streakVal
  * @property {HTMLElement | null} streakFlames
  * @property {HTMLElement | null} keyboard
- * @property {HTMLElement | null} startScreen
+ * @property {HTMLElement | null} backBtn
  * @property {HTMLElement | null} levelSelect
  * @property {HTMLElement | null} levelGrid
  * @property {HTMLElement | null} modeSeg
@@ -32,7 +32,6 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {HTMLElement | null} resNewBest
  * @property {HTMLElement | null} rotate
  * @property {HTMLElement | null} practiceScreen
- * @property {HTMLElement | null} startBtn
  * @property {HTMLElement | null} againBtn
  * @property {HTMLElement | null} levelsBtn
  * @property {HTMLElement | null} practiceBtn
@@ -64,6 +63,7 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {() => void} showPractice
  * @property {(clef: Clef) => void} setPracticeClefUI Highlight the active free-play clef.
  * @property {(mode: Mode) => void} setModeUI Highlight the active play mode in the picker.
+ * @property {(visible: boolean) => void} setBackVisible Show/hide the in-game back button.
  * @property {(payload: ResultsPayload) => void} showResults
  * @property {() => void} hideOverlays
  * @property {(levelId: number) => number} readBest
@@ -85,7 +85,7 @@ export function findUIElements() {
 		streakVal: document.getElementById('streakVal'),
 		streakFlames: document.getElementById('streakFlames'),
 		keyboard: document.getElementById('keyboard'),
-		startScreen: document.getElementById('start'),
+		backBtn: document.getElementById('backBtn'),
 		levelSelect: document.getElementById('levelSelect'),
 		levelGrid: document.getElementById('levelGrid'),
 		modeSeg: document.getElementById('modeSeg'),
@@ -97,7 +97,6 @@ export function findUIElements() {
 		resNewBest: document.getElementById('resNewBest'),
 		rotate: document.getElementById('rotate'),
 		practiceScreen: document.getElementById('practice'),
-		startBtn: document.getElementById('startBtn'),
 		againBtn: document.getElementById('againBtn'),
 		levelsBtn: document.getElementById('levelsBtn'),
 		practiceBtn: document.getElementById('practiceBtn'),
@@ -208,13 +207,11 @@ export function createEffects(els) {
 					grid.appendChild(card);
 				}
 			}
-			els.startScreen?.classList.add('hidden');
 			els.resultsScreen?.classList.add('hidden');
 			els.practiceScreen?.classList.add('hidden');
 			els.levelSelect?.classList.remove('hidden');
 		},
 		showPractice() {
-			els.startScreen?.classList.add('hidden');
 			els.levelSelect?.classList.add('hidden');
 			els.resultsScreen?.classList.add('hidden');
 			els.practiceScreen?.classList.remove('hidden');
@@ -224,6 +221,9 @@ export function createEffects(els) {
 		},
 		setModeUI(mode) {
 			highlightSegment(els.modeSeg, 'mode', mode);
+		},
+		setBackVisible(visible) {
+			els.backBtn?.classList.toggle('hidden', !visible);
 		},
 		showResults({ score, bestStreak, total, isNewBest }) {
 			const ratio = total > 0 ? score / total : 0;
@@ -244,7 +244,6 @@ export function createEffects(els) {
 			els.resultsScreen?.classList.remove('hidden');
 		},
 		hideOverlays() {
-			els.startScreen?.classList.add('hidden');
 			els.levelSelect?.classList.add('hidden');
 			els.resultsScreen?.classList.add('hidden');
 			els.practiceScreen?.classList.add('hidden');

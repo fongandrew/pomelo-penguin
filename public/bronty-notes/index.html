@@ -26,10 +26,15 @@
 			<div id="stage">
 				<canvas id="cv"></canvas>
 				<div id="hud">
-					<div id="streakBadge" class="badge">
-						<span id="streakFlames"></span>
-						<span class="lbl">streak</span>
-						<span class="val" id="streakVal">0</span>
+					<div class="hud-left">
+						<button id="backBtn" class="hud-btn hidden" aria-label="Back to songs">
+							←
+						</button>
+						<div id="streakBadge" class="badge">
+							<span id="streakFlames"></span>
+							<span class="lbl">streak</span>
+							<span class="val" id="streakVal">0</span>
+						</div>
 					</div>
 					<div class="badge">
 						<span class="lbl">score</span>
@@ -39,22 +44,10 @@
 			</div>
 			<div id="kb-wrap"><div id="keyboard"></div></div>
 
-			<div id="start" class="overlay">
-				<div class="panel">
-					<div id="bigBronty">🦕</div>
-					<h1>Bronty Notes</h1>
-					<p>
-						A leaf floats in for every note. When it reaches Bronty, press that note
-						on the piano and his neck stretches out to chomp it! Keep a streak going
-						to make him happy. 🎵
-					</p>
-					<button class="btn" id="startBtn">Play!</button>
-				</div>
-			</div>
-
-			<div id="levelSelect" class="overlay hidden">
+			<div id="levelSelect" class="overlay">
 				<div class="panel panel-wide">
-					<h1>Pick a Song</h1>
+					<h1><span class="title-dino">🦕</span> Bronty Notes</h1>
+					<p class="ls-tagline">Pick a song — press each note as its leaf reaches Bronty!</p>
 					<div class="seg mode-seg" id="modeSeg">
 						<button class="seg-btn" data-mode="turn">🐢 Take your time</button>
 						<button class="seg-btn" data-mode="time">🥁 Keep the beat</button>

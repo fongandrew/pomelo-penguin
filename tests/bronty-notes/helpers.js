@@ -24,6 +24,7 @@ export function stubEffects(overrides = {}) {
 		showPractice: vi.fn(),
 		setPracticeClefUI: vi.fn(),
 		setModeUI: vi.fn(),
+		setBackVisible: vi.fn(),
 		showResults: vi.fn(),
 		hideOverlays: vi.fn(),
 		readBest: vi.fn(() => 0),

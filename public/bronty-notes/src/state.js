@@ -257,6 +257,7 @@ export function startGame(state, effects, levelId = state.levelId) {
 	resetGame(state, effects, levelId);
 	state.phase = PHASE.PLAY;
 	effects.hideOverlays();
+	effects.setBackVisible(true);
 }
 
 /**
@@ -268,6 +269,7 @@ export function startGame(state, effects, levelId = state.levelId) {
  */
 export function goToLevelSelect(state, effects) {
 	state.phase = PHASE.SELECT;
+	effects.setBackVisible(false);
 	effects.showLevelSelect(LEVELS);
 	effects.setModeUI(state.mode);
 }
@@ -304,6 +306,7 @@ export function goToPractice(state, effects) {
 	state.popups = [];
 	state.marks = [];
 	state.bronty.tuck = 1;
+	effects.setBackVisible(false);
 	effects.setupKeyboard('treble');
 	effects.setPracticeClefUI('treble');
 	effects.showPractice();

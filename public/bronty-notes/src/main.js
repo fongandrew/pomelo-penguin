@@ -6,7 +6,6 @@
  */
 
 import { createAudio } from './audio.js';
-import { PHASE } from './constants.js';
 import { attachInput, pressNote } from './input.js';
 import { startLoop } from './loop.js';
 import { draw } from './render.js';
@@ -91,9 +90,10 @@ export function start() {
 	// Restore the persisted play mode.
 	state.mode = effects.readMode();
 
-	// Static menu scene (resetGame builds the keyboard for the level's clef).
+	// Home screen is the song picker (resetGame builds the keyboard for the
+	// default level's clef so the staff behind it is laid out).
 	resetGame(state, effects);
-	state.phase = PHASE.MENU;
+	goToLevelSelect(state, effects);
 
 	const teardownInput = attachInput({
 		state,
@@ -102,7 +102,7 @@ export function start() {
 		keyboard: els.keyboard ?? document.createElement('div'),
 		levelGrid: els.levelGrid,
 		modeSeg: els.modeSeg,
-		startBtn: els.startBtn,
+		backBtn: els.backBtn,
 		againBtn: els.againBtn,
 		levelsBtn: els.levelsBtn,
 		practiceBtn: els.practiceBtn,

@@ -88,6 +88,7 @@ function updateTurn(state, dt, effects) {
  */
 export function endSong(state, effects) {
 	state.phase = PHASE.OVER;
+	effects.setBackVisible(false);
 	const stored = effects.readBest(state.levelId);
 	const isNewBest = state.bestStreak > stored;
 	if (isNewBest) effects.writeBest(state.levelId, state.bestStreak);
