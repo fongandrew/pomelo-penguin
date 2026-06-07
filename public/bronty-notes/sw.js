@@ -9,7 +9,12 @@ const CACHE = `bronty-notes-${VERSION}`;
 
 const PRECACHE = [
 	'./',
+	'./apple-touch-icon.png',
+	'./favicon-96x96.png',
+	'./favicon.ico',
 	'./favicon.svg',
+	'./icon-192.png',
+	'./icon-512.png',
 	'./index.html',
 	'./site.webmanifest',
 	'./styles.css',
