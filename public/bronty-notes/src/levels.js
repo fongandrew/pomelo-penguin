@@ -30,8 +30,13 @@ import { nameToMidi } from './pitch.js';
  * @property {'auto' | SeqEntry[]} sequence
  */
 
-/** Landmark notes per clef — anchors the random generator biases toward (spec §6). */
-const LANDMARKS = {
+/**
+ * Landmark notes per clef — the anchors the random generator biases toward
+ * (spec §6) and the notes drawn gold on both the staff and the keyboard (§11).
+ *
+ * @type {Record<'treble' | 'bass', string[]>}
+ */
+export const LANDMARKS = {
 	treble: ['C4', 'G4'],
 	bass: ['C4', 'F3'],
 };

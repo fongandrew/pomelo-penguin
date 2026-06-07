@@ -139,10 +139,18 @@ canvas {
 	font-size: 15px;
 	pointer-events: none;
 }
+/* In-range keys take a green tint to match the green leaves… */
 .wkey.active {
-	background: linear-gradient(#fff3cf, #ffe49e);
+	background: linear-gradient(#eaf7d8, #c9e9a6);
 }
 .wkey.active .name {
+	color: #4f7d1f;
+}
+/* …and landmark keys are gold to match the gold landmark leaves. */
+.wkey.landmark {
+	background: linear-gradient(#fff3cf, #ffe49e);
+}
+.wkey.landmark .name {
 	color: #b07d12;
 }
 .wkey.down {

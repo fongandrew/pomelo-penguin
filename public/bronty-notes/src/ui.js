@@ -7,6 +7,7 @@
  */
 
 import { BEST_KEY, MODE, MODE_KEY, MUTE_KEY, VOLUME_KEY } from './constants.js';
+import { LANDMARKS } from './levels.js';
 import { keyboardLayout, nameToMidi } from './pitch.js';
 
 /** @typedef {import('./levels.js').Level} Level */
@@ -183,6 +184,13 @@ export function createEffects(els) {
 		setupKeyboard(clef, noteSet) {
 			if (els.keyboard) buildKeyboard(els.keyboard, clef);
 			this.highlightNoteSet(noteSet);
+			// Landmark keys are gold to match the gold landmark leaves; this is the
+			// clef's anchor set, independent of the level's note range.
+			const landmarks = new Set((LANDMARKS[clef] ?? []).map(nameToMidi));
+			els.keyboard?.querySelectorAll('[data-midi]').forEach((el) => {
+				const midi = Number(/** @type {HTMLElement} */ (el).dataset['midi']);
+				el.classList.toggle('landmark', landmarks.has(midi));
+			});
 		},
 		highlightNoteSet(noteSet) {
 			const active = new Set(noteSet.map(nameToMidi));
