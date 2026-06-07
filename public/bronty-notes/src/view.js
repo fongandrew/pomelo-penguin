@@ -75,24 +75,42 @@ export const CLEF_GEOM = {
  * @property {number} clefDy Vertical nudge for the glyph, in staff spaces.
  */
 
+/** Vertical clearance (px) reserved at the top for the HUD badges + mute button. */
+const TOP_PAD = 60;
+/** Small clearance kept above the canvas bottom. */
+const BOTTOM_PAD = 12;
 /**
- * Compute the staff layout from the canvas dimensions and clef: hit line ~19%
- * from the left, staff centered vertically, line gap scaled to height and
- * clamped to a comfortable range, plus the clef's diatonic metrics.
+ * Half-steps of vertical room the staff + a few ledger lines need on screen.
+ * ~9 each side of the center covers the full treble (C4–C6) and bass (C2–C4)
+ * ranges plus a leaf radius; on short screens the line gap shrinks to fit this.
+ */
+const RESERVE_HALFSTEPS = 19;
+
+/**
+ * Compute the staff layout from the canvas dimensions and clef: hit line ~16%
+ * from the left, line gap scaled to height (and shrunk on short screens so the
+ * staff + ledger notes fit between the HUD and the bottom), staff centered but
+ * never so high that the top ledger notes slip under the HUD, plus the clef's
+ * diatonic metrics.
  *
  * @param {View} view
  * @param {Clef} [clef]
  * @returns {Layout}
  */
 export function computeLayout(view, clef = 'treble') {
-	const lineGap = Math.min(Math.max(view.h * 0.085, 16), 34);
+	const maxGapToFit = (view.h - TOP_PAD - BOTTOM_PAD) / (RESERVE_HALFSTEPS * 0.5);
+	const lineGap = Math.min(Math.max(Math.min(view.h * 0.085, maxGapToFit), 14), 34);
+	const half = lineGap / 2;
+	// ~52% on tall screens, pushed down on short ones so the highest notes (a few
+	// ledger lines above the staff) stay clear of the HUD.
+	const centerY = Math.max(view.h * 0.52, TOP_PAD + 9 * half);
 	const geom = CLEF_GEOM[clef];
 	return {
 		// Sit the hit line close to the left — near the clef and Bronty's reach.
 		hitX: Math.max(108, view.w * 0.16),
-		centerY: view.h * 0.52,
+		centerY,
 		lineGap,
-		half: lineGap / 2,
+		half,
 		leafRx: lineGap * 0.52,
 		anchorDia: geom.anchorDia,
 		bottomLineDia: geom.bottomLineDia,
