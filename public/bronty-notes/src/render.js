@@ -141,8 +141,13 @@ function drawLeaves(ctx, state) {
 	ctx.textBaseline = 'middle';
 
 	for (const leaf of state.leaves) {
+		// In turn mode an eaten leaf stays pinned at the line (where it was
+		// chomped) rather than riding the queue left, so it disappears into
+		// Bronty's mouth instead of sailing past it.
 		let x = turn
-			? layout.hitX + (leaf.index - state.turnScroll) * spacing
+			? leaf.state === 'hit'
+				? layout.hitX
+				: layout.hitX + (leaf.index - state.turnScroll) * spacing
 			: leafX(leaf, layout, speed, clock);
 		let y = yForDia(layout, leaf.dia);
 		let scale = 1;
