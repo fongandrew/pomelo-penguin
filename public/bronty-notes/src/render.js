@@ -333,9 +333,14 @@ function drawBronty(ctx, state) {
 		ctx.fill();
 	}
 
-	// Head.
+	// Head — tilt it to face the note it's reaching for (snout down for low notes,
+	// up for high) so the leaf goes into the mouth, not through the chin.
+	const restY = yForDia(layout, layout.landmarkDia);
+	const maxTilt = 0.42;
+	const tilt = Math.max(-1, Math.min(1, (hy - restY) / (gap * 5))) * maxTilt;
 	ctx.save();
 	ctx.translate(hx, hy);
+	ctx.rotate(tilt);
 	ctx.fillStyle = '#37b08a';
 	ctx.beginPath();
 	ctx.ellipse(0, 0, 30, 24, 0, 0, 7);
