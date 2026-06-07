@@ -320,23 +320,28 @@ function drawBronty(ctx, state) {
 	ctx.translate(0, gap * 3.4 * bronty.tuck);
 
 	// Neck: a tapering stack of circles attaching to the BACK of the head (rotated
-	// with the tilt). It comes out the back roughly horizontally, then arches
-	// quickly into a near-vertical descent toward the body below — like a
-	// brontosaurus raising its head to a high branch. The control sits level with
-	// the head (horizontal tangent there); the base drops mostly straight down,
-	// leaning a little left so it slips off-screen. Anchored to the head, so it's
-	// the same size on any screen and clear of the keyboard.
+	// with the tilt), shaped as an S (cubic bezier) like a brontosaurus — the base
+	// slips off the LEFT edge, rises in a near-vertical column just inside the
+	// edge, then sweeps forward (horizontally) into the head. Both ends have
+	// horizontal tangents (controls level with their endpoints) and the two
+	// controls share the column's x, so the middle is vertical. Anchored to the
+	// head, so it's the same size on any screen and clear of the keyboard.
 	const backX = hx + (BRONTY.backDx * cos - BRONTY.backDy * sin);
 	const backY = hy + (BRONTY.backDx * sin + BRONTY.backDy * cos);
-	const cx = backX - gap * 1.3; // short horizontal run out of the head
-	const cy = backY;
-	const ax = cx - gap * 1.2; // then down (with a slight left lean) → vertical base
-	const ay = backY + gap * 5.5;
-	const segs = 18;
+	const colX = gap * 0.9 + layout.contentLeft * 0.25; // vertical column, near the left edge
+	const drop = gap * 5; // how far the column descends below the head
+	const c1x = colX;
+	const c1y = backY + drop; // bottom of the column (horizontal tangent at the base)
+	const c2x = colX;
+	const c2y = backY; // top of the column (horizontal tangent at the head)
+	const ax = colX - gap * 2.4; // base, off the left edge
+	const ay = backY + drop;
+	const segs = 20;
 	for (let i = 0; i <= segs; i++) {
 		const t = i / segs;
-		const px = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * backX;
-		const py = (1 - t) * (1 - t) * ay + 2 * (1 - t) * t * cy + t * t * backY;
+		const u = 1 - t;
+		const px = u * u * u * ax + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * backX;
+		const py = u * u * u * ay + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * backY;
 		const r = 26 - 12 * t;
 		ctx.fillStyle = i % 2 ? '#268367' : '#2f9777';
 		ctx.beginPath();
