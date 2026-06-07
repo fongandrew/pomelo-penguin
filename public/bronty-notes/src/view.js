@@ -107,8 +107,8 @@ export function computeLayout(view, clef = 'treble') {
 	const centerY = Math.max(view.h * 0.52, TOP_PAD + 9 * half);
 	// On wider screens (tablet landscape and up) shift the whole measure right so
 	// Bronty's neck — which still emerges from the left edge — has a longer, more
-	// glorious runway. Zero on phones.
-	const contentLeft = Math.min(Math.max((view.w - 820) * 0.2, 0), 220);
+	// glorious runway. A moderate amount; zero on phones.
+	const contentLeft = Math.min(Math.max((view.w - 840) * 0.11, 0), 110);
 	const geom = CLEF_GEOM[clef];
 	return {
 		// Sit the hit line near the left — near the clef and Bronty's reach.

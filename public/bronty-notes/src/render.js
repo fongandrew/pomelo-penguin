@@ -319,17 +319,20 @@ function drawBronty(ctx, state) {
 	ctx.save();
 	ctx.translate(0, gap * 3.4 * bronty.tuck);
 
-	// Neck: a tapering stack of circles emerging from just off the LEFT edge,
-	// down-and-left of the head, curving up to the BACK of the head (rotated with
-	// the tilt) like a brontosaurus. Anchored to the head, so the same size on any
-	// screen and clear of the keyboard area.
+	// Neck: a tapering stack of circles attaching to the BACK of the head (rotated
+	// with the tilt). It comes out the back roughly horizontally, then arches
+	// quickly into a near-vertical descent toward the body below — like a
+	// brontosaurus raising its head to a high branch. The control sits level with
+	// the head (horizontal tangent there); the base drops mostly straight down,
+	// leaning a little left so it slips off-screen. Anchored to the head, so it's
+	// the same size on any screen and clear of the keyboard.
 	const backX = hx + (BRONTY.backDx * cos - BRONTY.backDy * sin);
 	const backY = hy + (BRONTY.backDx * sin + BRONTY.backDy * cos);
-	const ax = -40; // off the left edge — the body is implied off-screen
-	const ay = hy + gap * 4.5;
-	const cx = -28;
-	const cy = hy + gap * 1.8;
-	const segs = 16;
+	const cx = backX - gap * 1.3; // short horizontal run out of the head
+	const cy = backY;
+	const ax = cx - gap * 1.2; // then down (with a slight left lean) → vertical base
+	const ay = backY + gap * 5.5;
+	const segs = 18;
 	for (let i = 0; i <= segs; i++) {
 		const t = i / segs;
 		const px = (1 - t) * (1 - t) * ax + 2 * (1 - t) * t * cx + t * t * backX;
