@@ -188,8 +188,30 @@ describe('turn mode', () => {
 		const res = pressNote(state, wrong, effects, audio);
 		expect(res.outcome).toBe('wrong');
 		expect(state.streak).toBe(0);
+		expect(state.currentSpoiled).toBe(true);
 		expect(state.currentIndex).toBe(0); // still waiting on the same note
 		expect(first.state).toBe('pending');
+	});
+
+	it('only scores a note eaten cleanly (no wrong press) — still advances if spoiled', () => {
+		const { state, effects, audio } = playing(MODE.TURN);
+		const first = state.leaves[0];
+		const second = state.leaves[1];
+		if (!first || !second) throw new Error('missing leaves');
+		const wrong = first.midi === 60 ? 62 : 60;
+
+		// Fumble the first note, then get it right: it's eaten but earns nothing.
+		pressNote(state, wrong, effects, audio);
+		pressNote(state, first.midi, effects, audio);
+		expect(state.currentIndex).toBe(1);
+		expect(state.score).toBe(0);
+		expect(state.streak).toBe(0);
+		expect(state.currentSpoiled).toBe(false); // reset for the next note
+
+		// Nail the second note first try: it scores.
+		pressNote(state, second.midi, effects, audio);
+		expect(state.score).toBe(1);
+		expect(state.streak).toBe(1);
 	});
 
 	it('holds the queue while Bronty chomps, then advances it', () => {

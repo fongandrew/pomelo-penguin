@@ -238,7 +238,7 @@ export function createEffects(els) {
 							: 'Keep practicing!';
 			if (els.resMood) els.resMood.textContent = mood;
 			if (els.resTitle) els.resTitle.textContent = title;
-			if (els.resScore) els.resScore.textContent = String(score);
+			if (els.resScore) els.resScore.textContent = `${score} / ${total}`;
 			if (els.resBest) els.resBest.textContent = String(bestStreak);
 			if (els.resNewBest) els.resNewBest.classList.toggle('hidden', !isNewBest);
 			els.resultsScreen?.classList.remove('hidden');

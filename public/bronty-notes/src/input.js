@@ -106,8 +106,10 @@ export function pressNote(state, midi, effects, audio) {
 
 /**
  * Turn-mode press: the note at `currentIndex` waits at the line. A correct key
- * eats it and advances the cursor; a wrong key just breaks the streak (the note
- * stays put — unlimited time to hunt for it).
+ * eats it and advances the cursor; a wrong key breaks the streak and "spoils"
+ * the note (the note stays put — unlimited time to hunt for it). Since every
+ * note is eventually eaten, only a clean (first-try, un-spoiled) note scores —
+ * that's what makes the score reflect skill rather than always maxing out.
  *
  * @param {State} state
  * @param {number} midi
@@ -119,14 +121,18 @@ function pressTurn(state, midi, effects) {
 	if (!current) return { outcome: 'none', grade: null };
 
 	if (midi === current.midi) {
+		const clean = !state.currentSpoiled;
 		current.state = 'hit';
 		current.eatT = state.clock;
-		current.perfect = false;
-		state.score += 1;
-		state.streak += 1;
-		state.bestStreak = Math.max(state.bestStreak, state.streak);
-		chomp(state, current, false);
+		current.perfect = clean;
+		if (clean) {
+			state.score += 1;
+			state.streak += 1;
+			state.bestStreak = Math.max(state.bestStreak, state.streak);
+		}
+		chomp(state, current, clean);
 		state.currentIndex += 1;
+		state.currentSpoiled = false;
 		// Hold the queue until Bronty starts pulling his neck back (end of the
 		// chomp), so the next note doesn't slide into him while he's still eating.
 		state.turnHoldUntil = state.clock + CHOMP_DURATION;
@@ -136,6 +142,7 @@ function pressTurn(state, midi, effects) {
 	}
 
 	state.streak = 0;
+	state.currentSpoiled = true;
 	state.bronty.sadUntil = state.clock + SAD_DURATION;
 	effects.setStreak(0);
 	return { outcome: 'wrong', grade: null };

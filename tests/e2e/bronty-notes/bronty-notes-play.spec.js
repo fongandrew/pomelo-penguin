@@ -55,7 +55,8 @@ test('a correct play scores notes and reaches the results screen', async ({ page
 	});
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase())).toBe(2);
 	await expect(page.locator('#results')).toBeVisible();
-	await expect(page.locator('#resScore')).toHaveText('3');
+	const total = await page.evaluate(() => /** @type {any} */ (window).__game.state.leaves.length);
+	await expect(page.locator('#resScore')).toHaveText(`3 / ${total}`);
 });
 
 test('turn mode is the default and waits for the right key, no clock', async ({ page }) => {
