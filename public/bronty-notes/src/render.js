@@ -283,7 +283,7 @@ function drawBronty(ctx, state) {
 	// the note at the hit line during a chomp, or a resting spot by the clef.
 	if (bronty.mode === 'chomp' && clock > bronty.chompUntil) bronty.mode = 'rest';
 	if (bronty.mode === 'rest') {
-		bronty.tx = BRONTY.restX + BRONTY.mouthDx;
+		bronty.tx = BRONTY.restX + layout.contentLeft + BRONTY.mouthDx;
 		bronty.ty = restNoteY + BRONTY.mouthDy;
 	}
 	const k = bronty.mode === 'chomp' ? 0.35 : 0.12;

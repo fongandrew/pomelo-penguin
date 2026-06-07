@@ -73,6 +73,7 @@ export const CLEF_GEOM = {
  * @property {number} clefCenter Diatonic line the glyph's bounding box centers on.
  * @property {number} clefX Glyph horizontal placement (px from the left).
  * @property {number} clefDy Vertical nudge for the glyph, in staff spaces.
+ * @property {number} contentLeft Wide-screen left shift of the measure, freeing room for Bronty's neck.
  */
 
 /** Vertical clearance (px) reserved at the top for the HUD badges + mute button. */
@@ -104,14 +105,19 @@ export function computeLayout(view, clef = 'treble') {
 	// ~52% on tall screens, pushed down on short ones so the highest notes (a few
 	// ledger lines above the staff) stay clear of the HUD.
 	const centerY = Math.max(view.h * 0.52, TOP_PAD + 9 * half);
+	// On wider screens (tablet landscape and up) shift the whole measure right so
+	// Bronty's neck — which still emerges from the left edge — has a longer, more
+	// glorious runway. Zero on phones.
+	const contentLeft = Math.min(Math.max((view.w - 820) * 0.2, 0), 220);
 	const geom = CLEF_GEOM[clef];
 	return {
-		// Sit the hit line close to the left — near the clef and Bronty's reach.
-		hitX: Math.max(108, view.w * 0.16),
+		// Sit the hit line near the left — near the clef and Bronty's reach.
+		hitX: Math.max(108, view.w * 0.15) + contentLeft,
 		centerY,
 		lineGap,
 		half,
 		leafRx: lineGap * 0.52,
+		contentLeft,
 		anchorDia: geom.anchorDia,
 		bottomLineDia: geom.bottomLineDia,
 		topLineDia: geom.topLineDia,
@@ -119,7 +125,7 @@ export function computeLayout(view, clef = 'treble') {
 		glyph: geom.glyph,
 		clefHSpaces: geom.clefHSpaces,
 		clefCenter: geom.clefCenter,
-		clefX: geom.clefX,
+		clefX: geom.clefX + contentLeft,
 		clefDy: geom.clefDy,
 	};
 }

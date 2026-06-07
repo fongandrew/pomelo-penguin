@@ -218,7 +218,7 @@ export function resetGame(state, effects, levelId = state.levelId) {
 	// `bronty.x/y` is the mouth point, so it sits at the landmark plus the mouth
 	// offset (the head is drawn back-left of it).
 	const restY = yForDia(state.layout, state.layout.landmarkDia);
-	const mouthX = BRONTY.restX + BRONTY.mouthDx;
+	const mouthX = BRONTY.restX + state.layout.contentLeft + BRONTY.mouthDx;
 	const mouthY = restY + BRONTY.mouthDy;
 	Object.assign(state.bronty, {
 		x: mouthX,
