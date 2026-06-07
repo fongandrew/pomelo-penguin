@@ -119,11 +119,6 @@ function drawHitLine(ctx, layout) {
 	g.addColorStop(1, 'rgba(255,126,196,0)');
 	ctx.fillStyle = g;
 	ctx.fillRect(layout.hitX - 9, top, 18, bot - top);
-	ctx.fillStyle = 'rgba(255,211,78,.95)';
-	ctx.beginPath();
-	ctx.arc(layout.hitX, top - 6, 5, 0, 7);
-	ctx.arc(layout.hitX, bot + 6, 5, 0, 7);
-	ctx.fill();
 }
 
 /**
