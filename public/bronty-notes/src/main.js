@@ -79,6 +79,16 @@ export function start() {
 	window.addEventListener('resize', resize);
 	window.addEventListener('orientationchange', resize);
 
+	// iPad Safari often reports the canvas's pre-layout size during the initial
+	// synchronous resize() above — with `position: fixed; inset: 0` + viewport-fit
+	// cover the box isn't final when this deferred module runs, so the backing
+	// store ends up too small and the browser upscales the bitmap (staff + Bronty
+	// render zoomed-in until a rotation forces a recompute). A ResizeObserver fires
+	// once the canvas box is actually laid out, and on every later size change, so
+	// the view always tracks the real canvas dimensions.
+	const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => resize()) : null;
+	ro?.observe(gameCanvas);
+
 	// Apply persisted audio settings before any sound plays.
 	const muted = effects.readMuted();
 	const volume = effects.readVolume();
@@ -123,6 +133,7 @@ export function start() {
 		teardownInput();
 		window.removeEventListener('resize', resize);
 		window.removeEventListener('orientationchange', resize);
+		ro?.disconnect();
 		stop();
 	});
 
