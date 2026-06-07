@@ -166,10 +166,10 @@ function drawLeaves(ctx, state) {
 		}
 		if (x < -60 || x > view.w + 60) continue;
 
-		// Leaf size grows with note duration — a visible rhythm cue (spec §6).
-		const durScale = Math.max(0.8, Math.min(1.5, Math.sqrt(leaf.durationBeats)));
-		const rx = layout.leafRx * durScale;
-		const ry = layout.lineGap * 0.4 * durScale;
+		// Every leaf is the same size — the game is about pressing on the beat, not
+		// holding, so note duration isn't shown.
+		const rx = layout.leafRx;
+		const ry = layout.lineGap * 0.4;
 
 		// Ledger lines for notes sitting off the 5-line staff.
 		const halfW = rx + 11;
@@ -204,13 +204,6 @@ function drawLeaves(ctx, state) {
 		ctx.strokeStyle = '#4f9e2c';
 		ctx.lineWidth = 2;
 		ctx.stroke();
-		// Long notes (halves) get a hollow center — a gentle nod to notation.
-		if (leaf.durationBeats >= 2) {
-			ctx.fillStyle = 'rgba(255,246,227,0.85)';
-			ctx.beginPath();
-			ctx.ellipse(0, 0, rx * 0.5, ry * 0.5, Math.PI * 0.12, 0, 7);
-			ctx.fill();
-		}
 		ctx.strokeStyle = 'rgba(60,125,34,.55)';
 		ctx.lineWidth = 1.5;
 		ctx.beginPath();
