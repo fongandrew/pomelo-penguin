@@ -153,7 +153,7 @@ canvas {
 .bkey {
 	position: absolute;
 	top: 0;
-	height: 62%;
+	height: 50%;
 	width: 5.5%;
 	background: linear-gradient(#42345a, #241836);
 	border-radius: 0 0 7px 7px;
@@ -446,6 +446,38 @@ canvas {
 	display: flex;
 	align-items: center;
 	gap: 14px;
+}
+/* segmented control (clef toggle, mode toggle) */
+.seg {
+	display: inline-flex;
+	background: rgba(28, 11, 58, 0.5);
+	border: 2px solid rgba(255, 255, 255, 0.2);
+	border-radius: 999px;
+	padding: 3px;
+	gap: 3px;
+}
+.seg-btn {
+	font-family: inherit;
+	font-weight: 700;
+	font-size: 15px;
+	color: #d9ccff;
+	background: transparent;
+	border: none;
+	border-radius: 999px;
+	padding: 8px 16px;
+	cursor: pointer;
+	white-space: nowrap;
+	transition:
+		background 0.12s,
+		color 0.12s;
+}
+.seg-btn.active {
+	background: var(--gold);
+	color: #3a2a10;
+	box-shadow: 0 2px 0 #c98a14;
+}
+.mode-seg {
+	margin: 6px 0 2px;
 }
 .practice-title {
 	font-family: 'Lilita One', cursive;

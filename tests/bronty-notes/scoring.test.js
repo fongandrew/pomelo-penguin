@@ -18,6 +18,7 @@ function leaf(over) {
 	return {
 		name: 'C4',
 		midi: 60,
+		index: 0,
 		dia: 28,
 		letter: 'C',
 		beat: 0,

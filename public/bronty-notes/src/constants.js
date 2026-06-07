@@ -53,6 +53,23 @@ export const BEST_KEY = 'brontynotes_best';
 export const MUTE_KEY = 'brontynotes_muted';
 export const VOLUME_KEY = 'brontynotes_volume';
 
+/** localStorage key for the persisted play mode ('turn' | 'time'). */
+export const MODE_KEY = 'brontynotes_mode';
+
+/**
+ * Play modes (spec follow-up). `'turn'` is hunt-and-peck: the current note waits
+ * at the line indefinitely until the right key is pressed — no time pressure,
+ * the gentle default for a brand-new reader. `'time'` is the original timed,
+ * scrolling beat.
+ *
+ * @type {{ TURN: 'turn', TIME: 'time' }}
+ */
+export const MODE = { TURN: 'turn', TIME: 'time' };
+
+/** Turn-mode leaf spacing easing rate and the pause before the results screen. */
+export const TURN_EASE = 9;
+export const TURN_END_DELAY = 0.7;
+
 /**
  * Game phase. `MENU` shows the title screen, `SELECT` the level picker, `PLAY`
  * the live song, `OVER` the celebration/results screen, `PRACTICE` the free-play

@@ -7,10 +7,10 @@
  * returns a teardown for tests.
  */
 
-import { CHOMP_DURATION, PHASE, SAD_DURATION } from './constants.js';
+import { CHOMP_DURATION, MODE, PHASE, SAD_DURATION } from './constants.js';
 import { keyboardLayout, MIDI_INFO } from './pitch.js';
 import { findTargetLeaf, gradeTiming } from './scoring.js';
-import { goToLevelSelect, goToPractice, setPracticeClef, startGame } from './state.js';
+import { goToLevelSelect, goToPractice, setMode, setPracticeClef, startGame } from './state.js';
 import { scrollSpeed, yForDia } from './view.js';
 
 /** @typedef {import('./state.js').State} State */
@@ -74,6 +74,9 @@ export function pressNote(state, midi, effects, audio) {
 
 	if (state.phase !== PHASE.PLAY) return { outcome: 'none', grade: null };
 
+	// Turn mode: judge against the single note waiting at the line, no timing.
+	if (state.mode === MODE.TURN) return pressTurn(state, midi, effects);
+
 	const speed = scrollSpeed(state.view, state.layout, state.travelSec);
 	const target = findTargetLeaf(state.leaves, state.layout, speed, state.clock);
 	if (!target) return { outcome: 'none', grade: null };
@@ -102,18 +105,53 @@ export function pressNote(state, midi, effects, audio) {
 }
 
 /**
+ * Turn-mode press: the note at `currentIndex` waits at the line. A correct key
+ * eats it and advances the cursor; a wrong key just breaks the streak (the note
+ * stays put — unlimited time to hunt for it).
+ *
+ * @param {State} state
+ * @param {number} midi
+ * @param {Effects} effects
+ * @returns {PressResult}
+ */
+function pressTurn(state, midi, effects) {
+	const current = state.leaves[state.currentIndex];
+	if (!current) return { outcome: 'none', grade: null };
+
+	if (midi === current.midi) {
+		current.state = 'hit';
+		current.eatT = state.clock;
+		current.perfect = false;
+		state.score += 1;
+		state.streak += 1;
+		state.bestStreak = Math.max(state.bestStreak, state.streak);
+		chomp(state, current, false);
+		state.currentIndex += 1;
+		effects.setScore(state.score);
+		effects.setStreak(state.streak);
+		return { outcome: 'correct', grade: 'hit' };
+	}
+
+	state.streak = 0;
+	state.bronty.sadUntil = state.clock + SAD_DURATION;
+	effects.setStreak(0);
+	return { outcome: 'wrong', grade: null };
+}
+
+/**
  * @typedef {object} InputTargets
  * @property {State} state
  * @property {Effects} effects
  * @property {Audio} audio
  * @property {HTMLElement} keyboard The container holding the key elements (data-midi).
  * @property {HTMLElement | null} levelGrid The level-select grid (cards carry data-level).
+ * @property {HTMLElement | null} modeSeg The mode segmented control (buttons carry data-mode).
  * @property {HTMLElement | null} startBtn Title "Play" → opens the level picker.
  * @property {HTMLElement | null} againBtn Results "Play again" → replays the current level.
  * @property {HTMLElement | null} levelsBtn Results "Levels" → back to the picker.
  * @property {HTMLElement | null} practiceBtn Picker "Free Play" → practice mode.
  * @property {HTMLElement | null} practiceBackBtn Practice "Songs" → back to the picker.
- * @property {HTMLElement | null} practiceClefBtn Practice clef toggle (treble ↔ bass).
+ * @property {HTMLElement | null} practiceClefSeg Practice clef segmented control (data-clef).
  * @property {HTMLElement | null} muteBtn HUD mute toggle.
  * @property {HTMLInputElement | null} volumeSlider Master volume slider.
  * @property {HTMLInputElement | null} showStaffToggle Practice "show on staff" checkbox.
@@ -133,12 +171,13 @@ export function attachInput({
 	audio,
 	keyboard,
 	levelGrid,
+	modeSeg,
 	startBtn,
 	againBtn,
 	levelsBtn,
 	practiceBtn,
 	practiceBackBtn,
-	practiceClefBtn,
+	practiceClefSeg,
 	muteBtn,
 	volumeSlider,
 	showStaffToggle,
@@ -237,8 +276,35 @@ export function attachInput({
 	onButton(levelsBtn, () => goToLevelSelect(state, effects));
 	onButton(practiceBtn, () => goToPractice(state, effects));
 	onButton(practiceBackBtn, () => goToLevelSelect(state, effects));
-	onButton(practiceClefBtn, () =>
-		setPracticeClef(state, effects, state.clef === 'treble' ? 'bass' : 'treble'),
+
+	/**
+	 * Wire a segmented control: a delegated click reads the chosen option from a
+	 * `data-<attr>` on the clicked button and runs `pick`.
+	 *
+	 * @param {HTMLElement | null} seg
+	 * @param {string} attr
+	 * @param {(value: string) => void} pick
+	 */
+	const onSegment = (seg, attr, pick) => {
+		if (!seg) return;
+		/** @param {Event} e */
+		const handler = (e) => {
+			const el = /** @type {HTMLElement | null} */ (e.target);
+			const btn = el?.closest?.(`[data-${attr}]`);
+			if (!(btn instanceof HTMLElement)) return;
+			e.preventDefault();
+			audio.ensure();
+			const value = btn.dataset[attr];
+			if (value) pick(value);
+		};
+		on(seg, 'click', handler);
+	};
+
+	onSegment(modeSeg, 'mode', (value) =>
+		setMode(state, effects, value === 'time' ? 'time' : 'turn'),
+	);
+	onSegment(practiceClefSeg, 'clef', (value) =>
+		setPracticeClef(state, effects, value === 'bass' ? 'bass' : 'treble'),
 	);
 
 	// Mute toggle — flips audio, persists, and updates the button glyph.

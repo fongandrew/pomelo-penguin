@@ -55,6 +55,10 @@
 			<div id="levelSelect" class="overlay hidden">
 				<div class="panel panel-wide">
 					<h1>Pick a Song</h1>
+					<div class="seg mode-seg" id="modeSeg">
+						<button class="seg-btn" data-mode="turn">🐢 Take your time</button>
+						<button class="seg-btn" data-mode="time">🥁 Keep the beat</button>
+					</div>
 					<div id="levelGrid" class="level-grid"></div>
 					<div class="ls-footer">
 						<button class="btn btn-ghost" id="practiceBtn">🎹 Free Play</button>
@@ -78,7 +82,10 @@
 				<div class="practice-bar">
 					<div class="pb-left">
 						<button class="btn btn-ghost btn-sm" id="practiceBackBtn">← Songs</button>
-						<button class="btn btn-ghost btn-sm" id="practiceClefBtn">𝄞 Treble</button>
+						<div class="seg" id="practiceClefSeg">
+							<button class="seg-btn" data-clef="treble">𝄞 Treble</button>
+							<button class="seg-btn" data-clef="bass">𝄢 Bass</button>
+						</div>
 					</div>
 					<label class="toggle">
 						<input type="checkbox" id="showStaffToggle" checked />

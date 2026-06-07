@@ -7,6 +7,7 @@ import {
 	goToLevelSelect,
 	goToPractice,
 	resetGame,
+	setMode,
 	setPracticeClef,
 	songEndTime,
 	startGame,
@@ -92,12 +93,24 @@ describe('startGame', () => {
 });
 
 describe('goToLevelSelect', () => {
-	it('flips to SELECT and renders the full level grid', () => {
+	it('flips to SELECT and renders the full level grid with the mode toggle', () => {
 		const state = makeState();
 		const effects = stubEffects();
 		goToLevelSelect(state, effects);
 		expect(state.phase).toBe(PHASE.SELECT);
 		expect(effects.showLevelSelect).toHaveBeenCalledWith(expect.any(Array));
+		expect(effects.setModeUI).toHaveBeenCalledWith(state.mode);
+	});
+});
+
+describe('setMode', () => {
+	it('sets, persists, and reflects the play mode', () => {
+		const state = makeState();
+		const effects = stubEffects();
+		setMode(state, effects, 'time');
+		expect(state.mode).toBe('time');
+		expect(effects.writeMode).toHaveBeenCalledWith('time');
+		expect(effects.setModeUI).toHaveBeenCalledWith('time');
 	});
 });
 

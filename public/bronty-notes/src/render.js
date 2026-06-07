@@ -7,7 +7,7 @@
  * the same `yForDia`, so a note's pixel position always equals its pitch.
  */
 
-import { BRONTY_RISE_DELAY, CHOMP_DURATION, PHASE } from './constants.js';
+import { BRONTY_RISE_DELAY, CHOMP_DURATION, MODE, PHASE } from './constants.js';
 import { diatonic } from './pitch.js';
 import { leafX } from './scoring.js';
 import { scrollSpeed, yForDia } from './view.js';
@@ -132,13 +132,18 @@ function drawHitLine(ctx, layout) {
  */
 function drawLeaves(ctx, state) {
 	const { view, layout, clock, bronty } = state;
+	const turn = state.mode === MODE.TURN;
 	const speed = scrollSpeed(view, layout, state.travelSec);
+	// Turn mode places notes by their queue index relative to the eased cursor.
+	const spacing = Math.max(140, (view.w - layout.hitX) / 4.5);
 	const landmark = LANDMARK_DIA[state.clef];
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 
 	for (const leaf of state.leaves) {
-		let x = leafX(leaf, layout, speed, clock);
+		let x = turn
+			? layout.hitX + (leaf.index - state.turnScroll) * spacing
+			: leafX(leaf, layout, speed, clock);
 		let y = yForDia(layout, leaf.dia);
 		let scale = 1;
 		let alpha = 1;
@@ -152,9 +157,11 @@ function drawLeaves(ctx, state) {
 			alpha = 1 - k;
 			if (k >= 1) continue;
 		} else if (leaf.state === 'missed') {
-			const k = Math.min((clock - leaf.missT) / 0.5, 1);
+			// Drop away quickly once past the line so kids stop hunting a dead note.
+			const k = Math.min((clock - leaf.missT) / 0.22, 1);
 			alpha = 1 - k;
-			y += k * 30;
+			y += k * 46;
+			scale = 1 - 0.4 * k;
 			if (k >= 1) continue;
 		}
 		if (x < -60 || x > view.w + 60) continue;

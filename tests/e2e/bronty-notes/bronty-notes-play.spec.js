@@ -12,13 +12,15 @@ test('a correct play scores notes and reaches the results screen', async ({ page
 	await page.goto('/bronty-notes/');
 	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
 
-	// Start the level and freeze the loop so the test drives time deterministically.
+	// Timed mode, frozen loop so the test drives the clock deterministically.
 	await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
 		g.pause();
+		g.debug.setMode('time');
 		g.debug.start(1);
 	});
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase())).toBe(1);
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.mode())).toBe('time');
 
 	// Hit the first three leaves dead-on the beat.
 	const scoreAfterThree = await page.evaluate(() => {
@@ -54,4 +56,38 @@ test('a correct play scores notes and reaches the results screen', async ({ page
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase())).toBe(2);
 	await expect(page.locator('#results')).toBeVisible();
 	await expect(page.locator('#resScore')).toHaveText('3');
+});
+
+test('turn mode is the default and waits for the right key, no clock', async ({ page }) => {
+	await page.goto('/bronty-notes/');
+	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
+	await page.evaluate(() => localStorage.clear());
+
+	// The picker shows turn mode selected by default.
+	await page.locator('#startBtn').click();
+	await expect(page.locator('#modeSeg .seg-btn[data-mode="turn"]')).toHaveClass(/active/);
+
+	// Play the whole song by pressing the right notes in order — no time passes.
+	const result = await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		g.pause();
+		g.debug.start(1);
+		const leaves = g.state.leaves.slice();
+		// A long idle tick must not miss anything in turn mode.
+		g.debug.tick(10);
+		const stillPending = g.state.leaves.every((/** @type {any} */ l) => l.state === 'pending');
+		for (const leaf of leaves) g.debug.press(leaf.midi);
+		return { stillPending, score: g.debug.score(), index: g.debug.currentIndex() };
+	});
+	expect(result.stillPending).toBe(true);
+	expect(result.score).toBe(result.index);
+	expect(result.score).toBeGreaterThan(0);
+
+	// A couple of ticks past the final note → results.
+	await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		g.debug.tick(0.016);
+		g.debug.tick(1);
+	});
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.phase())).toBe(2);
 });

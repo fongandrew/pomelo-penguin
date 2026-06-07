@@ -15,6 +15,7 @@ import {
 	goToLevelSelect,
 	goToPractice,
 	resetGame,
+	setMode,
 	startGame,
 } from './state.js';
 import { createEffects, findUIElements } from './ui.js';
@@ -87,6 +88,9 @@ export function start() {
 	effects.setMuteUI(muted);
 	effects.setVolumeUI(volume);
 
+	// Restore the persisted play mode.
+	state.mode = effects.readMode();
+
 	// Static menu scene (resetGame builds the keyboard for the level's clef).
 	resetGame(state, effects);
 	state.phase = PHASE.MENU;
@@ -97,12 +101,13 @@ export function start() {
 		audio,
 		keyboard: els.keyboard ?? document.createElement('div'),
 		levelGrid: els.levelGrid,
+		modeSeg: els.modeSeg,
 		startBtn: els.startBtn,
 		againBtn: els.againBtn,
 		levelsBtn: els.levelsBtn,
 		practiceBtn: els.practiceBtn,
 		practiceBackBtn: els.practiceBackBtn,
-		practiceClefBtn: els.practiceClefBtn,
+		practiceClefSeg: els.practiceClefSeg,
 		muteBtn: els.muteBtn,
 		volumeSlider: els.volumeSlider,
 		showStaffToggle: els.showStaffToggle,
@@ -162,6 +167,12 @@ function exposeDebug(state, effects, audio, stop) {
 				goToPractice(state, effects);
 			},
 			clef: () => state.clef,
+			mode: () => state.mode,
+			/** @param {import('./state.js').Mode} m */
+			setMode(m) {
+				setMode(state, effects, m);
+			},
+			currentIndex: () => state.currentIndex,
 			/** @param {number} midi */
 			press(midi) {
 				return pressNote(state, midi, effects, audio);

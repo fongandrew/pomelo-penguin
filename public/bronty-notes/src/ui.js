@@ -6,11 +6,12 @@
  * is null-guarded.
  */
 
-import { BEST_KEY, MUTE_KEY, VOLUME_KEY } from './constants.js';
+import { BEST_KEY, MODE, MODE_KEY, MUTE_KEY, VOLUME_KEY } from './constants.js';
 import { keyboardLayout, nameToMidi } from './pitch.js';
 
 /** @typedef {import('./levels.js').Level} Level */
 /** @typedef {import('./view.js').Clef} Clef */
+/** @typedef {import('./state.js').Mode} Mode */
 
 /**
  * @typedef {object} UIElements
@@ -21,6 +22,7 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {HTMLElement | null} startScreen
  * @property {HTMLElement | null} levelSelect
  * @property {HTMLElement | null} levelGrid
+ * @property {HTMLElement | null} modeSeg
  * @property {HTMLElement | null} resultsScreen
  * @property {HTMLElement | null} resMood
  * @property {HTMLElement | null} resTitle
@@ -34,7 +36,7 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {HTMLElement | null} levelsBtn
  * @property {HTMLElement | null} practiceBtn
  * @property {HTMLElement | null} practiceBackBtn
- * @property {HTMLElement | null} practiceClefBtn
+ * @property {HTMLElement | null} practiceClefSeg
  * @property {HTMLElement | null} muteBtn
  * @property {HTMLInputElement | null} volumeSlider
  * @property {HTMLInputElement | null} showStaffToggle
@@ -60,11 +62,14 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {(noteSet: string[]) => void} highlightNoteSet
  * @property {(levels: Level[]) => void} showLevelSelect
  * @property {() => void} showPractice
- * @property {(clef: Clef) => void} setPracticeClefUI Update the free-play clef toggle label.
+ * @property {(clef: Clef) => void} setPracticeClefUI Highlight the active free-play clef.
+ * @property {(mode: Mode) => void} setModeUI Highlight the active play mode in the picker.
  * @property {(payload: ResultsPayload) => void} showResults
  * @property {() => void} hideOverlays
  * @property {(levelId: number) => number} readBest
  * @property {(levelId: number, value: number) => void} writeBest
+ * @property {() => Mode} readMode
+ * @property {(mode: Mode) => void} writeMode
  * @property {(muted: boolean) => void} setMuteUI
  * @property {(volume: number) => void} setVolumeUI
  * @property {() => boolean} readMuted
@@ -83,6 +88,7 @@ export function findUIElements() {
 		startScreen: document.getElementById('start'),
 		levelSelect: document.getElementById('levelSelect'),
 		levelGrid: document.getElementById('levelGrid'),
+		modeSeg: document.getElementById('modeSeg'),
 		resultsScreen: document.getElementById('results'),
 		resMood: document.getElementById('resMood'),
 		resTitle: document.getElementById('resTitle'),
@@ -96,7 +102,7 @@ export function findUIElements() {
 		levelsBtn: document.getElementById('levelsBtn'),
 		practiceBtn: document.getElementById('practiceBtn'),
 		practiceBackBtn: document.getElementById('practiceBackBtn'),
-		practiceClefBtn: document.getElementById('practiceClefBtn'),
+		practiceClefSeg: document.getElementById('practiceClefSeg'),
 		muteBtn: document.getElementById('muteBtn'),
 		volumeSlider: /** @type {HTMLInputElement | null} */ (document.getElementById('volume')),
 		showStaffToggle: /** @type {HTMLInputElement | null} */ (
@@ -135,6 +141,20 @@ export function buildKeyboard(container, clef = 'treble') {
 		el.style.left = (whiteIdx + 1) * whitePct + '%';
 		container.appendChild(el);
 	}
+}
+
+/**
+ * Mark the button whose `data-<attr>` equals `value` as `.active` within a
+ * segmented control, clearing the others.
+ *
+ * @param {HTMLElement | null} seg
+ * @param {string} attr
+ * @param {string} value
+ */
+function highlightSegment(seg, attr, value) {
+	seg?.querySelectorAll('[data-' + attr + ']').forEach((el) => {
+		el.classList.toggle('active', /** @type {HTMLElement} */ (el).dataset[attr] === value);
+	});
 }
 
 /**
@@ -201,9 +221,10 @@ export function createEffects(els) {
 			els.practiceScreen?.classList.remove('hidden');
 		},
 		setPracticeClefUI(clef) {
-			if (els.practiceClefBtn) {
-				els.practiceClefBtn.textContent = clef === 'bass' ? '𝄢 Bass' : '𝄞 Treble';
-			}
+			highlightSegment(els.practiceClefSeg, 'clef', clef);
+		},
+		setModeUI(mode) {
+			highlightSegment(els.modeSeg, 'mode', mode);
 		},
 		showResults({ score, bestStreak, total, isNewBest }) {
 			const ratio = total > 0 ? score / total : 0;
@@ -234,6 +255,12 @@ export function createEffects(els) {
 		},
 		writeBest(levelId, value) {
 			localStorage.setItem(`${BEST_KEY}_${levelId}`, String(value));
+		},
+		readMode() {
+			return localStorage.getItem(MODE_KEY) === MODE.TIME ? MODE.TIME : MODE.TURN;
+		},
+		writeMode(mode) {
+			localStorage.setItem(MODE_KEY, mode);
 		},
 		setMuteUI(muted) {
 			if (els.muteBtn) els.muteBtn.textContent = muted ? '🔇' : '🔊';

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { PHASE } from '../../public/bronty-notes/src/constants.js';
+import { MODE, PHASE } from '../../public/bronty-notes/src/constants.js';
 import { pressNote } from '../../public/bronty-notes/src/input.js';
 import { hitWindowSec } from '../../public/bronty-notes/src/scoring.js';
 import { resetGame } from '../../public/bronty-notes/src/state.js';
@@ -8,11 +8,18 @@ import { endSong, update } from '../../public/bronty-notes/src/update.js';
 import { scrollSpeed } from '../../public/bronty-notes/src/view.js';
 import { makeState, stubAudio, stubEffects } from './helpers.js';
 
-/** @returns {{ state: import('../../public/bronty-notes/src/state.js').State, effects: any, audio: any }} */
-function playing() {
+/**
+ * A state mid-run in a given mode (defaults to the timed mode, which most of
+ * these tests exercise).
+ *
+ * @param {import('../../public/bronty-notes/src/state.js').Mode} [mode]
+ * @returns {{ state: import('../../public/bronty-notes/src/state.js').State, effects: any, audio: any }}
+ */
+function playing(mode = MODE.TIME) {
 	const state = makeState();
 	const effects = stubEffects();
 	resetGame(state, effects, 1);
+	state.mode = mode;
 	state.phase = PHASE.PLAY;
 	return { state, effects, audio: stubAudio() };
 }
@@ -151,5 +158,51 @@ describe('endSong', () => {
 		expect(effects.showResults).toHaveBeenCalledWith(
 			expect.objectContaining({ isNewBest: false }),
 		);
+	});
+});
+
+describe('turn mode', () => {
+	it('advances the cursor on a correct press regardless of timing', () => {
+		const { state, effects, audio } = playing(MODE.TURN);
+		const first = state.leaves[0];
+		if (!first) throw new Error('no leaf');
+		state.clock = 999; // timing is irrelevant in turn mode
+
+		const res = pressNote(state, first.midi, effects, audio);
+		expect(res).toEqual({ outcome: 'correct', grade: 'hit' });
+		expect(state.score).toBe(1);
+		expect(state.streak).toBe(1);
+		expect(state.currentIndex).toBe(1);
+		expect(first.state).toBe('hit');
+		// No timing → no sparkle in turn mode.
+		expect(audio.sparkle).not.toHaveBeenCalled();
+	});
+
+	it('breaks the streak but keeps the cursor put on a wrong press', () => {
+		const { state, effects, audio } = playing(MODE.TURN);
+		state.streak = 5;
+		const first = state.leaves[0];
+		if (!first) throw new Error('no leaf');
+		const wrong = first.midi === 60 ? 62 : 60;
+
+		const res = pressNote(state, wrong, effects, audio);
+		expect(res.outcome).toBe('wrong');
+		expect(state.streak).toBe(0);
+		expect(state.currentIndex).toBe(0); // still waiting on the same note
+		expect(first.state).toBe('pending');
+	});
+
+	it('never retires a note for time (no misses), and ends after the last note', () => {
+		const { state, effects } = playing(MODE.TURN);
+		// A long idle tick must not miss anything.
+		update(state, 5, effects);
+		expect(state.leaves.every((l) => l.state === 'pending')).toBe(true);
+		expect(state.phase).toBe(PHASE.PLAY);
+
+		// Eat every note, then let the end delay elapse.
+		state.currentIndex = state.leaves.length;
+		update(state, 0.016, effects); // sets turnEndAt
+		update(state, 1, effects); // past the delay → results
+		expect(state.phase).toBe(PHASE.OVER);
 	});
 });

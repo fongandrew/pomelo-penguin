@@ -6,7 +6,7 @@
  * resolved at draw time from the same clock.
  */
 
-import { PHASE, SAD_DURATION } from './constants.js';
+import { MODE, PHASE, SAD_DURATION, TURN_EASE, TURN_END_DELAY } from './constants.js';
 import { hitWindowSec } from './scoring.js';
 import { songEndTime } from './state.js';
 import { scrollSpeed } from './view.js';
@@ -16,7 +16,8 @@ import { scrollSpeed } from './view.js';
 
 /**
  * Advance the simulation by `dt` seconds. The clock also ticks in PRACTICE so
- * the staff markers fade, but only PLAY runs the leaf/scoring/end logic.
+ * the staff markers fade, but only PLAY runs gameplay. Turn mode has no time
+ * pressure (no scrolling, no misses); time mode scrolls and retires passed notes.
  *
  * @param {State} state
  * @param {number} dt Seconds since the last tick.
@@ -27,6 +28,11 @@ export function update(state, dt, effects) {
 
 	state.clock += dt;
 	if (state.phase !== PHASE.PLAY) return;
+
+	if (state.mode === MODE.TURN) {
+		updateTurn(state, dt, effects);
+		return;
+	}
 
 	const speed = scrollSpeed(state.view, state.layout, state.travelSec);
 	const window = hitWindowSec(state.layout, speed);
@@ -45,6 +51,28 @@ export function update(state, dt, effects) {
 
 	if (state.clock > songEndTime(state)) {
 		endSong(state, effects);
+	}
+}
+
+/**
+ * Turn-mode tick: ease the cursor toward the current note (so eaten notes slide
+ * away and the next slides up to the line) and, once every note has been eaten,
+ * pause briefly before the results screen. No misses — the note waits forever.
+ *
+ * @param {State} state
+ * @param {number} dt
+ * @param {Effects} effects
+ */
+function updateTurn(state, dt, effects) {
+	const ease = Math.min(1, dt * TURN_EASE);
+	state.turnScroll += (state.currentIndex - state.turnScroll) * ease;
+
+	if (state.currentIndex >= state.leaves.length) {
+		if (state.turnEndAt === 0) {
+			state.turnEndAt = state.clock + TURN_END_DELAY;
+		} else if (state.clock > state.turnEndAt) {
+			endSong(state, effects);
+		}
 	}
 }
 

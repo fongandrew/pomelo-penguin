@@ -89,7 +89,7 @@ export function computeLayout(view, clef = 'treble') {
 	const geom = CLEF_GEOM[clef];
 	return {
 		// Sit the hit line close to the left — near the clef and Bronty's reach.
-		hitX: Math.max(120, view.w * 0.19),
+		hitX: Math.max(108, view.w * 0.16),
 		centerY: view.h * 0.52,
 		lineGap,
 		half: lineGap / 2,

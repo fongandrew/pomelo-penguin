@@ -9,7 +9,7 @@
  * deterministic and unit-testable.
  */
 
-import { LEAD_IN, PHASE, TAIL, TRAVEL_SEC } from './constants.js';
+import { LEAD_IN, MODE, PHASE, TAIL, TRAVEL_SEC } from './constants.js';
 import { buildSequence, getLevel, LEVELS, secondsPerBeat } from './levels.js';
 import { diatonic, MIDI_INFO } from './pitch.js';
 import { computeLayout, yForDia } from './view.js';
@@ -17,6 +17,7 @@ import { computeLayout, yForDia } from './view.js';
 /** @typedef {import('./ui.js').Effects} Effects */
 /** @typedef {import('./view.js').Layout} Layout */
 /** @typedef {import('./view.js').Clef} Clef */
+/** @typedef {'turn' | 'time'} Mode */
 /** @typedef {0 | 1 | 2 | 3 | 4} Phase */
 /** @typedef {'pending' | 'hit' | 'missed'} LeafState */
 
@@ -38,6 +39,7 @@ import { computeLayout, yForDia } from './view.js';
  * @typedef {object} Leaf
  * @property {string} name Note name, e.g. "E4".
  * @property {number} midi
+ * @property {number} index Position in the sequence (drives turn-mode placement).
  * @property {number} dia Diatonic staff position (shared with Bronty's neck height).
  * @property {string} letter Note letter for the eat popup.
  * @property {number} beat Start beat in the song.
@@ -91,9 +93,13 @@ import { computeLayout, yForDia } from './view.js';
  * @property {Layout} layout Recomputed on resize; shared by update + draw.
  * @property {Phase} phase
  * @property {number} levelId
+ * @property {Mode} mode Play mode: 'turn' (hunt-and-peck) or 'time' (timed beat).
  * @property {Clef} clef Active clef (drives layout, keyboard, and landmarks).
  * @property {number} travelSec Active per-level scroll speed (seconds to cross).
  * @property {number} clock Seconds since the current song started.
+ * @property {number} currentIndex Turn mode — index of the note awaiting a press.
+ * @property {number} turnScroll Turn mode — eased scroll position (leaf indices).
+ * @property {number} turnEndAt Turn mode — clock time to show results, once all eaten.
  * @property {number} score +1 per correct note, cumulative, never decreases (spec §5).
  * @property {number} streak Consecutive correct notes; drives Bronty's happiness.
  * @property {number} bestStreak Highest streak reached this run.
@@ -119,9 +125,13 @@ export function createInitialState() {
 		layout: computeLayout({ w: 0, h: 0, dpr: 1 }, 'treble'),
 		phase: PHASE.MENU,
 		levelId: 1,
+		mode: MODE.TURN,
 		clef: 'treble',
 		travelSec: TRAVEL_SEC,
 		clock: 0,
+		currentIndex: 0,
+		turnScroll: 0,
+		turnEndAt: 0,
 		score: 0,
 		streak: 0,
 		bestStreak: 0,
@@ -172,13 +182,14 @@ export function resetGame(state, effects, levelId = state.levelId) {
 
 	// One leaf per note, its start beat (cumulative, honoring durations) mapped to
 	// a crossing time after the silent lead-in.
-	state.leaves = buildSequence(level, state.rng).map((note) => {
+	state.leaves = buildSequence(level, state.rng).map((note, index) => {
 		const info = MIDI_INFO[note.midi];
 		const dia = info ? info.dia : diatonic('B', 4);
 		const letter = info ? info.letter : '?';
 		return {
 			name: note.name,
 			midi: note.midi,
+			index,
 			dia,
 			letter,
 			beat: note.beat,
@@ -190,6 +201,12 @@ export function resetGame(state, effects, levelId = state.levelId) {
 			perfect: false,
 		};
 	});
+
+	// Turn-mode cursor: first note starts just off-screen-right and slides to the
+	// line; nothing is timed.
+	state.currentIndex = 0;
+	state.turnScroll = -1;
+	state.turnEndAt = 0;
 
 	// Rebuild the keyboard for this clef and light up its active note range.
 	effects.setupKeyboard(level.clef, level.noteSet);
@@ -249,6 +266,21 @@ export function startGame(state, effects, levelId = state.levelId) {
 export function goToLevelSelect(state, effects) {
 	state.phase = PHASE.SELECT;
 	effects.showLevelSelect(LEVELS);
+	effects.setModeUI(state.mode);
+}
+
+/**
+ * Set the play mode (turn ↔ time) and persist it. Reflected in the picker's
+ * mode toggle; takes effect on the next level start.
+ *
+ * @param {State} state
+ * @param {Effects} effects
+ * @param {Mode} mode
+ */
+export function setMode(state, effects, mode) {
+	state.mode = mode;
+	effects.writeMode(mode);
+	effects.setModeUI(mode);
 }
 
 /**
