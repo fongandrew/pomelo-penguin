@@ -6,6 +6,8 @@ Guidance for Claude Code working in this repo.
 
 `pomelopenguin.com` is a tiny static site deployed to Netlify by uploading `public/` verbatim. The interesting subproject is **Cheese Quest**, a top-down 2D web game built incrementally at `public/cheese-quest/`. The rest of `public/` (cheese-shop, penguin-glide, www landing) is stable older work. **Jumpy Chick** (`public/jumpy-chick/`) is a tap-to-flap arcade game refactored to mirror Cheese Quest's architecture: a thin `index.html` + `styles.css` plus ES modules under `src/` (`main.js`'s `start()`, a central threaded `state` object, `loop.js`, JSDoc types, a `window.__game` test hook). It has its own favicons, manifest, service worker, and tests (`tests/jumpy-chick/`, `tests/e2e/jumpy-chick/`).
 
+**Bronty Notes** (`public/bronty-notes/`) is a sheet-music note-reading game — a brontosaurus reaches its neck up a musical staff to play notes, with a level select plus practice and turn modes (turn mode scores only clean first-try notes). It's built on the same architecture as Jumpy Chick and Cheese Quest: thin `index.html` + `styles.css`, ES modules under `src/` (`main.js`'s `start()`, a threaded `state` object, `loop.js`, JSDoc types, a `window.__game` hook), plus its own favicons, manifest, service worker, and tests (`tests/bronty-notes/`, `tests/e2e/bronty-notes/`).
+
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
 
 ## Layout
@@ -18,19 +20,23 @@ Each app lives in its own directory under `public/` so we can later split them i
   tests/                     # unit tests grouped by game in subdirectories
     cheese-quest/*.test.js   # vitest unit tests (glob: tests/**/*.test.js)
     jumpy-chick/*.test.js    # + helpers.js (shared stubs, not a test file)
+    bronty-notes/*.test.js   # + helpers.js (shared stubs, not a test file)
     fixtures/                # shared level fixtures
     e2e/cheese-quest/*.spec.js   # playwright browser smokes, grouped by game
     e2e/jumpy-chick/*.spec.js
+    e2e/bronty-notes/*.spec.js
   public/                  # the deploy target
     _redirects             # / → /www/ (Netlify; trailing slashes handled by default pretty-URL behavior)
     serve.json             # trailingSlash:true + / → /www/ for dev (`serve` doesn't read _redirects)
-    www/                   # landing page (favicons, manifest, screenshots)
-      index.html, img/, favicon.*, site.webmanifest, web-app-manifest-*.png
+    www/                   # landing page (favicons, screenshots)
+      index.html, img/, favicon.*
     cheese-quest/          # the game subproject — see docs/cheese-quest/
       index.html, styles.css, src/, levels/, assets/
     cheese-shop/index.html
     penguin-glide/index.html
     jumpy-chick/            # arcade game — ES modules, mirrors cheese-quest's layout
+      index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
+    bronty-notes/          # note-reading game — ES modules, mirrors cheese-quest's layout
       index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
@@ -56,6 +62,7 @@ npm run dev:cheese-quest      # serve public/cheese-quest at http://localhost:30
 npm run dev:cheese-shop       # serve public/cheese-shop at http://localhost:3003
 npm run dev:penguin-glide     # serve public/penguin-glide at http://localhost:3004
 npm run dev:jumpy-chick       # serve public/jumpy-chick at http://localhost:3005
+npm run dev:bronty-notes      # serve public/bronty-notes at http://localhost:3006
 
 npm run lint                  # eslint --max-warnings 0 (warnings are fatal)
 npm run typecheck             # tsc --checkJs strict
@@ -77,12 +84,13 @@ npm run optimize:images
 # sw.js is copied verbatim, then prepare-sw runs against dist/ so the SW VERSION
 # and PRECACHE list are stamped from the actually-shipped bytes. Each `deploy:`
 # script does build + netlify deploy in one go. dist/ is gitignored.
-npm run deploy:all                # all five sites; chained, fails fast
+npm run deploy:all                # all six sites; chained, fails fast
 npm run deploy:www                # individual sites
 npm run deploy:cheese-quest
 npm run deploy:cheese-shop
 npm run deploy:penguin-glide
 npm run deploy:jumpy-chick
+npm run deploy:bronty-notes
 # Drop `--prod` (or invoke `netlify deploy` directly) for a draft URL
 # without touching production.
 ```
@@ -101,6 +109,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | cheese-shop   | cheese-shop.pomelopenguin.com    | 1741fc5c-aa6c-4b6f-bbf6-d3c7e2e35cf3 |
 | penguin-glide | penguin-glide.pomelopenguin.com  | ca7e76a5-94bb-4428-b840-f5e566a6729a |
 | jumpy-chick   | jumpy-chick.pomelopenguin.com    | 9ed44bd7-c135-43e7-9f05-ed1b449d94e8 |
+| bronty-notes  | bronty-notes.pomelopenguin.com   | 1cb81978-78db-40ed-b5dc-2e162e439c83 |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
 For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.

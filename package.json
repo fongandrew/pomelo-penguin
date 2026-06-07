@@ -32,7 +32,7 @@
 		"deploy:cheese-shop": "npm run build -- cheese-shop && netlify deploy --prod --dir=dist/cheese-shop --site=1741fc5c-aa6c-4b6f-bbf6-d3c7e2e35cf3",
 		"deploy:penguin-glide": "npm run build -- penguin-glide && netlify deploy --prod --dir=dist/penguin-glide --site=ca7e76a5-94bb-4428-b840-f5e566a6729a",
 		"deploy:jumpy-chick": "npm run build -- jumpy-chick && netlify deploy --prod --dir=dist/jumpy-chick --site=9ed44bd7-c135-43e7-9f05-ed1b449d94e8",
-		"deploy:all": "npm run deploy:www && npm run deploy:cheese-quest && npm run deploy:cheese-shop && npm run deploy:penguin-glide && npm run deploy:jumpy-chick"
+		"deploy:all": "npm run deploy:www && npm run deploy:cheese-quest && npm run deploy:cheese-shop && npm run deploy:penguin-glide && npm run deploy:jumpy-chick && npm run deploy:bronty-notes"
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.16.0",
