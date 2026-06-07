@@ -12,6 +12,7 @@
 		"dev:penguin-glide": "serve public/penguin-glide -l 3004",
 		"dev:jumpy-chick": "serve public/jumpy-chick -l 3005",
 		"dev:bronty-notes": "serve public/bronty-notes -l 3006",
+		"dev:monkey-math": "serve public/monkey-math -l 3007",
 		"eslint": "eslint --report-unused-disable-directives --max-warnings 0",
 		"lint": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\"",
 		"lint:fix": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\" --fix",
@@ -30,9 +31,10 @@
 		"deploy:bronty-notes": "npm run build -- bronty-notes && netlify deploy --prod --dir=dist/bronty-notes --site=1cb81978-78db-40ed-b5dc-2e162e439c83",
 		"deploy:cheese-quest": "npm run build -- cheese-quest && netlify deploy --prod --dir=dist/cheese-quest --site=94bfb50f-9bb5-4404-a568-b5a4f43ed43e",
 		"deploy:cheese-shop": "npm run build -- cheese-shop && netlify deploy --prod --dir=dist/cheese-shop --site=1741fc5c-aa6c-4b6f-bbf6-d3c7e2e35cf3",
+		"deploy:monkey-math": "npm run build -- monkey-math && netlify deploy --prod --dir=dist/monkey-math --site=8ad3ffc4-f289-4524-950b-13c955569f29",
 		"deploy:penguin-glide": "npm run build -- penguin-glide && netlify deploy --prod --dir=dist/penguin-glide --site=ca7e76a5-94bb-4428-b840-f5e566a6729a",
 		"deploy:jumpy-chick": "npm run build -- jumpy-chick && netlify deploy --prod --dir=dist/jumpy-chick --site=9ed44bd7-c135-43e7-9f05-ed1b449d94e8",
-		"deploy:all": "npm run deploy:www && npm run deploy:cheese-quest && npm run deploy:cheese-shop && npm run deploy:penguin-glide && npm run deploy:jumpy-chick && npm run deploy:bronty-notes"
+		"deploy:all": "npm run deploy:www && npm run deploy:cheese-quest && npm run deploy:cheese-shop && npm run deploy:penguin-glide && npm run deploy:jumpy-chick && npm run deploy:bronty-notes && npm run deploy:monkey-math"
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.16.0",

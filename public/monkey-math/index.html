@@ -1,0 +1,1308 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+		/>
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<title>Monkey Math</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png" />
+		<link rel="shortcut icon" href="./favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="Monkey Math" />
+		<link rel="manifest" href="./site.webmanifest" />
+		<meta name="theme-color" content="#1c7a52" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@700;800&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				--leaf-deep: #0d4f3c;
+				--leaf: #1c7a52;
+				--leaf-bright: #3fae6e;
+				--banana: #ffd23f;
+				--banana-deep: #f5a623;
+				--rot: #5a7d3a;
+				--cream: #fff7e6;
+				--bark: #7a4a24;
+				--bark-light: #a86a38;
+				--ink: #3a2a14;
+				--correct: #46c46a;
+				--wrong: #d8703f;
+			}
+			* {
+				box-sizing: border-box;
+				margin: 0;
+				padding: 0;
+				-webkit-tap-highlight-color: transparent;
+			}
+			html,
+			body {
+				height: 100%;
+			}
+			body {
+				font-family: 'Baloo 2', system-ui, sans-serif;
+				color: var(--ink);
+				background:
+					radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.35), transparent 40%),
+					radial-gradient(circle at 85% 8%, rgba(255, 210, 63, 0.35), transparent 45%),
+					linear-gradient(
+						170deg,
+						#fdeebb 0%,
+						#f4d98a 30%,
+						var(--leaf-bright) 78%,
+						var(--leaf) 100%
+					);
+				background-attachment: fixed;
+				min-height: 100dvh;
+				display: flex;
+				align-items: stretch;
+				justify-content: center;
+				padding: 0;
+				overflow: hidden;
+			}
+			.leaf-bg {
+				position: fixed;
+				inset: 0;
+				pointer-events: none;
+				z-index: 0;
+				overflow: hidden;
+			}
+			.leaf-bg span {
+				position: absolute;
+				opacity: 0.16;
+				animation: sway 7s ease-in-out infinite;
+				filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
+			}
+			@keyframes sway {
+				0%,
+				100% {
+					transform: translateY(0) rotate(-6deg);
+				}
+				50% {
+					transform: translateY(14px) rotate(8deg);
+				}
+			}
+
+			.stage {
+				position: relative;
+				z-index: 1;
+				width: 100%;
+				max-width: 480px;
+				margin: 0 auto;
+				min-height: 100dvh;
+				max-height: 100dvh;
+				background: var(--cream);
+				border-radius: 0;
+				padding: 14px 16px;
+				border: 0;
+				border-left: 3px solid var(--bark-light);
+				border-right: 3px solid var(--bark-light);
+				box-shadow: 0 0 36px rgba(13, 79, 60, 0.2);
+				display: flex;
+				flex-direction: column;
+				overflow: hidden;
+			}
+			@media (max-width: 560px) {
+				.stage {
+					border-left: 0;
+					border-right: 0;
+					box-shadow: none;
+				}
+			}
+			.screen {
+				display: none;
+				flex: 1 1 auto;
+				min-height: 0;
+			}
+			.screen.active {
+				display: flex;
+				flex-direction: column;
+				overflow-y: auto;
+				animation: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+			}
+			@keyframes pop {
+				from {
+					opacity: 0;
+					transform: scale(0.94);
+				}
+				to {
+					opacity: 1;
+					transform: scale(1);
+				}
+			}
+
+			h1 {
+				font-weight: 800;
+				font-size: 2.1rem;
+				line-height: 0.95;
+				text-align: center;
+				color: var(--leaf-deep);
+				letter-spacing: -1px;
+				text-shadow: 2px 2px 0 var(--banana);
+			}
+			.tagline {
+				text-align: center;
+				font-family: 'Nunito';
+				font-weight: 800;
+				color: var(--bark);
+				margin: 5px 0 10px;
+				font-size: 0.86rem;
+				letter-spacing: 0.4px;
+			}
+
+			/* ---- Scene ---- */
+			.scene {
+				position: relative;
+				width: 100%;
+				border-radius: 22px;
+				overflow: hidden;
+				border: 3px solid var(--leaf-deep);
+				box-shadow:
+					inset 0 -14px 24px rgba(0, 0, 0, 0.25),
+					inset 0 6px 14px rgba(255, 255, 255, 0.25);
+			}
+			#startScene,
+			#resultScene {
+				height: 186px;
+				flex: 0 0 auto;
+			}
+			#playScene {
+				flex: 1 1 auto;
+				min-height: 176px;
+				max-height: 320px;
+			}
+			.scene-bg {
+				position: absolute;
+				inset: 0;
+				z-index: 0;
+			}
+			.monkey-pos {
+				position: absolute;
+				left: 50%;
+				bottom: -4px;
+				width: 150px;
+				z-index: 2;
+				transform: translateX(-50%);
+			}
+			.monkey {
+				transform-origin: center bottom;
+			}
+			.monkey.bounce {
+				animation: bounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+			}
+			@keyframes bounce {
+				0% {
+					transform: translateY(0) scale(1);
+				}
+				30% {
+					transform: translateY(-18px) scale(1.05);
+				}
+				60% {
+					transform: translateY(0) scale(0.97);
+				}
+				100% {
+					transform: translateY(0) scale(1);
+				}
+			}
+			.monkey.shake {
+				animation: shake 0.45s ease;
+			}
+			@keyframes shake {
+				0%,
+				100% {
+					transform: translateX(0) rotate(0);
+				}
+				20% {
+					transform: translateX(-7px) rotate(-4deg);
+				}
+				40% {
+					transform: translateX(7px) rotate(4deg);
+				}
+				60% {
+					transform: translateX(-5px) rotate(-3deg);
+				}
+				80% {
+					transform: translateX(5px) rotate(3deg);
+				}
+			}
+			.plate-pos {
+				position: absolute;
+				left: 50%;
+				bottom: 0;
+				width: 88%;
+				max-width: 330px;
+				z-index: 3;
+				transform: translateX(-50%);
+			}
+			.banana-layer {
+				position: absolute;
+				inset: 0;
+				z-index: 4;
+				pointer-events: none;
+			}
+			.banana-slot {
+				position: absolute;
+				left: 0;
+				top: 0;
+				width: 44px;
+				height: 29px;
+			}
+			.banana {
+				width: 44px;
+				height: 29px;
+			}
+			.banana.dropping {
+				animation: bananaDrop 0.7s both;
+			}
+			/* per-keyframe easing: ease-IN while falling (gravity), ease-OUT on each rebound */
+			@keyframes bananaDrop {
+				0% {
+					transform: translateY(-230px) rotate(-16deg);
+					animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+				}
+				42% {
+					transform: translateY(0px) rotate(0deg);
+					animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+				} /* impact */
+				60% {
+					transform: translateY(-17px) rotate(0deg);
+					animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+				} /* bounce up */
+				76% {
+					transform: translateY(0px) rotate(0deg);
+					animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+				} /* hit again */
+				88% {
+					transform: translateY(-5px) rotate(0deg);
+					animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+				} /* small bounce */
+				100% {
+					transform: translateY(0px) rotate(0deg);
+				}
+			}
+
+			.mouth-smile,
+			.mouth-flat,
+			.mouth-yuck,
+			.mouth-grin,
+			.tongue,
+			.brow {
+				display: none;
+			}
+			.face-happy .mouth-smile {
+				display: block;
+			}
+			.face-neutral .mouth-flat {
+				display: block;
+			}
+			.face-yuck .mouth-yuck,
+			.face-yuck .tongue,
+			.face-yuck .brow {
+				display: block;
+			}
+			.face-grin .mouth-grin {
+				display: block;
+			}
+
+			/* ---- Buttons / levels ---- */
+			.btn {
+				font-family: 'Baloo 2';
+				font-weight: 700;
+				cursor: pointer;
+				border: none;
+				transition:
+					transform 0.12s ease,
+					filter 0.12s ease;
+			}
+			.btn:active {
+				transform: scale(0.94);
+			}
+			.lvl-grid {
+				display: grid;
+				grid-template-columns: 1fr 1fr;
+				gap: 9px;
+				margin-top: 12px;
+			}
+			.lvl {
+				border-radius: 18px;
+				padding: 11px 8px;
+				text-align: center;
+				color: #fff;
+				box-shadow:
+					0 5px 0 rgba(0, 0, 0, 0.18),
+					inset 0 2px 0 rgba(255, 255, 255, 0.3);
+				border: 3px solid rgba(255, 255, 255, 0.5);
+				display: flex;
+				flex-direction: column;
+				gap: 1px;
+				align-items: center;
+			}
+			.lvl:active {
+				transform: translateY(3px) scale(0.98);
+				box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+			}
+			.lvl .emoji {
+				font-size: 1.5rem;
+			}
+			.lvl .name {
+				font-size: 1.02rem;
+				font-weight: 800;
+				line-height: 1;
+			}
+			.lvl .desc {
+				font-family: 'Nunito';
+				font-weight: 700;
+				font-size: 0.68rem;
+				opacity: 0.95;
+			}
+			.lvl[data-c='0'] {
+				background: linear-gradient(160deg, #5fd07e, #2fa35c);
+			}
+			.lvl[data-c='1'] {
+				background: linear-gradient(160deg, #56c1d6, #2b8fb0);
+			}
+			.lvl[data-c='2'] {
+				background: linear-gradient(160deg, #f5a623, #e8851a);
+			}
+			.lvl[data-c='3'] {
+				background: linear-gradient(160deg, #f57b51, #dd5a2e);
+			}
+			.lvl[data-c='4'] {
+				background: linear-gradient(160deg, #a26bd6, #7d44b8);
+			}
+			.lvl[data-c='5'] {
+				background: linear-gradient(160deg, #43607a, #27425a);
+			}
+
+			/* ---- Play UI ---- */
+			.topbar {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+				margin-bottom: 5px;
+				gap: 8px;
+				font-family: 'Nunito';
+				font-weight: 800;
+				flex: 0 0 auto;
+			}
+			.pill {
+				border-radius: 13px;
+				padding: 6px 11px;
+				font-size: 0.8rem;
+				color: #fff;
+			}
+			.home-btn {
+				background: var(--bark-light);
+			}
+			.qcount {
+				background: var(--leaf);
+			}
+			.snd-btn {
+				background: var(--banana-deep);
+				color: var(--leaf-deep);
+				font-size: 0.95rem;
+				padding: 6px 10px;
+				border-radius: 13px;
+			}
+			.progress {
+				height: 12px;
+				background: #e9dcc0;
+				border-radius: 9px;
+				overflow: hidden;
+				margin: 0 0 8px;
+				border: 2px solid #d8c79e;
+				flex: 0 0 auto;
+			}
+			.progress-fill {
+				height: 100%;
+				width: 0;
+				background: linear-gradient(90deg, var(--banana), var(--banana-deep));
+				transition: width 0.3s ease;
+				border-radius: 7px;
+			}
+			.equation {
+				text-align: center;
+				font-weight: 800;
+				font-size: 2.4rem;
+				color: var(--leaf-deep);
+				margin: 8px 0 4px;
+				letter-spacing: 1px;
+				flex: 0 0 auto;
+			}
+			.equation .q {
+				color: var(--banana-deep);
+			}
+			.answer-box {
+				text-align: center;
+				font-weight: 800;
+				font-size: 1.8rem;
+				color: var(--ink);
+				background: #fff;
+				border: 4px dashed var(--banana-deep);
+				border-radius: 16px;
+				padding: 2px;
+				margin: 0 auto 9px;
+				min-height: 46px;
+				width: 100%;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				flex: 0 0 auto;
+			}
+			.answer-box.flash-ok {
+				animation: flashOk 0.5s ease;
+			}
+			.answer-box.flash-no {
+				animation: flashNo 0.5s ease;
+			}
+			@keyframes flashOk {
+				0%,
+				100% {
+					background: #fff;
+				}
+				30% {
+					background: #c9f5d4;
+					border-color: var(--correct);
+				}
+			}
+			@keyframes flashNo {
+				0%,
+				100% {
+					background: #fff;
+				}
+				30% {
+					background: #f7d6c4;
+					border-color: var(--wrong);
+				}
+			}
+			.keypad {
+				display: grid;
+				grid-template-columns: repeat(3, 1fr);
+				gap: 6px;
+				flex: 0 0 auto;
+			}
+			.key {
+				background: #fff;
+				border: 2px solid #e4d4ad;
+				border-radius: 14px;
+				font-size: 1.35rem;
+				font-weight: 800;
+				color: var(--ink);
+				padding: 9px 0;
+				box-shadow: 0 3px 0 #e4d4ad;
+			}
+			.key:active {
+				transform: translateY(2px);
+				box-shadow: 0 1px 0 #e4d4ad;
+			}
+			.key.del {
+				background: var(--wrong);
+				color: #fff;
+				border-color: #b85729;
+				box-shadow: 0 3px 0 #b85729;
+			}
+			.key.go {
+				background: var(--correct);
+				color: #fff;
+				border-color: #34a052;
+				box-shadow: 0 3px 0 #34a052;
+			}
+			.tally {
+				display: flex;
+				justify-content: center;
+				gap: 16px;
+				margin-top: 7px;
+				font-family: 'Nunito';
+				font-weight: 800;
+				flex: 0 0 auto;
+			}
+			.tally span {
+				display: inline-flex;
+				align-items: center;
+				gap: 5px;
+				font-size: 0.98rem;
+			}
+			.tally .good {
+				color: var(--banana-deep);
+			}
+			.tally .bad {
+				color: var(--rot);
+			}
+
+			/* ---- Results ---- */
+			.result-title {
+				text-align: center;
+				font-size: 1.8rem;
+				font-weight: 800;
+				color: var(--leaf-deep);
+				margin-top: 8px;
+			}
+			.score-num {
+				text-align: center;
+				font-size: 3rem;
+				font-weight: 800;
+				color: var(--banana-deep);
+				line-height: 1;
+				margin: 2px 0;
+			}
+			.score-num small {
+				font-size: 1.3rem;
+				color: var(--bark);
+			}
+			.stars {
+				text-align: center;
+				font-size: 1.8rem;
+				letter-spacing: 6px;
+				height: 32px;
+			}
+			.result-msg {
+				text-align: center;
+				font-family: 'Nunito';
+				font-weight: 800;
+				color: var(--bark);
+				font-size: 0.98rem;
+				margin: 5px 10px 10px;
+			}
+			.big-btn {
+				width: 100%;
+				background: linear-gradient(160deg, var(--banana), var(--banana-deep));
+				color: var(--leaf-deep);
+				font-size: 1.15rem;
+				font-weight: 800;
+				border-radius: 18px;
+				padding: 12px;
+				margin-top: 6px;
+				box-shadow: 0 5px 0 #d98c12;
+				border: 3px solid #fff;
+				flex: 0 0 auto;
+			}
+			.big-btn:active {
+				transform: translateY(3px);
+				box-shadow: 0 2px 0 #d98c12;
+			}
+			.ghost-btn {
+				width: 100%;
+				background: #fff;
+				color: var(--bark);
+				font-size: 0.95rem;
+				font-weight: 800;
+				border-radius: 18px;
+				padding: 10px;
+				margin-top: 8px;
+				border: 2px solid var(--bark-light);
+				flex: 0 0 auto;
+			}
+			.footer-note {
+				text-align: center;
+				font-family: 'Nunito';
+				font-weight: 700;
+				font-size: 0.72rem;
+				color: var(--bark);
+				opacity: 0.7;
+				margin-top: 10px;
+			}
+		</style>
+	</head>
+	<body>
+		<div class="leaf-bg" id="leafBg"></div>
+
+		<div class="stage">
+			<!-- ===== START ===== -->
+			<section class="screen active" id="startScreen">
+				<h1>Monkey&nbsp;Math</h1>
+				<p class="tagline">🐒 FEED THE BABY MONKEY WITH MATH! 🍌</p>
+				<div class="scene" id="startScene">
+					<div class="scene-bg" id="startBg"></div>
+					<div class="monkey-pos">
+						<div class="monkey face-grin" id="startMonkey"></div>
+					</div>
+				</div>
+				<div class="lvl-grid" id="levelGrid"></div>
+				<p class="footer-note">
+					Pick a level — 20 questions. Right answers drop tasty bananas on the plate!
+				</p>
+			</section>
+
+			<!-- ===== PLAY ===== -->
+			<section class="screen" id="playScreen">
+				<div class="topbar">
+					<button class="btn pill home-btn" id="homeBtn">🏠 Home</button>
+					<span class="pill qcount" id="qCount">1 / 20</span>
+					<button class="btn snd-btn" id="sndBtn">🔊</button>
+				</div>
+				<div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+				<div class="scene" id="playScene">
+					<div class="scene-bg" id="playBg"></div>
+					<div class="monkey-pos">
+						<div class="monkey face-neutral" id="playMonkey"></div>
+					</div>
+					<div class="plate-pos" id="playPlate"></div>
+					<div class="banana-layer" id="playBananas"></div>
+				</div>
+				<div class="equation" id="equation"></div>
+				<div style="text-align: center">
+					<span class="answer-box" id="answerBox">?</span>
+				</div>
+				<div class="keypad" id="keypad"></div>
+				<div class="tally">
+					<span class="good">🍌 <b id="goodCount">0</b></span>
+					<span class="bad">🤢 <b id="badCount">0</b></span>
+				</div>
+			</section>
+
+			<!-- ===== RESULTS ===== -->
+			<section class="screen" id="resultScreen">
+				<div class="scene" id="resultScene">
+					<div class="scene-bg" id="resultBg"></div>
+					<div class="monkey-pos"><div class="monkey" id="resultMonkey"></div></div>
+					<div class="plate-pos" id="resultPlate"></div>
+					<div class="banana-layer" id="resultBananas"></div>
+				</div>
+				<div class="result-title" id="resultTitle"></div>
+				<div class="score-num"><span id="scoreNum">0</span><small>/20</small></div>
+				<div class="stars" id="stars"></div>
+				<div class="result-msg" id="resultMsg"></div>
+				<button class="big-btn" id="playAgainBtn">▶ Play This Level Again</button>
+				<button class="ghost-btn" id="backHomeBtn">🏠 Choose Another Level</button>
+			</section>
+		</div>
+
+		<script>
+			/* ===================== ART ===================== */
+			function jungleBG(sfx) {
+				return `
+<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+ <defs>
+  <linearGradient id="sky${sfx}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#cdeb9f"/><stop offset="0.45" stop-color="#5fb86a"/><stop offset="1" stop-color="#22713c"/>
+  </linearGradient>
+  <radialGradient id="sun${sfx}" cx="0.5" cy="0.02" r="0.85">
+    <stop offset="0" stop-color="#fff7cf" stop-opacity="0.95"/><stop offset="0.55" stop-color="#fff7cf" stop-opacity="0"/>
+  </radialGradient>
+ </defs>
+ <rect width="400" height="240" fill="url(#sky${sfx})"/>
+ <g opacity="0.5">
+   <polygon points="200,-20 150,260 250,260" fill="#fff7cf" opacity="0.12"/>
+   <polygon points="200,-20 60,260 130,260" fill="#fff7cf" opacity="0.08"/>
+   <polygon points="200,-20 270,260 340,260" fill="#fff7cf" opacity="0.08"/>
+ </g>
+ <rect width="400" height="240" fill="url(#sun${sfx})"/>
+ <g opacity="0.45" fill="#1d6536">
+   <circle cx="30" cy="34" r="52"/><circle cx="105" cy="14" r="46"/><circle cx="190" cy="6" r="40"/>
+   <circle cx="295" cy="20" r="54"/><circle cx="372" cy="50" r="50"/>
+ </g>
+ <g stroke="#2c7d3f" stroke-width="4" fill="none" opacity="0.85">
+   <path d="M52 0 q-12 46 6 84"/><path d="M348 0 q14 44 -6 92"/><path d="M150 0 q6 30 -2 50"/>
+ </g>
+ <g fill="#46b566">
+   <ellipse cx="58" cy="88" rx="10" ry="6" transform="rotate(20 58 88)"/>
+   <ellipse cx="342" cy="94" rx="10" ry="6" transform="rotate(-20 342 94)"/>
+   <ellipse cx="148" cy="52" rx="8" ry="5"/>
+ </g>
+ <g opacity="0.9">
+   <path d="M-10 240 C 20 170 90 160 120 210 C 80 205 40 215 -10 240 Z" fill="#2f8f4c"/>
+   <path d="M410 240 C 380 165 305 158 278 210 C 320 204 360 214 410 240 Z" fill="#2f8f4c"/>
+   <path d="M-10 240 C 10 195 55 185 78 220 C 50 214 25 220 -10 240 Z" fill="#3aa659"/>
+   <path d="M410 240 C 392 192 348 184 326 220 C 352 213 378 220 410 240 Z" fill="#3aa659"/>
+ </g>
+ <rect x="34" y="200" width="332" height="44" rx="22" fill="#7a4a24"/>
+ <rect x="34" y="200" width="332" height="14" rx="7" fill="#945e30"/>
+ <ellipse cx="40" cy="222" rx="14" ry="22" fill="#5e3a1c"/>
+ <ellipse cx="40" cy="222" rx="8" ry="14" fill="#774a24"/>
+ <ellipse cx="40" cy="222" rx="4" ry="7" fill="#8c5a2e"/>
+ <ellipse cx="360" cy="222" rx="14" ry="22" fill="#5e3a1c"/>
+ <ellipse cx="360" cy="222" rx="8" ry="14" fill="#774a24"/>
+</svg>`;
+			}
+
+			const MONKEY_SVG = `
+<svg viewBox="0 0 200 230" width="100%" height="100%">
+  <path d="M150 175 q46 4 44 -42 q-2 -34 -30 -28 q22 4 20 26 q-2 30 -34 24 z" fill="#7a4f25"/>
+  <ellipse cx="72" cy="214" rx="22" ry="13" fill="#7a4f25"/>
+  <ellipse cx="128" cy="214" rx="22" ry="13" fill="#7a4f25"/>
+  <ellipse cx="72" cy="214" rx="12" ry="7" fill="#d49a5e"/>
+  <ellipse cx="128" cy="214" rx="12" ry="7" fill="#d49a5e"/>
+  <ellipse cx="100" cy="158" rx="50" ry="52" fill="#8a5a2b"/>
+  <ellipse cx="100" cy="164" rx="32" ry="38" fill="#e9c596"/>
+  <path d="M58 132 q-22 28 8 56" stroke="#8a5a2b" stroke-width="22" fill="none" stroke-linecap="round"/>
+  <path d="M142 132 q22 28 -8 56" stroke="#8a5a2b" stroke-width="22" fill="none" stroke-linecap="round"/>
+  <circle cx="70" cy="186" r="12" fill="#d49a5e"/>
+  <circle cx="130" cy="186" r="12" fill="#d49a5e"/>
+  <circle cx="52" cy="62" r="22" fill="#8a5a2b"/><circle cx="52" cy="62" r="12" fill="#d49a5e"/>
+  <circle cx="148" cy="62" r="22" fill="#8a5a2b"/><circle cx="148" cy="62" r="12" fill="#d49a5e"/>
+  <circle cx="100" cy="72" r="52" fill="#8a5a2b"/>
+  <ellipse cx="100" cy="84" rx="38" ry="36" fill="#f1cd9b"/>
+  <ellipse cx="100" cy="56" rx="28" ry="18" fill="#a8703c"/>
+  <path class="brow" d="M66 60 Q80 50 94 58" stroke="#5e3a18" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path class="brow" d="M134 60 Q120 50 106 58" stroke="#5e3a18" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <circle cx="82" cy="70" r="10" fill="#fff"/><circle cx="118" cy="70" r="10" fill="#fff"/>
+  <circle cx="84" cy="72" r="5.5" fill="#3a2a14"/><circle cx="116" cy="72" r="5.5" fill="#3a2a14"/>
+  <circle cx="86" cy="70" r="1.8" fill="#fff"/><circle cx="118" cy="70" r="1.8" fill="#fff"/>
+  <ellipse cx="92" cy="90" rx="3.5" ry="5" fill="#6e451f"/>
+  <ellipse cx="108" cy="90" rx="3.5" ry="5" fill="#6e451f"/>
+  <path class="mouth-smile" d="M78 100 Q100 124 122 100" stroke="#6e451f" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <path class="mouth-grin" d="M76 98 Q100 130 124 98 Q100 112 76 98 Z" fill="#6e451f"/>
+  <line class="mouth-flat" x1="86" y1="106" x2="114" y2="106" stroke="#6e451f" stroke-width="6" stroke-linecap="round"/>
+  <ellipse class="tongue" cx="100" cy="111" rx="8" ry="5" fill="#e06a6a"/>
+  <path class="mouth-yuck" d="M82 114 Q100 96 118 114" stroke="#6e451f" stroke-width="6" fill="none" stroke-linecap="round"/>
+</svg>`;
+
+			const PLATE_SVG = `
+<svg viewBox="0 0 320 92" width="100%" height="100%">
+  <ellipse cx="160" cy="62" rx="156" ry="28" fill="rgba(0,0,0,0.18)"/>
+  <ellipse cx="160" cy="54" rx="156" ry="32" fill="#e7edf2"/>
+  <ellipse cx="160" cy="51" rx="156" ry="29" fill="#f6fafd"/>
+  <ellipse cx="160" cy="46" rx="120" ry="20" fill="#dde6ed"/>
+  <ellipse cx="160" cy="44" rx="120" ry="18" fill="#eef4f8"/>
+</svg>`;
+
+			function bananaSVG(good) {
+				if (good) {
+					return `<svg viewBox="0 0 60 40" width="44" height="29">
+      <path d="M6 24 C2 12 14 4 28 6 C44 8 54 16 56 26 C50 20 40 18 30 20 C18 22 11 25 6 24 Z" fill="#ffd23f"/>
+      <path d="M6 24 C11 25 18 22 30 20 C40 18 50 20 56 26 C54 31 46 33 34 31 C20 30 10 28 6 24 Z" fill="#efa61c"/>
+      <ellipse cx="6" cy="24" rx="3.2" ry="3.2" fill="#6e451f"/>
+      <ellipse cx="56" cy="26" rx="3.2" ry="3.2" fill="#5e3a18"/>
+      <path d="M14 18 C22 14 36 13 47 18" stroke="#fff0a8" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.75"/>
+    </svg>`;
+				}
+				return `<svg viewBox="0 0 60 40" width="44" height="29">
+    <path d="M6 24 C2 12 14 4 28 6 C44 8 54 16 56 26 C50 20 40 18 30 20 C18 22 11 25 6 24 Z" fill="#8a9140"/>
+    <path d="M6 24 C11 25 18 22 30 20 C40 18 50 20 56 26 C54 31 46 33 34 31 C20 30 10 28 6 24 Z" fill="#525c27"/>
+    <ellipse cx="6" cy="24" rx="3.4" ry="3.4" fill="#2e2414"/>
+    <ellipse cx="56" cy="26" rx="3.4" ry="3.4" fill="#2e2414"/>
+    <circle cx="22" cy="18" r="3" fill="#3d3320"/><circle cx="34" cy="22" r="2.6" fill="#3d3320"/>
+    <circle cx="45" cy="20" r="2.2" fill="#3d3320"/><circle cx="16" cy="23" r="2" fill="#3d3320"/>
+  </svg>`;
+			}
+			const BW = 44,
+				BH = 29;
+
+			function buildMonkeys() {
+				document.querySelectorAll('.monkey').forEach((m) => (m.innerHTML = MONKEY_SVG));
+			}
+			function setFace(el, face) {
+				el.classList.remove('face-happy', 'face-neutral', 'face-yuck', 'face-grin');
+				el.classList.add('face-' + face);
+			}
+
+			/* ===================== SOUND ===================== */
+			const Sound = (() => {
+				let ctx = null,
+					on = true;
+				function ac() {
+					if (!ctx) {
+						try {
+							ctx = new (window.AudioContext || window.webkitAudioContext)();
+						} catch {
+							// AudioContext unavailable — sound silently disabled
+						}
+					}
+					if (ctx && ctx.state === 'suspended') ctx.resume();
+					return ctx;
+				}
+				function blip(freq, t0, dur, type, vol, slideTo) {
+					const c = ac();
+					if (!c || !on) return;
+					const o = c.createOscillator(),
+						g = c.createGain();
+					o.type = type || 'triangle';
+					o.frequency.setValueAtTime(freq, t0);
+					if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+					g.gain.setValueAtTime(0.0001, t0);
+					g.gain.exponentialRampToValueAtTime(vol || 0.18, t0 + 0.02);
+					g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+					o.connect(g).connect(c.destination);
+					o.start(t0);
+					o.stop(t0 + dur + 0.03);
+				}
+				return {
+					setOn(v) {
+						on = v;
+					},
+					isOn() {
+						return on;
+					},
+					resume() {
+						ac();
+					},
+					correct() {
+						const c = ac();
+						if (!c) return;
+						const t = c.currentTime;
+						blip(520, t, 0.12, 'square', 0.16, 720);
+						blip(720, t + 0.12, 0.13, 'square', 0.16, 980);
+						blip(900, t + 0.26, 0.16, 'triangle', 0.15, 1250);
+					},
+					wrong() {
+						const c = ac();
+						if (!c) return;
+						const t = c.currentTime;
+						blip(300, t, 0.18, 'sawtooth', 0.15, 200);
+						blip(210, t + 0.16, 0.3, 'sawtooth', 0.15, 130);
+					},
+					land() {
+						const c = ac();
+						if (!c) return;
+						const t = c.currentTime;
+						blip(170, t, 0.08, 'triangle', 0.1, 110);
+					},
+					win() {
+						const c = ac();
+						if (!c) return;
+						const t = c.currentTime;
+						[523, 659, 784, 1047, 1319].forEach((f, i) =>
+							blip(f, t + i * 0.11, 0.18, 'triangle', 0.17),
+						);
+					},
+					lose() {
+						const c = ac();
+						if (!c) return;
+						const t = c.currentTime;
+						[392, 330, 262].forEach((f, i) => blip(f, t + i * 0.17, 0.28, 'sawtooth', 0.15));
+					},
+				};
+			})();
+
+			/* ===================== LEVELS ===================== */
+			const LEVELS = [
+				{
+					c: 0,
+					emoji: '🐒',
+					name: 'Marmoset',
+					desc: 'Add up to 10',
+					gen: () => addGen(1, 9, 10),
+				},
+				{
+					c: 1,
+					emoji: '🙈',
+					name: 'Tamarin',
+					desc: 'Subtract within 10',
+					gen: () => subGen(0, 10),
+				},
+				{
+					c: 2,
+					emoji: '🙉',
+					name: 'Capuchin',
+					desc: 'Add & subtract to 20',
+					gen: () => mixAddSub(20),
+				},
+				{
+					c: 3,
+					emoji: '🙊',
+					name: 'Macaque',
+					desc: 'Times tables',
+					gen: () => mulGen([2, 3, 4, 5, 10]),
+				},
+				{
+					c: 4,
+					emoji: '🐵',
+					name: 'Baboon',
+					desc: 'Multiply & divide',
+					gen: () => mulDivGen(),
+				},
+				{
+					c: 5,
+					emoji: '👑',
+					name: 'Mandrill',
+					desc: 'Mixed challenge',
+					gen: () => bossGen(),
+				},
+			];
+			const rnd = (lo, hi) => Math.floor(Math.random() * (hi - lo + 1)) + lo;
+			function addGen(lo, hi, maxSum) {
+				let a, b;
+				do {
+					a = rnd(lo, hi);
+					b = rnd(lo, hi);
+				} while (a + b > maxSum);
+				return { text: `${a} + ${b}`, ans: a + b };
+			}
+			function subGen(lo, hi) {
+				const a = rnd(lo + 1, hi);
+				const b = rnd(lo, a);
+				return { text: `${a} − ${b}`, ans: a - b };
+			}
+			function mixAddSub(max) {
+				if (Math.random() < 0.5) {
+					const a = rnd(1, max - 1);
+					const b = rnd(1, max - a);
+					return { text: `${a} + ${b}`, ans: a + b };
+				}
+				const a = rnd(2, max);
+				const b = rnd(1, a);
+				return { text: `${a} − ${b}`, ans: a - b };
+			}
+			function mulGen(t) {
+				const a = t[rnd(0, t.length - 1)];
+				const b = rnd(1, 10);
+				return { text: `${a} × ${b}`, ans: a * b };
+			}
+			function mulDivGen() {
+				if (Math.random() < 0.5) {
+					const a = rnd(2, 12);
+					const b = rnd(2, 12);
+					return { text: `${a} × ${b}`, ans: a * b };
+				}
+				const b = rnd(2, 12);
+				const ans = rnd(2, 12);
+				return { text: `${b * ans} ÷ ${b}`, ans: ans };
+			}
+			function bossGen() {
+				const r = Math.random();
+				if (r < 0.3) {
+					const a = rnd(10, 50);
+					const b = rnd(10, 50);
+					return { text: `${a} + ${b}`, ans: a + b };
+				}
+				if (r < 0.55) {
+					const a = rnd(20, 80);
+					const b = rnd(1, a);
+					return { text: `${a} − ${b}`, ans: a - b };
+				}
+				if (r < 0.8) {
+					const a = rnd(3, 12);
+					const b = rnd(3, 12);
+					return { text: `${a} × ${b}`, ans: a * b };
+				}
+				const b = rnd(3, 12);
+				const ans = rnd(3, 12);
+				return { text: `${b * ans} ÷ ${b}`, ans: ans };
+			}
+
+			/* ===================== STATE ===================== */
+			const QPL = 20;
+			let state = null;
+			const $ = (id) => document.getElementById(id);
+			function showScreen(id) {
+				document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+				$(id).classList.add('active');
+			}
+
+			/* measure the plate so bananas land IN the bowl */
+			function plateMetrics(sceneEl, plateEl) {
+				const sH = sceneEl.clientHeight,
+					sW = sceneEl.clientWidth;
+				const pW = plateEl.offsetWidth,
+					pH = plateEl.offsetHeight;
+				const cx = sW / 2;
+				const surfaceY = sH - pH - 2 + pH * 0.52; // resting line a touch below plate center
+				const innerW = pW * 0.66;
+				return { cx, surfaceY, innerW };
+			}
+			/* deterministic pyramid position for banana #index (no randomness) */
+			function slotBase(index, m) {
+				const base = 6,
+					rise = 12;
+				let i = index,
+					r = 0;
+				while (r < base - 1 && i >= base - r) {
+					i -= base - r;
+					r++;
+				}
+				const count = Math.max(1, base - r);
+				const spacing = m.innerW / (base + 0.4);
+				const rowW = (count - 1) * spacing;
+				return { bx: m.cx - rowW / 2 + i * spacing, by: m.surfaceY - r * rise, row: r };
+			}
+			function slotTransform(b, jx, jy, rot) {
+				return `translate(${b.bx + jx - BW / 2}px,${b.by + jy - BH / 2}px) rotate(${rot}deg)`;
+			}
+			function placeBanana(layer, m, index, good, animate) {
+				const b = slotBase(index, m);
+				const jx = Math.random() * 5 - 2.5,
+					jy = Math.random() * 3 - 1.5,
+					rot = Math.random() * 24 - 12;
+				// Outer wrapper holds the resting position; jitter is stored so resize can reposition.
+				const slot = document.createElement('div');
+				slot.className = 'banana-slot';
+				slot.dataset.jx = jx;
+				slot.dataset.jy = jy;
+				slot.dataset.rot = rot;
+				slot.style.zIndex = String(60 - b.row);
+				slot.style.transform = slotTransform(b, jx, jy, rot);
+				const ban = document.createElement('div');
+				ban.className = 'banana';
+				ban.innerHTML = bananaSVG(good);
+				slot.appendChild(ban);
+				layer.appendChild(slot);
+				if (animate) {
+					void ban.offsetWidth; // make the banana live in the DOM first...
+					ban.classList.add('dropping'); // ...then add the class so the @keyframes fires
+					setTimeout(() => Sound.land(), 295);
+				}
+			}
+			/* move existing banana wrappers to match new plate size WITHOUT recreating them,
+   so the drop animation/class is never wiped */
+			function repositionLayer(scene, plate, layer) {
+				const m = plateMetrics(scene, plate);
+				const kids = layer.children;
+				for (let i = 0; i < kids.length; i++) {
+					const sl = kids[i],
+						b = slotBase(i, m);
+					sl.style.transform = slotTransform(
+						b,
+						+sl.dataset.jx || 0,
+						+sl.dataset.jy || 0,
+						+sl.dataset.rot || 0,
+					);
+				}
+			}
+
+			/* level select */
+			function buildLevelGrid() {
+				const grid = $('levelGrid');
+				grid.innerHTML = '';
+				LEVELS.forEach((lv, i) => {
+					const b = document.createElement('button');
+					b.className = 'btn lvl';
+					b.dataset.c = lv.c;
+					b.innerHTML = `<span class="emoji">${lv.emoji}</span><span class="name">${lv.name}</span><span class="desc">${lv.desc}</span>`;
+					b.addEventListener('click', () => {
+						Sound.resume();
+						startLevel(i);
+					});
+					grid.appendChild(b);
+				});
+			}
+			function startLevel(idx) {
+				state = {
+					level: LEVELS[idx],
+					levelIndex: idx,
+					qNum: 0,
+					good: 0,
+					bad: 0,
+					results: [],
+					current: null,
+					typed: '',
+					locked: false,
+					placed: 0,
+				};
+				$('playBananas').innerHTML = '';
+				setFace($('playMonkey'), 'neutral');
+				$('goodCount').textContent = '0';
+				$('badCount').textContent = '0';
+				showScreen('playScreen');
+				nextQuestion();
+			}
+			function nextQuestion() {
+				if (state.qNum >= QPL) {
+					endGame();
+					return;
+				}
+				state.qNum++;
+				state.current = state.level.gen();
+				state.typed = '';
+				state.locked = false;
+				$('qCount').textContent = `${state.qNum} / ${QPL}`;
+				$('progressFill').style.width = ((state.qNum - 1) / QPL) * 100 + '%';
+				$('equation').innerHTML = `${state.current.text} <span class="q">= ?</span>`;
+				updateAnswerBox();
+				setFace($('playMonkey'), 'neutral');
+			}
+			function updateAnswerBox() {
+				$('answerBox').textContent = state.typed === '' ? '?' : state.typed;
+			}
+
+			function buildKeypad() {
+				const pad = $('keypad');
+				pad.innerHTML = '';
+				['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'go'].forEach((k) => {
+					const b = document.createElement('button');
+					b.className = 'btn key';
+					if (k === 'del') {
+						b.classList.add('del');
+						b.textContent = '⌫';
+					} else if (k === 'go') {
+						b.classList.add('go');
+						b.textContent = '✓';
+					} else b.textContent = k;
+					b.addEventListener('click', () => handleKey(k));
+					pad.appendChild(b);
+				});
+			}
+			function handleKey(k) {
+				if (!state || state.locked) return;
+				Sound.resume();
+				if (k === 'del') {
+					state.typed = state.typed.slice(0, -1);
+					updateAnswerBox();
+					return;
+				}
+				if (k === 'go') {
+					submitAnswer();
+					return;
+				}
+				if (state.typed.length >= 4) return;
+				state.typed += k;
+				updateAnswerBox();
+			}
+			document.addEventListener('keydown', (e) => {
+				if (!$('playScreen').classList.contains('active')) return;
+				if (e.key >= '0' && e.key <= '9') handleKey(e.key);
+				else if (e.key === 'Backspace') {
+					e.preventDefault();
+					handleKey('del');
+				} else if (e.key === 'Enter') handleKey('go');
+			});
+
+			function submitAnswer() {
+				if (state.typed === '' || state.locked) return;
+				state.locked = true;
+				const correct = parseInt(state.typed, 10) === state.current.ans;
+				const monkey = $('playMonkey'),
+					box = $('answerBox');
+				const m = plateMetrics($('playScene'), $('playPlate'));
+				if (correct) {
+					state.good++;
+					$('goodCount').textContent = state.good;
+					state.results.push(true);
+					setFace(monkey, 'happy');
+					monkey.classList.remove('bounce');
+					void monkey.offsetWidth;
+					monkey.classList.add('bounce');
+					box.classList.remove('flash-ok');
+					void box.offsetWidth;
+					box.classList.add('flash-ok');
+					placeBanana($('playBananas'), m, state.placed++, true, true);
+					Sound.correct();
+				} else {
+					state.bad++;
+					$('badCount').textContent = state.bad;
+					state.results.push(false);
+					setFace(monkey, 'yuck');
+					monkey.classList.remove('shake');
+					void monkey.offsetWidth;
+					monkey.classList.add('shake');
+					box.classList.remove('flash-no');
+					void box.offsetWidth;
+					box.classList.add('flash-no');
+					box.textContent = state.current.ans;
+					placeBanana($('playBananas'), m, state.placed++, false, true);
+					Sound.wrong();
+				}
+				$('progressFill').style.width = (state.qNum / QPL) * 100 + '%';
+				state.typed = '';
+				setTimeout(nextQuestion, correct ? 700 : 1150);
+			}
+
+			function endGame() {
+				const score = state.good,
+					pct = score / QPL;
+				$('scoreNum').textContent = score;
+				let stars, title, msg, face;
+				if (pct >= 0.9) {
+					stars = '⭐⭐⭐';
+					title = 'Top Banana!';
+					msg = `The baby monkey's plate is HEAPED with delicious bananas. Amazing ${state.level.name} run!`;
+					face = 'grin';
+				} else if (pct >= 0.7) {
+					stars = '⭐⭐';
+					title = 'Great Climbing!';
+					msg = 'Lots of tasty bananas and one very happy monkey. Keep swinging!';
+					face = 'happy';
+				} else if (pct >= 0.5) {
+					stars = '⭐';
+					title = 'Good Try!';
+					msg = 'The monkey got fed, but a few bananas went rotten. Practice makes perfect!';
+					face = 'neutral';
+				} else {
+					stars = '🍃';
+					title = 'Keep Practicing!';
+					msg = 'Eww — too many rotten bananas on the plate! The baby monkey needs another try.';
+					face = 'yuck';
+				}
+				$('stars').textContent = stars;
+				$('resultTitle').textContent = title;
+				$('resultMsg').textContent = msg;
+				setFace($('resultMonkey'), face);
+				const rm = $('resultMonkey');
+				rm.classList.remove('bounce', 'shake');
+				void rm.offsetWidth;
+				rm.classList.add(pct >= 0.5 ? 'bounce' : 'shake');
+				const layer = $('resultBananas');
+				layer.innerHTML = '';
+				showScreen('resultScreen');
+				const m = plateMetrics($('resultScene'), $('resultPlate'));
+				state.results.forEach((good, i) => placeBanana(layer, m, i, good, false));
+				(pct >= 0.5 ? Sound.win : Sound.lose)();
+			}
+
+			function syncSndBtn() {
+				$('sndBtn').textContent = Sound.isOn() ? '🔊' : '🔇';
+			}
+			$('sndBtn').addEventListener('click', () => {
+				Sound.setOn(!Sound.isOn());
+				Sound.resume();
+				syncSndBtn();
+			});
+			$('homeBtn').addEventListener('click', () => {
+				state = null;
+				showScreen('startScreen');
+			});
+			$('backHomeBtn').addEventListener('click', () => showScreen('startScreen'));
+			$('playAgainBtn').addEventListener('click', () => startLevel(state.levelIndex));
+
+			let _rT = null;
+			function _activeTarget() {
+				if ($('playScreen').classList.contains('active'))
+					return [$('playScene'), $('playPlate'), $('playBananas')];
+				if ($('resultScreen').classList.contains('active'))
+					return [$('resultScene'), $('resultPlate'), $('resultBananas')];
+				return null;
+			}
+			window.addEventListener('resize', () => {
+				clearTimeout(_rT);
+				_rT = setTimeout(() => {
+					const tgt = _activeTarget();
+					if (!tgt) return;
+					repositionLayer(tgt[0], tgt[1], tgt[2]); // non-destructive: keeps each banana + its animation
+				}, 150);
+			});
+
+			function buildLeaves() {
+				const bg = $('leafBg'),
+					leaves = ['🍃', '🌿', '🍌', '🍃', '🌿', '🍌', '🍃', '🌿'];
+				leaves.forEach((l) => {
+					const s = document.createElement('span');
+					s.textContent = l;
+					s.style.left = Math.random() * 100 + '%';
+					s.style.top = Math.random() * 100 + '%';
+					s.style.fontSize = 30 + Math.random() * 36 + 'px';
+					s.style.animationDelay = Math.random() * 5 + 's';
+					s.style.animationDuration = 5 + Math.random() * 5 + 's';
+					bg.appendChild(s);
+				});
+			}
+
+			$('startBg').innerHTML = jungleBG('A');
+			$('playBg').innerHTML = jungleBG('B');
+			$('resultBg').innerHTML = jungleBG('C');
+			$('playPlate').innerHTML = PLATE_SVG;
+			$('resultPlate').innerHTML = PLATE_SVG;
+			buildMonkeys();
+			setFace($('startMonkey'), 'grin');
+			buildLevelGrid();
+			buildKeypad();
+			buildLeaves();
+			syncSndBtn();
+		</script>
+		<script>
+			if (
+				'serviceWorker' in navigator &&
+				location.hostname !== 'localhost' &&
+				location.hostname !== '127.0.0.1'
+			) {
+				navigator.serviceWorker.register('./sw.js').catch(() => {});
+			}
+		</script>
+	</body>
+</html>
