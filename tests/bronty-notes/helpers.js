@@ -20,7 +20,6 @@ export function stubEffects(overrides = {}) {
 		setStreak: vi.fn(),
 		keyDown: vi.fn(),
 		setupKeyboard: vi.fn(),
-		highlightNoteSet: vi.fn(),
 		showLevelSelect: vi.fn(),
 		showPractice: vi.fn(),
 		setPracticeClefUI: vi.fn(),

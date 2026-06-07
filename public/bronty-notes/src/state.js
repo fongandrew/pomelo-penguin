@@ -211,8 +211,8 @@ export function resetGame(state, effects, levelId = state.levelId) {
 	state.turnHoldUntil = 0;
 	state.turnEndAt = 0;
 
-	// Rebuild the keyboard for this clef and light up its active note range.
-	effects.setupKeyboard(level.clef, level.noteSet);
+	// Rebuild the keyboard for this clef (highlights only the landmark anchors).
+	effects.setupKeyboard(level.clef);
 
 	// Bronty starts resting at the clef landmark (treble: G line; bass: F line).
 	const restY = yForDia(state.layout, state.layout.landmarkDia);
@@ -304,8 +304,7 @@ export function goToPractice(state, effects) {
 	state.popups = [];
 	state.marks = [];
 	state.bronty.tuck = 1;
-	// Every key playable, none specially highlighted.
-	effects.setupKeyboard('treble', []);
+	effects.setupKeyboard('treble');
 	effects.setPracticeClefUI('treble');
 	effects.showPractice();
 }
@@ -323,6 +322,6 @@ export function setPracticeClef(state, effects, clef) {
 	state.layout = computeLayout(state.view, clef);
 	state.marks = [];
 	state.popups = [];
-	effects.setupKeyboard(clef, []);
+	effects.setupKeyboard(clef);
 	effects.setPracticeClefUI(clef);
 }

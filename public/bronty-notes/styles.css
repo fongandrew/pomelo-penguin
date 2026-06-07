@@ -139,14 +139,8 @@ canvas {
 	font-size: 15px;
 	pointer-events: none;
 }
-/* In-range keys take a green tint to match the green leaves… */
-.wkey.active {
-	background: linear-gradient(#eaf7d8, #c9e9a6);
-}
-.wkey.active .name {
-	color: #4f7d1f;
-}
-/* …and landmark keys are gold to match the gold landmark leaves. */
+/* Only landmark keys are highlighted (gold, matching the gold landmark leaves);
+   every other key stays plain white so the kid hunts for it. */
 .wkey.landmark {
 	background: linear-gradient(#fff3cf, #ffe49e);
 }

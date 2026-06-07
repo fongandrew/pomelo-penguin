@@ -59,8 +59,7 @@ import { keyboardLayout, nameToMidi } from './pitch.js';
  * @property {(score: number) => void} setScore
  * @property {(streak: number) => void} setStreak
  * @property {(midi: number, on: boolean) => void} keyDown
- * @property {(clef: Clef, noteSet: string[]) => void} setupKeyboard Rebuild keyboard for a clef + highlight.
- * @property {(noteSet: string[]) => void} highlightNoteSet
+ * @property {(clef: Clef) => void} setupKeyboard Rebuild keyboard for a clef + highlight its landmarks.
  * @property {(levels: Level[]) => void} showLevelSelect
  * @property {() => void} showPractice
  * @property {(clef: Clef) => void} setPracticeClefUI Highlight the active free-play clef.
@@ -181,22 +180,14 @@ export function createEffects(els) {
 		keyDown(midi, on) {
 			keyEl(midi)?.classList.toggle('down', on);
 		},
-		setupKeyboard(clef, noteSet) {
+		setupKeyboard(clef) {
 			if (els.keyboard) buildKeyboard(els.keyboard, clef);
-			this.highlightNoteSet(noteSet);
-			// Landmark keys are gold to match the gold landmark leaves; this is the
-			// clef's anchor set, independent of the level's note range.
+			// Only the clef's landmark anchors are highlighted (gold); every other
+			// key stays plain so the kid hunts for it.
 			const landmarks = new Set((LANDMARKS[clef] ?? []).map(nameToMidi));
 			els.keyboard?.querySelectorAll('[data-midi]').forEach((el) => {
 				const midi = Number(/** @type {HTMLElement} */ (el).dataset['midi']);
 				el.classList.toggle('landmark', landmarks.has(midi));
-			});
-		},
-		highlightNoteSet(noteSet) {
-			const active = new Set(noteSet.map(nameToMidi));
-			els.keyboard?.querySelectorAll('[data-midi]').forEach((el) => {
-				const midi = Number(/** @type {HTMLElement} */ (el).dataset['midi']);
-				el.classList.toggle('active', active.has(midi));
 			});
 		},
 		showLevelSelect(levels) {

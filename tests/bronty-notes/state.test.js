@@ -67,7 +67,7 @@ describe('resetGame', () => {
 		expect(state.clef).toBe('bass');
 		expect(state.travelSec).toBe(getLevel(6).travelSec);
 		expect(state.layout.glyph).toBe('\u{1D122}'); // bass clef glyph
-		expect(effects.setupKeyboard).toHaveBeenCalledWith('bass', getLevel(6).noteSet);
+		expect(effects.setupKeyboard).toHaveBeenCalledWith('bass');
 		// Bass leaves carry bass-range midis.
 		expect(state.leaves.every((l) => l.midi <= 60)).toBe(true);
 	});
@@ -124,7 +124,7 @@ describe('goToPractice / setPracticeClef', () => {
 		expect(state.phase).toBe(PHASE.PRACTICE);
 		expect(state.clef).toBe('treble');
 		expect(state.leaves).toEqual([]);
-		expect(effects.setupKeyboard).toHaveBeenLastCalledWith('treble', []);
+		expect(effects.setupKeyboard).toHaveBeenLastCalledWith('treble');
 		expect(effects.showPractice).toHaveBeenCalled();
 	});
 
@@ -136,7 +136,7 @@ describe('goToPractice / setPracticeClef', () => {
 
 		expect(state.clef).toBe('bass');
 		expect(state.layout.glyph).toBe('\u{1D122}');
-		expect(effects.setupKeyboard).toHaveBeenLastCalledWith('bass', []);
+		expect(effects.setupKeyboard).toHaveBeenLastCalledWith('bass');
 		expect(effects.setPracticeClefUI).toHaveBeenLastCalledWith('bass');
 	});
 });
