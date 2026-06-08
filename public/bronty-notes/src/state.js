@@ -10,8 +10,8 @@
  */
 
 import { BRONTY, LEAD_IN, MODE, PHASE, TAIL, TRAVEL_SEC } from './constants.js';
-import { buildSequence, getLevel, LEVELS, secondsPerBeat } from './levels.js';
-import { diatonic, MIDI_INFO } from './pitch.js';
+import { buildSequence, getLevel, keyAccidentals, LEVELS, secondsPerBeat } from './levels.js';
+import { keyLetterMap, keySigMarks } from './pitch.js';
 import { computeLayout, yForDia } from './view.js';
 
 /** @typedef {import('./ui.js').Effects} Effects */
@@ -41,7 +41,8 @@ import { computeLayout, yForDia } from './view.js';
  * @property {number} midi
  * @property {number} index Position in the sequence (drives turn-mode placement).
  * @property {number} dia Diatonic staff position (shared with Bronty's neck height).
- * @property {string} letter Note letter for the eat popup.
+ * @property {string} letter Base note letter (A–G) for the eat popup.
+ * @property {'' | '#' | 'b'} acc The note's own accidental (drives the on-staff ♯/♭ symbol).
  * @property {number} beat Start beat in the song.
  * @property {number} durationBeats Note length in beats — scales the leaf size (rhythm).
  * @property {number} tAtLine Clock time (s) the leaf reaches the hit line.
@@ -95,6 +96,10 @@ import { computeLayout, yForDia } from './view.js';
  * @property {number} levelId
  * @property {Mode} mode Play mode: 'turn' (hunt-and-peck) or 'time' (timed beat).
  * @property {Clef} clef Active clef (drives layout, keyboard, and landmarks).
+ * @property {string} key Active key-signature name ('' = none); drives the on-staff signature.
+ * @property {number} keyCount Number of accidentals in the key signature (reserves staff room).
+ * @property {import('./pitch.js').KeySigMark[]} keyMarks Key-signature symbols to draw after the clef.
+ * @property {Record<string, '#' | 'b'>} keyLetters Letter → accidental implied by the key.
  * @property {number} travelSec Active per-level scroll speed (seconds to cross).
  * @property {number} clock Seconds since the current song started.
  * @property {number} currentIndex Turn mode — index of the note awaiting a press.
@@ -129,6 +134,10 @@ export function createInitialState() {
 		levelId: 1,
 		mode: MODE.TURN,
 		clef: 'treble',
+		key: '',
+		keyCount: 0,
+		keyMarks: [],
+		keyLetters: {},
 		travelSec: TRAVEL_SEC,
 		clock: 0,
 		currentIndex: 0,
@@ -174,8 +183,13 @@ export function resetGame(state, effects, levelId = state.levelId) {
 	state.levelId = levelId;
 	const level = getLevel(levelId);
 	state.clef = level.clef;
+	const accidentals = keyAccidentals(level.key);
+	state.key = level.key ?? '';
+	state.keyCount = accidentals.length;
+	state.keyMarks = keySigMarks(accidentals, level.clef);
+	state.keyLetters = keyLetterMap(accidentals);
 	state.travelSec = level.travelSec;
-	state.layout = computeLayout(state.view, level.clef);
+	state.layout = computeLayout(state.view, level.clef, state.keyCount);
 	const spb = secondsPerBeat(level);
 
 	state.clock = 0;
@@ -186,25 +200,21 @@ export function resetGame(state, effects, levelId = state.levelId) {
 
 	// One leaf per note, its start beat (cumulative, honoring durations) mapped to
 	// a crossing time after the silent lead-in.
-	state.leaves = buildSequence(level, state.rng).map((note, index) => {
-		const info = MIDI_INFO[note.midi];
-		const dia = info ? info.dia : diatonic('B', 4);
-		const letter = info ? info.letter : '?';
-		return {
-			name: note.name,
-			midi: note.midi,
-			index,
-			dia,
-			letter,
-			beat: note.beat,
-			durationBeats: note.durationBeats,
-			tAtLine: LEAD_IN + note.beat * spb,
-			state: /** @type {LeafState} */ ('pending'),
-			eatT: 0,
-			missT: 0,
-			perfect: false,
-		};
-	});
+	state.leaves = buildSequence(level, state.rng).map((note, index) => ({
+		name: note.name,
+		midi: note.midi,
+		index,
+		dia: note.dia,
+		letter: note.letter,
+		acc: note.acc,
+		beat: note.beat,
+		durationBeats: note.durationBeats,
+		tAtLine: LEAD_IN + note.beat * spb,
+		state: /** @type {LeafState} */ ('pending'),
+		eatT: 0,
+		missT: 0,
+		perfect: false,
+	}));
 
 	// Turn-mode cursor: first note starts just off-screen-right and slides to the
 	// line; nothing is timed.
@@ -221,7 +231,7 @@ export function resetGame(state, effects, levelId = state.levelId) {
 	// `bronty.x/y` is the mouth point, so it sits at the landmark plus the mouth
 	// offset (the head is drawn back-left of it).
 	const restY = yForDia(state.layout, state.layout.landmarkDia);
-	const mouthX = BRONTY.restX + state.layout.contentLeft + BRONTY.mouthDx;
+	const mouthX = state.layout.restHeadX + BRONTY.mouthDx;
 	const mouthY = restY + BRONTY.mouthDy;
 	Object.assign(state.bronty, {
 		x: mouthX,
@@ -308,6 +318,10 @@ export function setMode(state, effects, mode) {
 export function goToPractice(state, effects) {
 	state.phase = PHASE.PRACTICE;
 	state.clef = 'treble';
+	state.key = '';
+	state.keyCount = 0;
+	state.keyMarks = [];
+	state.keyLetters = {};
 	state.travelSec = TRAVEL_SEC;
 	state.layout = computeLayout(state.view, 'treble');
 	state.clock = 0;

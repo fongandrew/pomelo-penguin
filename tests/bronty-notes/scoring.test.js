@@ -21,6 +21,7 @@ function leaf(over) {
 		index: 0,
 		dia: 28,
 		letter: 'C',
+		acc: '',
 		beat: 0,
 		durationBeats: 1,
 		tAtLine: 5,

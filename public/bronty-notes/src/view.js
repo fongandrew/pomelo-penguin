@@ -8,7 +8,7 @@
  * into the layout so the renderer/state never branch on clef themselves.
  */
 
-import { MIN_SPEED, TRAVEL_SEC } from './constants.js';
+import { BRONTY, MIN_SPEED, TRAVEL_SEC } from './constants.js';
 import { diatonic } from './pitch.js';
 
 /** @typedef {import('./state.js').View} View */
@@ -90,6 +90,9 @@ export const CLEF_GEOM = {
  * @property {number} clefAscRatio Glyph ink extent above the baseline ÷ font-size (baked).
  * @property {number} clefDescRatio Glyph ink extent below the baseline ÷ font-size (baked).
  * @property {number} contentLeft Wide-screen left shift of the measure, freeing room for Bronty's neck.
+ * @property {number} keyCount Number of key-signature accidentals (0 = none).
+ * @property {number} keySigX X of the first key-signature symbol (just right of the clef).
+ * @property {number} restHeadX Bronty's resting head-center X (over the clef when a key signature shows).
  */
 
 /** Vertical clearance (px) reserved at the top for the HUD badges + mute button. */
@@ -112,9 +115,10 @@ const RESERVE_HALFSTEPS = 19;
  *
  * @param {View} view
  * @param {Clef} [clef]
+ * @param {number} [keyCount] Number of key-signature accidentals to reserve room for.
  * @returns {Layout}
  */
-export function computeLayout(view, clef = 'treble') {
+export function computeLayout(view, clef = 'treble', keyCount = 0) {
 	const maxGapToFit = (view.h - TOP_PAD - BOTTOM_PAD) / (RESERVE_HALFSTEPS * 0.5);
 	const lineGap = Math.min(Math.max(Math.min(view.h * 0.085, maxGapToFit), 14), 34);
 	const half = lineGap / 2;
@@ -126,14 +130,29 @@ export function computeLayout(view, clef = 'treble') {
 	// glorious runway. A moderate amount; zero on phones.
 	const contentLeft = Math.min(Math.max((view.w - 840) * 0.11, 0), 110);
 	const geom = CLEF_GEOM[clef];
+	// Reserve room between the clef and the hit line for the key signature so the
+	// accidentals sit clear of the (wide) clef glyph and the leaves. The treble
+	// clef ink runs ~3 staff-spaces wide, so the first symbol starts well past it.
+	const keySigStep = lineGap * 1.05;
+	const keySigX = geom.clefX + contentLeft + lineGap * 3.7;
+	const keySigW = keyCount * keySigStep;
+	const baseHitX = Math.max(108, view.w * 0.15) + contentLeft;
+	// When a key signature shows, tuck Bronty's resting head over the clef glyph so
+	// it never covers the accidentals; otherwise keep the roomier default rest spot.
+	const restHeadX =
+		keyCount > 0 ? geom.clefX + contentLeft + lineGap * 0.9 : BRONTY.restX + contentLeft;
 	return {
-		// Sit the hit line near the left — near the clef and Bronty's reach.
-		hitX: Math.max(108, view.w * 0.15) + contentLeft,
+		// Sit the hit line near the left — near the clef and Bronty's reach. With a
+		// key signature, push it past the last accidental so leaves never collide.
+		hitX: keyCount > 0 ? Math.max(baseHitX, keySigX + keySigW + lineGap * 1.3) : baseHitX,
 		centerY,
 		lineGap,
 		half,
 		leafRx: lineGap * 0.52,
 		contentLeft,
+		keyCount,
+		keySigX,
+		restHeadX,
 		anchorDia: geom.anchorDia,
 		bottomLineDia: geom.bottomLineDia,
 		topLineDia: geom.topLineDia,

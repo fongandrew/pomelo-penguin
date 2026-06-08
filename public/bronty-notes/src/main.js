@@ -54,7 +54,7 @@ export function start() {
 		gameCanvas.width = Math.round(w * dpr);
 		gameCanvas.height = Math.round(h * dpr);
 		renderCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-		state.layout = computeLayout(state.view, state.clef);
+		state.layout = computeLayout(state.view, state.clef, state.keyCount);
 		checkOrientation();
 	}
 

@@ -8,7 +8,7 @@
  * bass, landmarks → full range, slow → fast, and uniform → mixed rhythm.
  */
 
-import { nameToMidi } from './pitch.js';
+import { nameToMidi, parseName } from './pitch.js';
 
 /**
  * A sequence entry: a bare note name (a quarter note) or an explicit
@@ -27,8 +27,39 @@ import { nameToMidi } from './pitch.js';
  * @property {number} travelSec Seconds a leaf takes to cross the screen (lower = faster).
  * @property {'uniform' | 'mixed'} [rhythm] Rhythm complexity for `'auto'` generation.
  * @property {number} [length] Note count for `'auto'` sequences.
+ * @property {string} [key] Key-signature name (see `KEYS`), e.g. `'G'`, `'F'`, `'D'`, `'Dm'`. Omitted = C major / no accidentals.
  * @property {'auto' | SeqEntry[]} sequence
  */
+
+/**
+ * Key signatures by name → their accidentals in canonical order. A song names a
+ * key (e.g. `'G'`) and the staff draws those accidentals once after the clef;
+ * notes whose accidental the key implies skip their own symbol, and a note that
+ * contradicts the key shows a natural. Minor keys reuse their relative-major
+ * signature (`'Em'` = `'G'`, `'Dm'` = `'F'`).
+ *
+ * @type {Record<string, string[]>}
+ */
+export const KEYS = {
+	C: [],
+	G: ['F#'],
+	D: ['F#', 'C#'],
+	A: ['F#', 'C#', 'G#'],
+	F: ['Bb'],
+	Bb: ['Bb', 'Eb'],
+	Em: ['F#'],
+	Dm: ['Bb'],
+};
+
+/**
+ * The accidentals for a level's key, or `[]` when it has no key signature.
+ *
+ * @param {string | undefined} key
+ * @returns {string[]}
+ */
+export function keyAccidentals(key) {
+	return key ? (KEYS[key] ?? []) : [];
+}
 
 /**
  * Landmark notes per clef — the anchors the random generator biases toward
@@ -422,6 +453,253 @@ export const LEVELS = [
 			{ pitch: 'C4', dur: 2 },
 		],
 	},
+	// Sharps & flats tier: real tunes that introduce accidentals. First per-note
+	// (Für Elise), then key signatures (sharp, flat, two-sharp), then a key
+	// signature with cancelling naturals (Greensleeves in D minor).
+	{
+		id: 13,
+		name: 'Für Elise',
+		clef: 'treble',
+		noteSet: ['C4', 'E4', 'G#4', 'A4', 'B4', 'C5', 'D5', 'D#5', 'E5'],
+		bpm: 69,
+		travelSec: 4.8,
+		// Beethoven's opening — D♯ and G♯ as per-note sharps (no key signature).
+		sequence: [
+			'E5',
+			'D#5',
+			'E5',
+			'D#5',
+			'E5',
+			'B4',
+			'D5',
+			'C5',
+			{ pitch: 'A4', dur: 2 },
+			'C4',
+			'E4',
+			'A4',
+			{ pitch: 'B4', dur: 2 },
+			'E4',
+			'G#4',
+			'B4',
+			{ pitch: 'C5', dur: 2 },
+			'E4',
+			'E5',
+			'D#5',
+			'E5',
+			'D#5',
+			'E5',
+			'B4',
+			'D5',
+			'C5',
+			{ pitch: 'A4', dur: 2 },
+		],
+	},
+	{
+		id: 14,
+		name: 'Happy Birthday',
+		clef: 'treble',
+		key: 'G',
+		noteSet: ['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C5', 'D5'],
+		bpm: 60,
+		travelSec: 5.4,
+		// In G major: every F is F♯, read off the one-sharp key signature.
+		sequence: [
+			'D4',
+			'D4',
+			'E4',
+			'D4',
+			'G4',
+			{ pitch: 'F#4', dur: 2 },
+			'D4',
+			'D4',
+			'E4',
+			'D4',
+			'A4',
+			{ pitch: 'G4', dur: 2 },
+			'D4',
+			'D4',
+			'D5',
+			'B4',
+			'G4',
+			'F#4',
+			{ pitch: 'E4', dur: 2 },
+			'C5',
+			'C5',
+			'B4',
+			'G4',
+			'A4',
+			{ pitch: 'G4', dur: 2 },
+		],
+	},
+	{
+		id: 15,
+		name: 'Twinkle in F',
+		clef: 'treble',
+		key: 'F',
+		noteSet: ['F4', 'G4', 'A4', 'Bb4', 'C5', 'D5'],
+		bpm: 60,
+		travelSec: 5.4,
+		// In F major: every B is B♭, read off the one-flat key signature.
+		sequence: [
+			'F4',
+			'F4',
+			'C5',
+			'C5',
+			'D5',
+			'D5',
+			{ pitch: 'C5', dur: 2 },
+			'Bb4',
+			'Bb4',
+			'A4',
+			'A4',
+			'G4',
+			'G4',
+			{ pitch: 'F4', dur: 2 },
+			'C5',
+			'C5',
+			'Bb4',
+			'Bb4',
+			'A4',
+			'A4',
+			{ pitch: 'G4', dur: 2 },
+			'C5',
+			'C5',
+			'Bb4',
+			'Bb4',
+			'A4',
+			'A4',
+			{ pitch: 'G4', dur: 2 },
+			'F4',
+			'F4',
+			'C5',
+			'C5',
+			'D5',
+			'D5',
+			{ pitch: 'C5', dur: 2 },
+			'Bb4',
+			'Bb4',
+			'A4',
+			'A4',
+			'G4',
+			'G4',
+			{ pitch: 'F4', dur: 2 },
+		],
+	},
+	{
+		id: 16,
+		name: 'Joy to the World',
+		clef: 'treble',
+		key: 'D',
+		noteSet: ['D4', 'E4', 'F#4', 'G4', 'A4', 'B4', 'C#5', 'D5'],
+		bpm: 66,
+		travelSec: 5.0,
+		// In D major: F♯ and C♯ both come from the two-sharp key signature. The
+		// opening is the full descending D-major scale.
+		sequence: [
+			'D5',
+			'C#5',
+			'B4',
+			'A4',
+			'G4',
+			'F#4',
+			'E4',
+			{ pitch: 'D4', dur: 2 },
+			'A4',
+			'B4',
+			'B4',
+			'C#5',
+			'C#5',
+			{ pitch: 'D5', dur: 2 },
+			'F#4',
+			'F#4',
+			'F#4',
+			'F#4',
+			'G4',
+			'A4',
+			'F#4',
+			'E4',
+			'E4',
+			'E4',
+			'F#4',
+			'G4',
+			'E4',
+			'D5',
+			'D5',
+			'B4',
+			'A4',
+			'G4',
+			'F#4',
+			'E4',
+			{ pitch: 'D4', dur: 2 },
+		],
+	},
+	{
+		id: 17,
+		name: 'Greensleeves',
+		clef: 'treble',
+		key: 'Dm',
+		noteSet: ['A4', 'B4', 'C#5', 'C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'Bb5', 'B5', 'C6'],
+		bpm: 60,
+		travelSec: 5.0,
+		// D minor (one flat, B♭). The raised leading tone is C♯ (a sharp), and the
+		// Dorian sixth is B♮ — a natural that cancels the key's B♭. Reads both.
+		sequence: [
+			'D5',
+			'F5',
+			'G5',
+			'A5',
+			'Bb5',
+			'A5',
+			'G5',
+			'E5',
+			{ pitch: 'C5', dur: 2 },
+			'D5',
+			'E5',
+			'F5',
+			'D5',
+			'D5',
+			'C#5',
+			'D5',
+			'E5',
+			'C#5',
+			{ pitch: 'A4', dur: 2 },
+			'D5',
+			'F5',
+			'G5',
+			'A5',
+			'Bb5',
+			'A5',
+			'G5',
+			'E5',
+			{ pitch: 'C5', dur: 2 },
+			'D5',
+			'E5',
+			'F5',
+			'E5',
+			'D5',
+			'C#5',
+			'B4',
+			'C#5',
+			{ pitch: 'D5', dur: 2 },
+			'C6',
+			'C6',
+			'B5',
+			'A5',
+			'G5',
+			'E5',
+			'C5',
+			'D5',
+			{ pitch: 'E5', dur: 2 },
+			'F5',
+			'D5',
+			'D5',
+			'C#5',
+			'D5',
+			'E5',
+			'C#5',
+			{ pitch: 'A4', dur: 2 },
+		],
+	},
 ];
 
 /**
@@ -462,8 +740,11 @@ export function secondsPerBeat(level) {
 
 /**
  * @typedef {object} SeqNote
- * @property {string} name Note name (e.g. "E4").
+ * @property {string} name Note name (e.g. "E4", "F#4", "Bb3").
  * @property {number} midi
+ * @property {number} dia Diatonic staff position (from the spelling, not the MIDI).
+ * @property {'' | '#' | 'b'} acc The note's own accidental.
+ * @property {string} letter Base letter A–G.
  * @property {number} beat Start beat within the song (cumulative, accounts for durations).
  * @property {number} durationBeats Length of the note in beats.
  */
@@ -559,7 +840,16 @@ export function buildSequence(level, rng = Math.random) {
 
 	let beat = 0;
 	return entries.map((e) => {
-		const note = { name: e.name, midi: nameToMidi(e.name), beat, durationBeats: e.dur };
+		const p = parseName(e.name);
+		const note = {
+			name: e.name,
+			midi: p.midi,
+			dia: p.dia,
+			acc: p.acc,
+			letter: p.letter,
+			beat,
+			durationBeats: e.dur,
+		};
 		beat += e.dur;
 		return note;
 	});

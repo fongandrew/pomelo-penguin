@@ -14,6 +14,9 @@
 /** @type {Record<string, number>} Letter → index within an octave (C=0 … B=6). */
 export const LETTER_IDX = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
 
+/** @type {Record<string, number>} Letter → its natural semitone within an octave. */
+const LETTER_SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
 /** Semitone-within-octave → natural letter (undefined for the 5 black keys). @type {Record<number, string>} */
 const SEMI_TO_LETTER = { 0: 'C', 2: 'D', 4: 'E', 5: 'F', 7: 'G', 9: 'A', 11: 'B' };
 
@@ -83,6 +86,44 @@ for (let midi = LOW_MIDI; midi <= HIGH_MIDI; midi++) {
 	const info = midiToInfo(midi);
 	MIDI_INFO[midi] = info;
 	if (!info.letter.includes('#')) NAME_TO_MIDI[`${info.letter}${info.octave}`] = midi;
+}
+
+/**
+ * The conventional ("more obvious") spelling for each pitch class, used when a
+ * note has no musical context to spell it — free play, or a wrong press. Black
+ * keys default to the common name a casual reader expects: B♭ not A♯, E♭ not D♯,
+ * A♭ not G♯, but C♯/F♯ (where the sharp is the common one). Inside a song the
+ * authored spelling wins; this is only the fallback. @type {Record<number, [string, '' | '#' | 'b']>}
+ */
+const COMMON_PC = {
+	0: ['C', ''],
+	1: ['C', '#'],
+	2: ['D', ''],
+	3: ['E', 'b'],
+	4: ['E', ''],
+	5: ['F', ''],
+	6: ['F', '#'],
+	7: ['G', ''],
+	8: ['A', 'b'],
+	9: ['A', ''],
+	10: ['B', 'b'],
+	11: ['B', ''],
+};
+
+/**
+ * The common-spelling info for a MIDI note: its display label (with a ♯/♭ glyph)
+ * and the diatonic position of that spelling, so a free-play popup or a wrong-note
+ * readout shows the obvious name on the right staff line (B♭ on the B line).
+ *
+ * @param {number} midi
+ * @returns {{ letter: string, acc: '' | '#' | 'b', dia: number, label: string }}
+ */
+export function commonInfo(midi) {
+	const pc = ((midi % 12) + 12) % 12;
+	const [letter, acc] = COMMON_PC[pc] ?? ['C', ''];
+	const octave = Math.floor(midi / 12) - 1;
+	const label = letter + (acc === '#' ? '♯' : acc === 'b' ? '♭' : '');
+	return { letter, acc, dia: diatonic(letter, octave), label };
 }
 
 /**
@@ -167,14 +208,100 @@ export const BLACK = TREBLE.black;
 export const KEYMAP = TREBLE.keymap;
 
 /**
- * Resolve a note name like "E4" to its MIDI number, throwing on anything outside
- * the known range (typos in level data should fail loudly, not silently misplay).
+ * A note name parsed into its spelling. The accidental shifts the MIDI number but
+ * NOT the diatonic position — that's the whole point of spelling: B♭ and A♯ are
+ * the same key (`midi` 58) yet sit on different staff lines (`dia` of B vs A), so
+ * the renderer must keep the authored spelling rather than re-deriving from MIDI.
+ *
+ * @typedef {object} PitchSpelling
+ * @property {string} letter Base letter A–G (no accidental).
+ * @property {'' | '#' | 'b'} acc The accidental, if any.
+ * @property {number} octave
+ * @property {number} midi
+ * @property {number} dia Diatonic staff position (accidental-independent).
+ */
+
+/**
+ * Parse a note name like "E4", "F#4", or "Bb3" into its spelling. Accepts an
+ * optional `#`/`b` between the letter and octave. Throws on a malformed name or
+ * one outside the playable C2–C6 span, so typos in level data fail loudly.
+ *
+ * @param {string} name
+ * @returns {PitchSpelling}
+ */
+export function parseName(name) {
+	const m = /^([A-Ga-g])([#b]?)(-?\d+)$/.exec(name);
+	if (!m) throw new Error(`unknown note name: ${name}`);
+	const letter = (m[1] ?? '').toUpperCase();
+	const acc = /** @type {'' | '#' | 'b'} */ (m[2] ?? '');
+	const octave = Number(m[3]);
+	const base = LETTER_SEMI[letter];
+	if (base === undefined) throw new Error(`bad note letter: ${name}`);
+	const midi = (octave + 1) * 12 + base + (acc === '#' ? 1 : acc === 'b' ? -1 : 0);
+	if (midi < LOW_MIDI || midi > HIGH_MIDI) throw new Error(`note out of range: ${name}`);
+	return { letter, acc, octave, midi, dia: diatonic(letter, octave) };
+}
+
+/**
+ * Resolve a note name like "E4" or "F#4" to its MIDI number, throwing on anything
+ * malformed or outside the known range (typos in level data should fail loudly,
+ * not silently misplay).
  *
  * @param {string} name
  * @returns {number}
  */
 export function nameToMidi(name) {
-	const midi = NAME_TO_MIDI[name];
-	if (midi === undefined) throw new Error(`unknown note name: ${name}`);
-	return midi;
+	return parseName(name).midi;
+}
+
+/** Canonical key-signature accidental order, and the staff octave for each. */
+const SHARP_ORDER = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
+const FLAT_ORDER = ['B', 'E', 'A', 'D', 'G', 'C', 'F'];
+/** @type {Record<'treble' | 'bass', number[]>} Octave for the i-th sharp, per clef. */
+const SHARP_OCT = { treble: [5, 5, 5, 5, 4, 5, 4], bass: [3, 3, 3, 3, 2, 3, 2] };
+/** @type {Record<'treble' | 'bass', number[]>} Octave for the i-th flat, per clef. */
+const FLAT_OCT = { treble: [4, 5, 4, 5, 4, 5, 4], bass: [2, 3, 2, 3, 2, 3, 2] };
+
+/**
+ * @typedef {object} KeySigMark
+ * @property {string} letter The altered letter (A–G).
+ * @property {'#' | 'b'} acc
+ * @property {number} dia Diatonic position the symbol sits at on the staff.
+ */
+
+/**
+ * Resolve a key signature's accidentals (e.g. `['F#', 'C#']`) into staff marks at
+ * their canonical positions for the given clef, in left-to-right drawing order.
+ *
+ * @param {string[]} accidentals
+ * @param {'treble' | 'bass'} clef
+ * @returns {KeySigMark[]}
+ */
+export function keySigMarks(accidentals, clef) {
+	return accidentals.map((a) => {
+		const letter = a[0] ?? '';
+		const acc = /** @type {'#' | 'b'} */ (a.slice(1));
+		const order = acc === '#' ? SHARP_ORDER : FLAT_ORDER;
+		const octs = acc === '#' ? SHARP_OCT[clef] : FLAT_OCT[clef];
+		const octave = octs[order.indexOf(letter)] ?? 4;
+		return { letter, acc, dia: diatonic(letter, octave) };
+	});
+}
+
+/**
+ * Build a letter → accidental lookup from a key signature, used to decide whether
+ * a note's accidental is implied by the key (suppress its symbol) or contradicts
+ * it (draw a natural).
+ *
+ * @param {string[]} accidentals
+ * @returns {Record<string, '#' | 'b'>}
+ */
+export function keyLetterMap(accidentals) {
+	/** @type {Record<string, '#' | 'b'>} */
+	const map = {};
+	for (const a of accidentals) {
+		const letter = a[0];
+		if (letter) map[letter] = /** @type {'#' | 'b'} */ (a.slice(1));
+	}
+	return map;
 }

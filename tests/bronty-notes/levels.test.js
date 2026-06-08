@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildSequence,
 	getLevel,
+	keyAccidentals,
 	LEVELS,
 	nextLevelId,
 	secondsPerBeat,
 } from '../../public/bronty-notes/src/levels.js';
-import { nameToMidi } from '../../public/bronty-notes/src/pitch.js';
+import { keyboardLayout, nameToMidi, parseName } from '../../public/bronty-notes/src/pitch.js';
 
 /**
  * The note name of a sequence entry (string entries are quarter notes).
@@ -70,6 +71,46 @@ describe('buildSequence — authored', () => {
 			if (level.sequence === 'auto') continue;
 			for (const entry of level.sequence) {
 				expect(() => nameToMidi(entryName(entry))).not.toThrow();
+			}
+		}
+	});
+
+	it('carries each note spelling (acc + diatonic) through to the sequence', () => {
+		const seq = buildSequence(getLevel(13)); // Für Elise — has D♯ and G♯
+		const dSharp = seq.find((n) => n.name === 'D#5');
+		expect(dSharp?.acc).toBe('#');
+		expect(dSharp?.letter).toBe('D');
+		expect(dSharp?.dia).toBe(parseName('D#5').dia);
+		// A B♭ keeps its flat spelling (not re-spelled as A♯).
+		const bFlat = buildSequence(getLevel(15)).find((n) => n.name === 'Bb4');
+		expect(bFlat?.acc).toBe('b');
+		expect(bFlat?.letter).toBe('B');
+	});
+
+	it('every note is reachable on its clef keyboard window', () => {
+		for (const level of LEVELS) {
+			if (level.sequence === 'auto') continue;
+			const playable = new Set(Object.values(keyboardLayout(level.clef).keymap));
+			for (const entry of level.sequence) {
+				expect(playable.has(nameToMidi(entryName(entry)))).toBe(true);
+			}
+		}
+	});
+});
+
+describe('keyAccidentals', () => {
+	it('resolves named keys and treats an absent key as no accidentals', () => {
+		expect(keyAccidentals('G')).toEqual(['F#']);
+		expect(keyAccidentals('D')).toEqual(['F#', 'C#']);
+		expect(keyAccidentals('F')).toEqual(['Bb']);
+		expect(keyAccidentals('Dm')).toEqual(['Bb']); // minor reuses its relative-major signature
+		expect(keyAccidentals(undefined)).toEqual([]);
+	});
+
+	it('every level key resolves and every key accidental is a real note letter', () => {
+		for (const level of LEVELS) {
+			for (const acc of keyAccidentals(level.key)) {
+				expect(() => parseName(`${acc}4`)).not.toThrow();
 			}
 		}
 	});

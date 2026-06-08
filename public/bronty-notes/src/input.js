@@ -8,7 +8,7 @@
  */
 
 import { CHOMP_DURATION, MODE, PHASE, SAD_DURATION } from './constants.js';
-import { keyboardLayout, MIDI_INFO } from './pitch.js';
+import { commonInfo, keyboardLayout } from './pitch.js';
 import { findTargetLeaf, gradeTiming } from './scoring.js';
 import { goToLevelSelect, goToPractice, setMode, setPracticeClef, startGame } from './state.js';
 import { scrollSpeed, yForDia } from './view.js';
@@ -44,6 +44,28 @@ function chomp(state, leaf, perfect) {
 	bronty.perfect = perfect;
 }
 
+/** Accidental → its symbol for the floating letter popup. @type {Record<string, string>} */
+const ACC_MARK = { '#': '♯', b: '♭' };
+
+/**
+ * Push the always-on letter popup for a press. When the press matches the leaf
+ * being judged, use the song's spelling (so a B♭ reads "B♭", not the keyboard's
+ * "A♯"); otherwise fall back to the note's common spelling (B♭ over A♯).
+ *
+ * @param {State} state
+ * @param {number} midi
+ * @param {Leaf | null} leaf
+ */
+function pushPressPopup(state, midi, leaf) {
+	if (leaf && leaf.midi === midi) {
+		const letter = leaf.letter + (ACC_MARK[leaf.acc] ?? '');
+		state.popups.push({ letter, dia: leaf.dia, born: state.clock });
+	} else {
+		const c = commonInfo(midi);
+		state.popups.push({ letter: c.label, dia: c.dia, born: state.clock });
+	}
+}
+
 /**
  * Handle one note-on. Always audible + labelled; scored only if it lands on a
  * crossing leaf during PLAY.
@@ -58,27 +80,34 @@ export function pressNote(state, midi, effects, audio) {
 	audio.ensure();
 	audio.playNote(midi);
 
-	const info = MIDI_INFO[midi];
-
 	// Free play: optionally show where the note sits on the staff, never score.
 	if (state.phase === PHASE.PRACTICE) {
-		if (state.showStaff && info) {
-			state.popups.push({ letter: info.letter, dia: info.dia, born: state.clock });
-			state.marks.push({ dia: info.dia, born: state.clock });
+		if (state.showStaff) {
+			const c = commonInfo(midi);
+			state.popups.push({ letter: c.label, dia: c.dia, born: state.clock });
+			state.marks.push({ dia: c.dia, born: state.clock });
 		}
 		return { outcome: 'none', grade: null };
 	}
 
-	// Always-on letter at the hit line (spec §11).
-	if (info) state.popups.push({ letter: info.letter, dia: info.dia, born: state.clock });
+	if (state.phase !== PHASE.PLAY) {
+		const c = commonInfo(midi);
+		state.popups.push({ letter: c.label, dia: c.dia, born: state.clock });
+		return { outcome: 'none', grade: null };
+	}
 
-	if (state.phase !== PHASE.PLAY) return { outcome: 'none', grade: null };
+	// Find the leaf this press is judged against (mode-specific) so the always-on
+	// letter popup can show the song's spelling on a match (e.g. "B♭", not "A♯").
+	const turn = state.mode === MODE.TURN;
+	const speed = scrollSpeed(state.view, state.layout, state.travelSec);
+	const target = turn
+		? (state.leaves[state.currentIndex] ?? null)
+		: findTargetLeaf(state.leaves, state.layout, speed, state.clock);
+	pushPressPopup(state, midi, target);
 
 	// Turn mode: judge against the single note waiting at the line, no timing.
-	if (state.mode === MODE.TURN) return pressTurn(state, midi, effects);
+	if (turn) return pressTurn(state, midi, effects);
 
-	const speed = scrollSpeed(state.view, state.layout, state.travelSec);
-	const target = findTargetLeaf(state.leaves, state.layout, speed, state.clock);
 	if (!target) return { outcome: 'none', grade: null };
 
 	if (midi === target.midi) {

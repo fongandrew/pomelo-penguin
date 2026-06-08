@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+	commonInfo,
 	diatonic,
 	keyboardLayout,
+	keyLetterMap,
+	keySigMarks,
 	MIDI_INFO,
 	midiToFreq,
 	NAME_TO_MIDI,
 	nameToMidi,
+	parseName,
 } from '../../public/bronty-notes/src/pitch.js';
 
 describe('diatonic', () => {
@@ -51,6 +55,70 @@ describe('nameToMidi', () => {
 		expect(nameToMidi('F3')).toBe(53); // bass landmark resolves now
 		expect(nameToMidi('C2')).toBe(36);
 		expect(() => nameToMidi('Z9')).toThrow();
+	});
+
+	it('resolves accidental names', () => {
+		expect(nameToMidi('F#4')).toBe(66);
+		expect(nameToMidi('Bb3')).toBe(58);
+		expect(() => nameToMidi('C7')).toThrow(); // out of the playable range
+	});
+});
+
+describe('parseName', () => {
+	it('spells B♭ and A♯ as the same key on different staff lines', () => {
+		const bFlat = parseName('Bb3');
+		const aSharp = parseName('A#3');
+		// Same sounding pitch …
+		expect(bFlat.midi).toBe(aSharp.midi);
+		// … but the accidental shifts MIDI, not the diatonic position, so they sit
+		// on the B line vs the A line respectively.
+		expect(bFlat.dia).toBe(diatonic('B', 3));
+		expect(aSharp.dia).toBe(diatonic('A', 3));
+		expect(bFlat.dia).not.toBe(aSharp.dia);
+		expect(bFlat.acc).toBe('b');
+		expect(aSharp.acc).toBe('#');
+	});
+
+	it('a sharp shares its natural letter and staff line', () => {
+		const fSharp = parseName('F#4');
+		expect(fSharp.letter).toBe('F');
+		expect(fSharp.dia).toBe(diatonic('F', 4));
+		expect(parseName('F4').acc).toBe('');
+	});
+});
+
+describe('keySigMarks / keyLetterMap', () => {
+	it('places the treble sharps at their canonical staff positions, in order', () => {
+		const marks = keySigMarks(['F#', 'C#'], 'treble');
+		expect(marks.map((m) => m.letter)).toEqual(['F', 'C']);
+		expect(marks[0]?.dia).toBe(diatonic('F', 5)); // F♯ on the top line
+		expect(marks[1]?.dia).toBe(diatonic('C', 5)); // C♯ in the third space
+	});
+
+	it('places a treble flat on its line and maps the letter for cancellation', () => {
+		const marks = keySigMarks(['Bb'], 'treble');
+		expect(marks[0]?.dia).toBe(diatonic('B', 4)); // B♭ on the middle line
+		expect(keyLetterMap(['Bb'])).toEqual({ B: 'b' });
+		expect(keyLetterMap(['F#', 'C#'])).toEqual({ F: '#', C: '#' });
+	});
+});
+
+describe('commonInfo', () => {
+	it('spells black keys with the obvious name (B♭ over A♯) on the matching line', () => {
+		// 70 = A♯4 / B♭4 → the common name is B♭, on the B line.
+		expect(commonInfo(70).label).toBe('B♭');
+		expect(commonInfo(70).dia).toBe(diatonic('B', 4));
+		expect(commonInfo(63).label).toBe('E♭'); // not D♯
+		expect(commonInfo(68).label).toBe('A♭'); // not G♯
+		// C♯/F♯ keep the sharp (the common one there).
+		expect(commonInfo(61).label).toBe('C♯');
+		expect(commonInfo(66).label).toBe('F♯');
+	});
+
+	it('leaves white keys as plain letters', () => {
+		expect(commonInfo(60).label).toBe('C');
+		expect(commonInfo(67).label).toBe('G');
+		expect(commonInfo(67).dia).toBe(diatonic('G', 4));
 	});
 });
 

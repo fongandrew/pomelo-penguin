@@ -22,6 +22,67 @@ const LANDMARK_DIA = {
 	bass: new Set([diatonic('C', 4), diatonic('F', 3)]),
 };
 
+/** Accidental code → its Noto Music glyph (sharp, flat, natural). @type {Record<string, string>} */
+const ACC_GLYPH = { '#': '♯', b: '♭', n: '♮' };
+
+/**
+ * Where the symbol's pitch-reference point sits, as a fraction of its ink height
+ * measured DOWN from the ink top (0 = top of ink, 1 = bottom). A ♯/♮ references
+ * its center (0.5); a ♭ references its bowl, which sits low because the stem rises
+ * above it. @type {Record<string, number>}
+ */
+const ACC_REF = { '♯': 0.5, '♮': 0.5, '♭': 0.72 };
+
+/**
+ * Cached ink ratios (extent above/below the alphabetic baseline ÷ font size) per
+ * accidental glyph, measured once from the loaded webfont. Like the clef's baked
+ * ratios, but measured live so each engine centers on its OWN rendering — there's
+ * no cross-engine constant to disagree on. @type {Record<string, { asc: number, desc: number }> | null}
+ */
+let accInk = null;
+
+/**
+ * Draw an accidental glyph so its pitch-reference point lands exactly on `(x, y)`.
+ * Uses the Noto Music webfont (so it matches the clef's quality); placement comes
+ * from the glyph's measured ink box, not a guessed baseline offset. Drawn only
+ * once the font is ready (same as the clef) so the measurement is real.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {'#' | 'b' | 'n'} acc
+ * @param {number} x Horizontal center.
+ * @param {number} y Target staff Y for the reference point.
+ * @param {number} size Font size in px.
+ * @param {number} [alpha]
+ */
+function drawAccidental(ctx, acc, x, y, size, alpha = 1) {
+	if (!clefFontReady) return;
+	const glyph = ACC_GLYPH[acc];
+	if (!glyph) return;
+	ctx.save();
+	ctx.fillStyle = '#3f2a12';
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'alphabetic';
+	ctx.font = `${size}px "Noto Music", serif`;
+	if (!accInk) {
+		accInk = {};
+		for (const g of Object.values(ACC_GLYPH)) {
+			const m = ctx.measureText(g);
+			accInk[g] = {
+				asc: (m.actualBoundingBoxAscent || 0) / size,
+				desc: (m.actualBoundingBoxDescent || 0) / size,
+			};
+		}
+	}
+	const ink = accInk[glyph] ?? { asc: 0.5, desc: 0.5 };
+	const asc = ink.asc * size;
+	const desc = ink.desc * size;
+	// Reference point's distance below the baseline = (top of ink) + ref·height.
+	const refBelowBaseline = -asc + (ACC_REF[glyph] ?? 0.5) * (asc + desc);
+	ctx.globalAlpha = alpha;
+	ctx.fillText(glyph, x, y - refBelowBaseline);
+	ctx.restore();
+}
+
 // The clef glyph comes from the Noto Music webfont. Drawn only once the font has
 // loaded; until then the staff renders without it (no layout shift, no error).
 let clefFontReady = false;
@@ -75,6 +136,25 @@ function drawStaff(ctx, state) {
 	}
 
 	if (clefFontReady) drawClef(ctx, layout);
+	if (state.phase === PHASE.PLAY) drawKeySig(ctx, state);
+}
+
+/**
+ * Draw the key signature: each accidental once, just right of the clef, at its
+ * canonical staff position. Drawn during play only (the picker/practice staff has
+ * no song, so no key).
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ */
+function drawKeySig(ctx, state) {
+	const { layout, keyMarks } = state;
+	const step = layout.lineGap * 1.05;
+	keyMarks.forEach((mark, i) => {
+		const x = layout.keySigX + i * step;
+		const y = yForDia(layout, mark.dia);
+		drawAccidental(ctx, mark.acc, x, y, layout.lineGap * 2.7);
+	});
 }
 
 /**
@@ -127,7 +207,7 @@ function drawHitLine(ctx, layout) {
  * @param {State} state
  */
 function drawLeaves(ctx, state) {
-	const { view, layout, clock, bronty } = state;
+	const { view, layout, clock, bronty, keyLetters } = state;
 	const turn = state.mode === MODE.TURN;
 	const speed = scrollSpeed(view, layout, state.travelSec);
 	// Turn mode places notes by their queue index relative to the eased cursor.
@@ -212,6 +292,22 @@ function drawLeaves(ctx, state) {
 		ctx.lineTo(rx * 0.7, -ry * 0.25);
 		ctx.stroke();
 		ctx.restore();
+
+		// Accidental on the note: show its ♯/♭ unless the key signature already
+		// implies it, and a ♮ when the note cancels the key. (Per-note relative to
+		// the key, not tracked across a measure — clearer for a new reader.)
+		const keyAcc = keyLetters[leaf.letter];
+		/** @type {'' | '#' | 'b' | 'n'} */
+		let accCode = '';
+		if (leaf.acc) {
+			if (leaf.acc !== keyAcc) accCode = leaf.acc;
+		} else if (keyAcc) {
+			accCode = 'n';
+		}
+		if (accCode) {
+			const ax = x - (rx + layout.lineGap * 0.62) * scale;
+			drawAccidental(ctx, accCode, ax, y, layout.lineGap * 2.4 * scale, alpha);
+		}
 	}
 }
 
@@ -277,7 +373,7 @@ function drawBronty(ctx, state) {
 	// the note at the hit line during a chomp, or a resting spot by the clef.
 	if (bronty.mode === 'chomp' && clock > bronty.chompUntil) bronty.mode = 'rest';
 	if (bronty.mode === 'rest') {
-		bronty.tx = BRONTY.restX + layout.contentLeft + BRONTY.mouthDx;
+		bronty.tx = layout.restHeadX + BRONTY.mouthDx;
 		bronty.ty = restNoteY + BRONTY.mouthDy;
 	}
 	const k = bronty.mode === 'chomp' ? 0.35 : 0.12;
