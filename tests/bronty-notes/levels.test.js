@@ -82,7 +82,7 @@ describe('buildSequence — authored', () => {
 		expect(dSharp?.letter).toBe('D');
 		expect(dSharp?.dia).toBe(parseName('D#5').dia);
 		// A B♭ keeps its flat spelling (not re-spelled as A♯).
-		const bFlat = buildSequence(getLevel(15)).find((n) => n.name === 'Bb4');
+		const bFlat = buildSequence(getLevel(17)).find((n) => n.name === 'Bb4');
 		expect(bFlat?.acc).toBe('b');
 		expect(bFlat?.letter).toBe('B');
 	});
