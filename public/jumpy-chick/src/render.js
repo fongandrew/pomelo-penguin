@@ -7,6 +7,7 @@
  */
 
 import { PHASE } from './constants.js';
+import { CRAB_RIG, crabRigReady } from './sprites.js';
 import { waterY } from './view.js';
 
 /** @typedef {import('./state.js').State} State */
@@ -308,6 +309,92 @@ function drawEnemy(ctx, state, e) {
 	const ex = e.x - state.cameraX;
 	const ey = e.y; // platform top
 	if (e.type === 'crab') {
+		// Prefer the hand-drawn puppet rig once its art has loaded; fall back to
+		// the vector crab until then (and forever, if no assets are present).
+		if (crabRigReady(CRAB_RIG)) drawCrabSprites(ctx, e, ex, ey);
+		else drawCrabVector(ctx, e, ex, ey);
+	} else if (e.type === 'cat') {
+		drawCat(ctx, e, ex, ey);
+	}
+}
+
+/**
+ * Draw a hand-drawn part so its pivot anchor lands at (x, y), rotated by `rot`
+ * radians and optionally mirrored horizontally (`flip = -1`). This is the whole
+ * bridge between art and animation: the caller passes the same procedural
+ * transforms the vector art uses, and the part rides them.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {import('./sprites.js').Part} p
+ * @param {number} x
+ * @param {number} y
+ * @param {number} rot
+ * @param {number} [flip] 1 (default) or -1 to mirror across the pivot.
+ */
+function drawPart(ctx, p, x, y, rot, flip = 1) {
+	if (!p.img) return;
+	ctx.save();
+	ctx.translate(x, y);
+	ctx.rotate(rot);
+	ctx.scale(flip, 1);
+	ctx.drawImage(p.img, -p.anchorX, -p.anchorY, p.w, p.h);
+	ctx.restore();
+}
+
+/**
+ * Hand-drawn crab: composite body + legs + claws under the same `Math.sin`
+ * motion the vector crab uses, so the scuttle stays smooth. Z-order legs →
+ * body → claws (legs behind, claws in front), matching the vector draw.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Enemy} e
+ * @param {number} ex Screen-space crab centre x.
+ * @param {number} ey Platform top.
+ */
+function drawCrabSprites(ctx, e, ex, ey) {
+	const { body, leg, claw, hips, hipY } = CRAB_RIG;
+	const bob = Math.sin(e.anim * 8) * 1.5;
+	const cy = ey - e.h / 2 + bob;
+
+	// Shadow (kept procedural — it's a ground contact cue, not character art).
+	ctx.fillStyle = 'rgba(0,0,0,0.15)';
+	ctx.beginPath();
+	ctx.ellipse(ex, ey - 1, e.w / 2, 3, 0, 0, Math.PI * 2);
+	ctx.fill();
+
+	// Legs — two per hip (left/right), each with its own phase so the six feet
+	// patter out of sync. This per-leg sine is where the scuttle lives.
+	const legPhase = e.anim * 12;
+	const splay = 0.35;
+	hips.forEach((hipX, i) => {
+		const hx = ex + hipX;
+		const hy = cy + hipY;
+		const wob = Math.sin(legPhase + i) * 0.22;
+		drawPart(ctx, leg, hx, hy, splay + wob, 1); // right leg
+		drawPart(ctx, leg, hx, hy, -(splay + wob), -1); // left leg, mirrored
+	});
+
+	// Body (shell + eye-stalks baked in) — anchor is the shell centre.
+	drawPart(ctx, body, ex, cy, 0);
+
+	// Claws — leading claw faces travel direction, trailing one mirrors it. A
+	// gentle idle wave keeps them alive even when the crab pauses at a wall.
+	const dir = e.vx >= 0 ? 1 : -1;
+	const wave = Math.sin(e.anim * 6) * 0.12;
+	drawPart(ctx, claw, ex + dir * (e.w / 2 + 2), cy - 2, wave, dir); // leading
+	drawPart(ctx, claw, ex - dir * (e.w / 2 + 2), cy - 2, -wave, -dir); // trailing
+}
+
+/**
+ * The original vector crab, untouched — the fallback when art hasn't loaded.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Enemy} e
+ * @param {number} ex
+ * @param {number} ey
+ */
+function drawCrabVector(ctx, e, ex, ey) {
+	{
 		// Body — red oval
 		const bob = Math.sin(e.anim * 8) * 1.5;
 		const cy = ey - e.h / 2 + bob;
@@ -369,7 +456,20 @@ function drawEnemy(ctx, state, e) {
 		ctx.arc(ex - 4, cy - e.h / 2 - 5, 1.2, 0, Math.PI * 2);
 		ctx.arc(ex + 4, cy - e.h / 2 - 5, 1.2, 0, Math.PI * 2);
 		ctx.fill();
-	} else if (e.type === 'cat') {
+	}
+}
+
+/**
+ * The cat — vector art (no rig yet; it's the next character to skin once the
+ * crab pipeline is proven).
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Enemy} e
+ * @param {number} ex Screen-space crab centre x.
+ * @param {number} ey Platform top.
+ */
+function drawCat(ctx, e, ex, ey) {
+	{
 		const dir = e.vx >= 0 ? 1 : -1;
 		const cy = ey - e.h / 2;
 		const breath = Math.sin(e.anim * 3) * 1;

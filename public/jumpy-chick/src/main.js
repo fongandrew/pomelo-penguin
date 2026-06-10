@@ -9,6 +9,7 @@ import { PHASE } from './constants.js';
 import { attachInput } from './input.js';
 import { startLoop } from './loop.js';
 import { draw } from './render.js';
+import { loadSprites } from './sprites.js';
 import { createInitialState, resetGame, startGame } from './state.js';
 import { createEffects, findUIElements } from './ui.js';
 import { update } from './update.js';
@@ -34,6 +35,11 @@ export function start() {
 
 	const state = createInitialState();
 	const effects = createEffects(findUIElements());
+
+	// Kick off hand-drawn art loading. Fire-and-forget: the render loop falls
+	// back to vector art until each rig's images finish, so a missing or slow
+	// asset never blocks boot or stalls a frame.
+	void loadSprites();
 
 	function resize() {
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
