@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+		/>
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<title>Panda Roll</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png" />
+		<link rel="shortcut icon" href="./favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="Panda Roll" />
+		<link rel="manifest" href="./site.webmanifest" />
+		<meta name="theme-color" content="#3f9b4f" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<div id="app">
+			<canvas id="cv"></canvas>
+
+			<div id="hud" class="hidden">
+				<div class="hud-left">
+					<div class="badge">
+						<span class="lbl">score</span>
+						<span class="val" id="scoreVal">0</span>
+					</div>
+					<div id="comboChip" class="badge combo hidden">
+						<span class="val" id="comboVal">×1.00</span>
+						<span class="combo-bar"><span id="comboFill"></span></span>
+					</div>
+					<div id="formChip" class="badge form hidden"></div>
+				</div>
+				<div class="badge time">
+					<span class="val" id="timeVal">0:00.0</span>
+				</div>
+				<div class="hud-right">
+					<button id="muteBtn" class="icon-btn" aria-label="Mute or unmute">🔊</button>
+					<button id="pauseBtn" class="icon-btn" aria-label="Pause">⏸</button>
+				</div>
+			</div>
+
+			<div id="chargeMeter" class="hidden"><div id="chargeFill"></div></div>
+
+			<div id="touch">
+				<div id="stickZone">
+					<div id="stickBase"><div id="stickNub"></div></div>
+				</div>
+				<div id="touchButtons">
+					<button id="tuckBtn" aria-label="Tuck or untuck">🪂</button>
+					<button id="jumpBtn" aria-label="Hold to charge jump">⬆</button>
+				</div>
+			</div>
+
+			<div id="title" class="overlay">
+				<div class="panel">
+					<h1><span class="title-panda">🐼</span> Panda Roll</h1>
+					<p class="tagline">Tuck up. Roll fast. Eat everything.</p>
+					<div class="howto">
+						<div class="howto-desktop">
+							<span><b>← →</b> steer</span>
+							<span><b>Space</b> hold &amp; release to jump</span>
+							<span><b>Shift</b> glide / walk</span>
+						</div>
+						<div class="howto-touch">
+							<span><b>Drag left side</b> to steer</span>
+							<span><b>⬆</b> hold &amp; release to jump</span>
+							<span><b>🪂</b> glide / walk</span>
+						</div>
+					</div>
+					<p class="start-hint">Tap anywhere or press Enter to roll!</p>
+					<p id="titleBest" class="title-best"></p>
+				</div>
+			</div>
+
+			<div id="pauseOverlay" class="overlay hidden">
+				<div class="panel">
+					<h1>Paused</h1>
+					<div class="btn-col">
+						<button class="btn" id="resumeBtn">Resume</button>
+						<button class="btn btn-ghost" id="restartBtn">Restart</button>
+						<button class="btn btn-ghost" id="quitBtn">Quit to menu</button>
+					</div>
+				</div>
+			</div>
+
+			<div id="results" class="overlay hidden">
+				<div id="confetti"></div>
+				<div class="panel">
+					<h1>Finish! 🎉</h1>
+					<div class="new-best hidden" id="resNewBest">★ New Best! ★</div>
+					<div class="breakdown">
+						<div class="row">
+							<span>🍑 Collectibles</span><span class="n" id="resCollect">0</span>
+						</div>
+						<div class="row">
+							<span>🔥 Combo bonus</span><span class="n" id="resCombo">+0</span>
+						</div>
+						<div class="row">
+							<span>⏱ Time bonus</span><span class="n" id="resTime">+0</span>
+						</div>
+						<div class="row"><span>🪂 Air bonus</span><span class="n" id="resAir">+0</span></div>
+						<div class="row total"><span>Total</span><span class="n" id="resTotal">0</span></div>
+					</div>
+					<p class="res-meta">
+						time <b id="resClock">0:00.0</b> · best <b id="resBest">0</b>
+					</p>
+					<div class="btn-row">
+						<button class="btn btn-ghost" id="menuBtn">Menu</button>
+						<button class="btn" id="retryBtn">Roll again</button>
+					</div>
+				</div>
+			</div>
+
+			<div id="rotate" class="overlay hidden">
+				<div class="panel">
+					<div class="ph">📱</div>
+					<h1>Turn me sideways!</h1>
+					<p>Panda needs a wide screen to roll. Rotate your device to landscape.</p>
+				</div>
+			</div>
+		</div>
+
+		<script type="module">
+			import { start } from './src/main.js';
+
+			start();
+
+			if (
+				'serviceWorker' in navigator &&
+				location.hostname !== 'localhost' &&
+				location.hostname !== '127.0.0.1'
+			) {
+				navigator.serviceWorker.register('./sw.js').catch(() => {});
+			}
+		</script>
+	</body>
+</html>

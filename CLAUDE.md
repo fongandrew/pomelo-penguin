@@ -10,6 +10,8 @@ Guidance for Claude Code working in this repo.
 
 **Monkey Math** (`public/monkey-math/`) is a tap-the-keypad arithmetic game — a baby monkey is fed bananas (rotten ones for wrong answers) across a 20-question run, with six difficulty levels from "add up to 10" to a mixed boss. Unlike Jumpy Chick / Bronty Notes, it's a single self-contained `index.html` (inline `<script>` and `<style>`, no `src/` modules and no tests) — closer in shape to `cheese-shop` / `penguin-glide`. It still has its own favicons, manifest, and service worker so it deploys as its own Netlify site.
 
+**Panda Roll** (`public/panda-roll/`) is a 3D downhill-rolling game — a tucked panda ball steers, jumps, and glides through a branching course collecting fruit / Chinese food / red envelopes, scored by collectibles × combo + time + air bonuses. Same architecture as Jumpy Chick / Bronty Notes (thin `index.html` + `styles.css`, `src/` ES modules, threaded `state`, `loop.js`, `window.__game`, sw/manifest/favicons, tests in `tests/panda-roll/` + `tests/e2e/panda-roll/`), with two twists: it renders with **three.js vendored as plain ES modules** in `public/panda-roll/vendor/` (excluded from eslint/tsc; a sibling `.d.ts` re-exports `@types/three`), and physics is a custom sphere-on-analytic-heightfield sim (`src/physics.js` + `src/terrain.js`) instead of a physics engine — fully unit-testable, no WASM. Design spec + implementation notes live in `docs/panda-roll/`.
+
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
 
 ## Layout
@@ -23,10 +25,12 @@ Each app lives in its own directory under `public/` so we can later split them i
     cheese-quest/*.test.js   # vitest unit tests (glob: tests/**/*.test.js)
     jumpy-chick/*.test.js    # + helpers.js (shared stubs, not a test file)
     bronty-notes/*.test.js   # + helpers.js (shared stubs, not a test file)
+    panda-roll/*.test.js     # + helpers.js (shared stubs, not a test file)
     fixtures/                # shared level fixtures
     e2e/cheese-quest/*.spec.js   # playwright browser smokes, grouped by game
     e2e/jumpy-chick/*.spec.js
     e2e/bronty-notes/*.spec.js
+    e2e/panda-roll/*.spec.js
   public/                  # the deploy target
     _redirects             # / → /www/ (Netlify; trailing slashes handled by default pretty-URL behavior)
     serve.json             # trailingSlash:true + / → /www/ for dev (`serve` doesn't read _redirects)
@@ -42,10 +46,13 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
     monkey-math/           # arithmetic game — single self-contained index.html (no src/, no tests)
       index.html, sw.js, site.webmanifest, favicon.*, icon-*.png
+    panda-roll/            # 3D rolling game — ES modules + vendored three.js
+      index.html, styles.css, src/, vendor/, sw.js, site.webmanifest, favicon.*, icon-*.png
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
     phases/                # phased breakdown — read this first when working on cheese-quest
     pocs/                  # working POCs (don't edit these — they're frozen reference)
+  docs/panda-roll/         # design spec + implementation notes for Panda Roll
   docs/multi-domain-refactor.md  # plan for splitting into per-domain Netlify sites
 ```
 
@@ -68,6 +75,7 @@ npm run dev:penguin-glide     # serve public/penguin-glide at http://localhost:3
 npm run dev:jumpy-chick       # serve public/jumpy-chick at http://localhost:3005
 npm run dev:bronty-notes      # serve public/bronty-notes at http://localhost:3006
 npm run dev:monkey-math       # serve public/monkey-math at http://localhost:3007
+npm run dev:panda-roll        # serve public/panda-roll at http://localhost:3008
 
 npm run lint                  # eslint --max-warnings 0 (warnings are fatal)
 npm run typecheck             # tsc --checkJs strict
@@ -97,6 +105,9 @@ npm run deploy:penguin-glide
 npm run deploy:jumpy-chick
 npm run deploy:bronty-notes
 npm run deploy:monkey-math
+npm run deploy:panda-roll         # NOTE: Netlify site not created yet — replace
+                                  # PANDA_ROLL_SITE_ID_TBD in package.json first,
+                                  # then add it to deploy:all and the table below.
 # Drop `--prod` (or invoke `netlify deploy` directly) for a draft URL
 # without touching production.
 ```
@@ -117,6 +128,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | jumpy-chick   | jumpy-chick.pomelopenguin.com    | 9ed44bd7-c135-43e7-9f05-ed1b449d94e8 |
 | bronty-notes  | bronty-notes.pomelopenguin.com   | 1cb81978-78db-40ed-b5dc-2e162e439c83 |
 | monkey-math   | monkey-math.pomelopenguin.com    | 8ad3ffc4-f289-4524-950b-13c955569f29 |
+| panda-roll    | panda-roll.pomelopenguin.com     | _site not created yet_               |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
 For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.

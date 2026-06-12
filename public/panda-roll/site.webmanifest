@@ -1,0 +1,25 @@
+{
+	"name": "Panda Roll",
+	"short_name": "Panda Roll",
+	"id": "./",
+	"start_url": "./",
+	"scope": "./",
+	"icons": [
+		{
+			"src": "./icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any maskable"
+		},
+		{
+			"src": "./icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any maskable"
+		}
+	],
+	"theme_color": "#3f9b4f",
+	"background_color": "#15301c",
+	"display": "standalone",
+	"orientation": "landscape"
+}

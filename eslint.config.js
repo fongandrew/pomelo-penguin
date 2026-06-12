@@ -9,7 +9,14 @@ import globals from 'globals';
 
 export default [
 	{
-		ignores: ['node_modules/**', '.netlify/**', 'public/img/**', 'docs/**'],
+		ignores: [
+			'node_modules/**',
+			'.netlify/**',
+			'public/img/**',
+			'docs/**',
+			// Vendored third-party runtimes (e.g. three.js) — not ours to lint.
+			'public/*/vendor/**',
+		],
 	},
 
 	eslint.configs.recommended,

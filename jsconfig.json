@@ -21,5 +21,5 @@
 		"noUnusedParameters": true
 	},
 	"include": ["public/**/*.js", "tests/**/*.js"],
-	"exclude": ["node_modules", "public/**/sw.js"]
+	"exclude": ["node_modules", "public/**/sw.js", "public/*/vendor"]
 }

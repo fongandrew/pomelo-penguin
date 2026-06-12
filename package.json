@@ -13,6 +13,7 @@
 		"dev:jumpy-chick": "serve public/jumpy-chick -l 3005",
 		"dev:bronty-notes": "serve public/bronty-notes -l 3006",
 		"dev:monkey-math": "serve public/monkey-math -l 3007",
+		"dev:panda-roll": "serve public/panda-roll -l 3008",
 		"eslint": "eslint --report-unused-disable-directives --max-warnings 0",
 		"lint": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\"",
 		"lint:fix": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\" --fix",
@@ -34,12 +35,14 @@
 		"deploy:monkey-math": "npm run build -- monkey-math && netlify deploy --prod --dir=dist/monkey-math --site=8ad3ffc4-f289-4524-950b-13c955569f29",
 		"deploy:penguin-glide": "npm run build -- penguin-glide && netlify deploy --prod --dir=dist/penguin-glide --site=ca7e76a5-94bb-4428-b840-f5e566a6729a",
 		"deploy:jumpy-chick": "npm run build -- jumpy-chick && netlify deploy --prod --dir=dist/jumpy-chick --site=9ed44bd7-c135-43e7-9f05-ed1b449d94e8",
+		"deploy:panda-roll": "npm run build -- panda-roll && netlify deploy --prod --dir=dist/panda-roll --site=PANDA_ROLL_SITE_ID_TBD",
 		"deploy:all": "npm run deploy:www && npm run deploy:cheese-quest && npm run deploy:cheese-shop && npm run deploy:penguin-glide && npm run deploy:jumpy-chick && npm run deploy:bronty-notes && npm run deploy:monkey-math"
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.16.0",
 		"@playwright/test": "^1.59.1",
 		"@types/node": "^25.6.0",
+		"@types/three": "^0.184.1",
 		"esbuild": "^0.28.0",
 		"eslint": "^9.16.0",
 		"eslint-config-prettier": "^9.1.0",
@@ -54,6 +57,7 @@
 		"oxipng-bin": "^1.0.0",
 		"prettier": "^3.3.3",
 		"serve": "^14.2.4",
+		"three": "^0.184.0",
 		"typescript": "^5.7.2",
 		"vitest": "^3.0.0"
 	}

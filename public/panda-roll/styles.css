@@ -1,0 +1,428 @@
+/* Panda Roll — landscape-only HUD over a fullscreen WebGL canvas. */
+
+* {
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+}
+
+html,
+body {
+	height: 100%;
+	overflow: hidden;
+	background: #15301c;
+	font-family: 'Fredoka', system-ui, sans-serif;
+	color: #fff;
+	-webkit-user-select: none;
+	user-select: none;
+	touch-action: none;
+}
+
+#app {
+	position: fixed;
+	inset: 0;
+}
+
+#cv {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.hidden {
+	display: none !important;
+}
+
+/* ---------- HUD ---------- */
+
+#hud {
+	position: absolute;
+	top: max(10px, env(safe-area-inset-top));
+	left: max(14px, env(safe-area-inset-left));
+	right: max(14px, env(safe-area-inset-right));
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 10px;
+	pointer-events: none;
+}
+
+.hud-left {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-width: 0;
+}
+
+.hud-right {
+	display: flex;
+	gap: 8px;
+	pointer-events: auto;
+}
+
+.badge {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	background: rgba(12, 34, 18, 0.72);
+	border-radius: 999px;
+	padding: 6px 14px;
+	font-size: 17px;
+	backdrop-filter: blur(4px);
+}
+
+.badge .lbl {
+	opacity: 0.65;
+	font-size: 13px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.badge .val {
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+.badge.combo {
+	background: rgba(214, 122, 16, 0.85);
+	flex-direction: column;
+	gap: 2px;
+	padding: 5px 12px;
+}
+
+.combo-bar {
+	display: block;
+	width: 56px;
+	height: 4px;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.25);
+	overflow: hidden;
+}
+
+#comboFill {
+	display: block;
+	height: 100%;
+	background: #fff;
+	width: 100%;
+}
+
+.badge.form {
+	background: rgba(38, 80, 140, 0.8);
+	font-size: 14px;
+}
+
+.icon-btn {
+	width: 42px;
+	height: 42px;
+	border: none;
+	border-radius: 50%;
+	background: rgba(12, 34, 18, 0.72);
+	color: #fff;
+	font-size: 19px;
+	cursor: pointer;
+}
+
+.icon-btn:active {
+	transform: scale(0.92);
+}
+
+/* ---------- Charge meter ---------- */
+
+#chargeMeter {
+	position: absolute;
+	right: max(24px, env(safe-area-inset-right));
+	bottom: 38%;
+	width: 12px;
+	height: 110px;
+	border-radius: 6px;
+	background: rgba(12, 34, 18, 0.6);
+	overflow: hidden;
+	pointer-events: none;
+}
+
+#chargeFill {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	height: 0%;
+	background: linear-gradient(to top, #ffd23e, #ff7a3c);
+}
+
+/* ---------- Touch controls (thumb zones, spec §8) ---------- */
+
+#touch {
+	display: none;
+}
+
+body.touch-mode #touch {
+	display: block;
+}
+
+#stickZone {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	width: 46%;
+	height: 62%;
+	touch-action: none;
+}
+
+#stickBase {
+	position: absolute;
+	width: 96px;
+	height: 96px;
+	border-radius: 50%;
+	border: 2px solid rgba(255, 255, 255, 0.4);
+	background: rgba(12, 34, 18, 0.35);
+	transform: translate(-50%, -50%);
+	display: none;
+	align-items: center;
+	justify-content: center;
+}
+
+#stickBase.active {
+	display: flex;
+}
+
+#stickNub {
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.75);
+}
+
+#touchButtons {
+	position: absolute;
+	right: max(18px, env(safe-area-inset-right));
+	bottom: max(20px, env(safe-area-inset-bottom));
+	display: flex;
+	align-items: flex-end;
+	gap: 14px;
+	touch-action: none;
+}
+
+#touchButtons button {
+	border: 2px solid rgba(255, 255, 255, 0.35);
+	background: rgba(12, 34, 18, 0.55);
+	color: #fff;
+	border-radius: 50%;
+	cursor: pointer;
+}
+
+#tuckBtn {
+	width: 64px;
+	height: 64px;
+	font-size: 26px;
+}
+
+#jumpBtn {
+	width: 88px;
+	height: 88px;
+	font-size: 34px;
+}
+
+#touchButtons button:active {
+	background: rgba(64, 130, 80, 0.7);
+}
+
+/* ---------- Overlays ---------- */
+
+.overlay {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(8, 22, 12, 0.55);
+	backdrop-filter: blur(3px);
+	z-index: 10;
+}
+
+.panel {
+	background: #1d4528;
+	border-radius: 22px;
+	padding: 26px 36px;
+	text-align: center;
+	max-width: min(520px, 92vw);
+	max-height: 92vh;
+	overflow-y: auto;
+	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.panel h1 {
+	font-family: 'Lilita One', 'Fredoka', sans-serif;
+	font-size: clamp(28px, 5vw, 44px);
+	margin-bottom: 6px;
+}
+
+.title-panda {
+	display: inline-block;
+	animation: roll-in 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes roll-in {
+	from {
+		transform: rotate(-12deg) translateY(0);
+	}
+	to {
+		transform: rotate(348deg) translateY(-4px);
+	}
+}
+
+.tagline {
+	opacity: 0.85;
+	margin-bottom: 14px;
+}
+
+.howto {
+	display: flex;
+	justify-content: center;
+	margin-bottom: 14px;
+	font-size: 14px;
+}
+
+.howto span {
+	display: block;
+	padding: 2px 0;
+	opacity: 0.9;
+}
+
+.howto-touch {
+	display: none;
+}
+
+body.touch-mode .howto-touch {
+	display: block;
+}
+
+body.touch-mode .howto-desktop {
+	display: none;
+}
+
+.start-hint {
+	font-weight: 600;
+	font-size: 18px;
+	animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.55;
+	}
+}
+
+.title-best {
+	margin-top: 10px;
+	font-size: 14px;
+	opacity: 0.8;
+}
+
+.btn {
+	border: none;
+	border-radius: 999px;
+	background: #6fd86f;
+	color: #11301a;
+	font-family: inherit;
+	font-weight: 700;
+	font-size: 17px;
+	padding: 11px 26px;
+	cursor: pointer;
+}
+
+.btn:active {
+	transform: scale(0.96);
+}
+
+.btn-ghost {
+	background: transparent;
+	color: #fff;
+	border: 2px solid rgba(255, 255, 255, 0.45);
+}
+
+.btn-col {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-top: 12px;
+}
+
+.btn-row {
+	display: flex;
+	justify-content: center;
+	gap: 12px;
+	margin-top: 16px;
+}
+
+/* ---------- Results ---------- */
+
+.breakdown {
+	margin: 12px auto 0;
+	max-width: 320px;
+	text-align: left;
+	font-size: 16px;
+}
+
+.breakdown .row {
+	display: flex;
+	justify-content: space-between;
+	padding: 5px 2px;
+	border-bottom: 1px dashed rgba(255, 255, 255, 0.18);
+}
+
+.breakdown .row.total {
+	border-bottom: none;
+	font-weight: 700;
+	font-size: 20px;
+	margin-top: 4px;
+}
+
+.breakdown .n {
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+.res-meta {
+	margin-top: 10px;
+	font-size: 14px;
+	opacity: 0.85;
+}
+
+.new-best {
+	color: #ffd23e;
+	font-weight: 700;
+	animation: pulse 1s ease-in-out infinite;
+}
+
+#confetti {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+#confetti i {
+	position: absolute;
+	top: -12px;
+	width: 9px;
+	height: 14px;
+	border-radius: 2px;
+	animation: confetti-fall linear infinite;
+}
+
+@keyframes confetti-fall {
+	to {
+		transform: translateY(110vh) rotate(720deg);
+	}
+}
+
+.ph {
+	font-size: 54px;
+	margin-bottom: 8px;
+}

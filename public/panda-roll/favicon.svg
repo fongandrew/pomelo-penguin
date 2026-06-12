@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+	<!-- Panda Roll: a tucked panda ball rolling down a green hill -->
+	<defs>
+		<radialGradient id="bg" cx="50%" cy="38%" r="75%">
+			<stop offset="0%" stop-color="#5cc468"/>
+			<stop offset="100%" stop-color="#2e7d3f"/>
+		</radialGradient>
+	</defs>
+	<rect width="64" height="64" rx="14" fill="url(#bg)"/>
+	<!-- hill -->
+	<path d="M-2 50 Q 20 38 36 46 T 66 44 L 66 66 L -2 66 Z" fill="#1d5a2c"/>
+	<!-- panda ball, mid-roll -->
+	<g transform="translate(32 34) rotate(-18)">
+		<circle r="17" fill="#f7f4ee"/>
+		<!-- tucked paws -->
+		<ellipse cx="-8" cy="12" rx="4.6" ry="3.6" transform="rotate(24 -8 12)" fill="#2b2b2e"/>
+		<ellipse cx="8" cy="12" rx="4.6" ry="3.6" transform="rotate(-24 8 12)" fill="#2b2b2e"/>
+		<!-- ears -->
+		<circle cx="-9" cy="-14.5" r="5" fill="#2b2b2e"/>
+		<circle cx="9" cy="-14.5" r="5" fill="#2b2b2e"/>
+		<!-- eye patches -->
+		<ellipse cx="-6" cy="-3" rx="4.2" ry="5" transform="rotate(-12 -6 -3)" fill="#2b2b2e"/>
+		<ellipse cx="6" cy="-3" rx="4.2" ry="5" transform="rotate(12 6 -3)" fill="#2b2b2e"/>
+		<circle cx="-5.4" cy="-3.6" r="1.5" fill="#fff"/>
+		<circle cx="6.6" cy="-3.6" r="1.5" fill="#fff"/>
+		<!-- nose + smile -->
+		<ellipse cx="0" cy="3.4" rx="2.4" ry="1.8" fill="#2b2b2e"/>
+		<path d="M -3.4 7.2 Q 0 10 3.4 7.2" stroke="#2b2b2e" stroke-width="1.6"
+			fill="none" stroke-linecap="round"/>
+	</g>
+	<!-- speed lines -->
+	<g stroke="#eaffea" stroke-width="2.4" stroke-linecap="round" opacity="0.85">
+		<line x1="6" y1="20" x2="14" y2="18"/>
+		<line x1="4" y1="28" x2="11" y2="27"/>
+	</g>
+</svg>
