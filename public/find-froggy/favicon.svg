@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+	<defs>
+		<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#cdeeff" />
+			<stop offset="1" stop-color="#9bd9f6" />
+		</linearGradient>
+		<linearGradient id="bodyg" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#86d96a" />
+			<stop offset="1" stop-color="#5fb84a" />
+		</linearGradient>
+	</defs>
+	<rect width="512" height="512" fill="url(#sky)" />
+	<!-- lily pad -->
+	<ellipse cx="256" cy="440" rx="150" ry="34" fill="#4aa843" />
+	<ellipse cx="256" cy="432" rx="150" ry="34" fill="#5fbf57" />
+	<path d="M256 432 L406 420 A150 34 0 0 0 318 400 Z" fill="#4aa843" opacity=".5" />
+	<!-- frog -->
+	<g transform="translate(256 250)">
+		<!-- back feet -->
+		<ellipse cx="-120" cy="150" rx="46" ry="28" fill="#4f9e3f" />
+		<ellipse cx="120" cy="150" rx="46" ry="28" fill="#4f9e3f" />
+		<!-- body -->
+		<ellipse cx="0" cy="70" rx="150" ry="135" fill="url(#bodyg)" />
+		<ellipse cx="0" cy="112" rx="86" ry="72" fill="#bdec9a" />
+		<!-- eye bumps -->
+		<circle cx="-86" cy="-86" r="68" fill="url(#bodyg)" />
+		<circle cx="86" cy="-86" r="68" fill="url(#bodyg)" />
+		<circle cx="-86" cy="-90" r="46" fill="#ffffff" />
+		<circle cx="86" cy="-90" r="46" fill="#ffffff" />
+		<circle cx="-80" cy="-82" r="24" fill="#222222" />
+		<circle cx="80" cy="-82" r="24" fill="#222222" />
+		<circle cx="-72" cy="-92" r="8" fill="#ffffff" />
+		<circle cx="88" cy="-92" r="8" fill="#ffffff" />
+		<!-- cheeks -->
+		<circle cx="-110" cy="40" r="20" fill="#ff9ec0" opacity=".55" />
+		<circle cx="110" cy="40" r="20" fill="#ff9ec0" opacity=".55" />
+		<!-- smile -->
+		<path d="M-74 28 Q0 104 74 28" stroke="#2f6b27" stroke-width="16" fill="none" stroke-linecap="round" />
+		<!-- nostrils -->
+		<circle cx="-16" cy="-6" r="6" fill="#2f6b27" />
+		<circle cx="16" cy="-6" r="6" fill="#2f6b27" />
+	</g>
+</svg>

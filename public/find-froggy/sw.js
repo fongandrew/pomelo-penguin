@@ -9,10 +9,14 @@ const CACHE = `find-froggy-${VERSION}`;
 
 const PRECACHE = [
 	'./',
+	'./apple-touch-icon.png',
+	'./favicon-96x96.png',
+	'./favicon.ico',
 	'./favicon.svg',
+	'./icon-192.png',
+	'./icon-512.png',
 	'./index.html',
 	'./site.webmanifest',
-	'./styles.css',
 	'./src/audio.js',
 	'./src/color.js',
 	'./src/confetti.js',
@@ -25,6 +29,7 @@ const PRECACHE = [
 	'./src/svg.js',
 	'./src/util.js',
 	'./src/water.js',
+	'./styles.css',
 ];
 
 self.addEventListener('install', (event) => {
