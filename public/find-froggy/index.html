@@ -1,462 +1,76 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>Find Froggy</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
-<style>
-  :root{ --ink:#234a2f; --card:#fffdf3; --shadow:0 6px 0 rgba(0,0,0,.12); }
-  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body{ margin:0; height:100%; }
-  body{ font-family:"Fredoka", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:#bfe9ff; overflow:hidden; height:100dvh; display:flex; flex-direction:column; user-select:none; }
-  header{ flex:0 0 auto; padding:5px 9px 4px; display:flex; align-items:center; gap:8px; justify-content:space-between; }
-  .titlewrap{ min-width:0; }
-  h1{ margin:0; font-weight:700; letter-spacing:.5px; font-size:clamp(16px,4.6vw,26px); color:#2c6b3a; text-shadow:0 2px 0 #fff,0 3px 0 rgba(0,0,0,.08); line-height:1; }
-  .sub{ margin:3px 0 0; font-size:clamp(10px,2.9vw,14px); font-weight:500; color:#3c6b48; opacity:.92; line-height:1.2; }
-  .controls{ display:flex; align-items:center; gap:8px; flex:0 0 auto; }
-  .home{ display:flex; flex-direction:column; align-items:center; gap:3px; }
-  .house{ position:relative; width:60px; height:56px; transform:translateY(-4px); filter:drop-shadow(0 3px 0 rgba(0,0,0,.12)); }
-  .house svg{ display:block; width:100%; height:100%; }
-  .pads{ display:flex; gap:5px; align-items:center; justify-content:center; }
-  .pad{ width:15px; height:15px; border-radius:50%; background:#7cc96a; border:2px solid #5fb24f; box-shadow:inset 0 -2px 0 rgba(0,0,0,.08); transition:transform .25s ease; }
-  .pad.filled{ background:#ffd84d; border-color:#f2b705; transform:scale(1.15); }
-  .ico-btn{ font-family:inherit; font-weight:600; font-size:13px; color:#2c6b3a; background:var(--card); border:0; border-radius:13px; padding:8px 11px; box-shadow:var(--shadow); cursor:pointer; white-space:nowrap; }
-  .ico-btn:active{ transform:translateY(2px); box-shadow:0 3px 0 rgba(0,0,0,.12); }
-  .ico-btn:disabled{ opacity:.45; }
-  .zoom{ display:flex; flex-direction:row; gap:5px; }
-  .zoom button{ width:28px; height:28px; font-size:15px; padding:0; line-height:1; display:grid; place-items:center; }
-  #stage{ position:relative; flex:1 1 auto; margin:0; }
-  #play{ position:absolute; inset:0; overflow:auto; -webkit-overflow-scrolling:touch; touch-action:pan-x pan-y; background:#a6e69c; }
-  #sizer{ position:relative; }
-  #world{ position:absolute; top:0; left:0; transform-origin:0 0; }
-  #scene{ position:absolute; top:0; left:0; pointer-events:none; }
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+		/>
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<title>Find Froggy</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png" />
+		<link rel="shortcut icon" href="./favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="Find Froggy" />
+		<link rel="manifest" href="./site.webmanifest" />
+		<meta name="theme-color" content="#2c6b3a" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<header>
+			<div class="titlewrap">
+				<h1>Find Froggy</h1>
+				<p class="sub">Scroll the pond. Find Mommy's 3 babies — they're her exact color.</p>
+			</div>
+			<div class="controls">
+				<div class="zoom">
+					<button class="ico-btn" id="zout" title="Zoom out">&minus;</button>
+					<button class="ico-btn" id="zin" title="Zoom in">+</button>
+					<button class="ico-btn" id="hint" title="Find a hint">💡</button>
+					<button class="ico-btn" id="regen" title="New pond">&#x21bb;</button>
+				</div>
+				<div class="home">
+					<div class="house" id="house" aria-label="Mommy frog's nest"></div>
+				</div>
+			</div>
+		</header>
+		<main id="stage">
+			<div id="play">
+				<div id="sizer">
+					<div id="world"><svg id="scene"></svg></div>
+				</div>
+			</div>
+			<canvas id="confetti"></canvas>
+			<div id="win">
+				<div class="wincard" role="dialog" aria-live="assertive">
+					<div style="font-size: 46px">🐸💚</div>
+					<h2>You found them all!</h2>
+					<p>All three babies hopped home to Mommy.</p>
+					<button class="play" id="again">Play again</button>
+				</div>
+			</div>
+		</main>
 
-  .critter{ position:absolute; border:0; padding:0; background:transparent; cursor:pointer; line-height:0; transform:rotate(var(--rot,0deg)); transition:transform .12s ease; }
-  .critter:focus-visible{ outline:3px solid #1d4ed8; outline-offset:2px; border-radius:10px; z-index:200000; }
-  .critter:active{ transform:rotate(var(--rot,0deg)) scale(.9); }
-  .critter .body{ position:absolute; inset:0; display:grid; place-items:end center; }
-  .critter .body svg{ width:100%; height:100%; display:block; pointer-events:none; }
-  .critter .emoji{ line-height:1; pointer-events:none; transform:translateY(var(--ey,2%)); }
-  .critter.flip .emoji{ transform:translateY(var(--ey,2%)) scaleX(-1); }
-  .critter.flip.inwater .emoji{ transform:scaleX(-1); }
-  .base{ position:absolute; left:50%; transform:translateX(-50%); pointer-events:none; }
-  .base.ground{ bottom:-11%; width:96%; height:28%; border-radius:50%; background:radial-gradient(closest-side, rgba(34,78,40,.36), rgba(34,78,40,0)); }
-  .base.pad{ bottom:6%; width:58%; height:15%; border-radius:50%; background:radial-gradient(closest-side, rgba(28,84,40,.32), transparent); }
-  .base.water{ left:50%; bottom:var(--cut,38%); width:110%; height:28%; border-radius:50%; transform:translate(-50%,50%); background:radial-gradient(closest-side, rgba(255,255,255,0) 50%, rgba(216,241,251,.55) 66%, rgba(216,241,251,0) 84%); }
-  .veil{ position:absolute; pointer-events:none; }
-  .critter.inwater .body{ place-items:end center; }
-  .critter.inwater .emoji{ --ey:-3%; }
-  .veil.water{ left:-3%; right:-3%; bottom:-16%; height:calc(var(--cut,38%) + 16%); border-radius:0 0 46% 46% / 0 0 36% 36%; border-top:1.5px solid rgba(228,247,253,.4);
-    background:linear-gradient(180deg, rgba(var(--wc,110,190,230),.58) 0%, rgba(var(--wc,110,190,230),.82) 30%, rgba(var(--wc,110,190,230),.88) 100%); }
-  .veil.leaves{ left:-8%; right:-8%; bottom:-6%; height:54%;
-    background:
-      radial-gradient(circle at 22% 62%, var(--leaf2) 0 22%, transparent 23%),
-      radial-gradient(circle at 50% 42%, var(--leaf) 0 30%, transparent 31%),
-      radial-gradient(circle at 80% 62%, var(--leaf2) 0 22%, transparent 23%),
-      radial-gradient(circle at 34% 80%, var(--leaf) 0 21%, transparent 22%),
-      radial-gradient(circle at 66% 80%, var(--leaf) 0 21%, transparent 22%); }
+		<script type="module">
+			import { start } from './src/main.js';
 
-  .winfrog{ transform-box:fill-box; transform-origin:center; opacity:0; transform:scale(0); transition:transform .5s cubic-bezier(.2,1.6,.4,1), opacity .3s; }
-  .winfrog.show{ opacity:1; transform:scale(1); }
-  .flyer{ position:fixed; z-index:400000; pointer-events:none; transition:transform .2s ease, filter .25s ease; will-change:transform; }
-  .flyer .body{ position:absolute; inset:0; display:grid; place-items:center; }
-  .flyer .body svg{ width:100%; height:100%; }
-  .flyer.glow{ filter:drop-shadow(0 0 7px rgba(255,244,170,.95)) drop-shadow(0 0 13px rgba(255,232,120,.6)); }
-  .critter.hint .body{ animation:wig .45s ease-in-out 0s 3; }
-  @keyframes wig{ 0%,100%{ transform:scale(1.1);} 25%{ transform:rotate(-16deg) scale(1.5);} 75%{ transform:rotate(16deg) scale(1.5);} }
-  .critter.hint{ filter:drop-shadow(0 0 6px #ffe14d) drop-shadow(0 0 6px #ffe14d); z-index:150000; }
-  .ring{ position:absolute; border-radius:50%; border:4px solid #ffe14d; pointer-events:none; animation:ring .5s ease-out forwards; z-index:300000; }
-  @keyframes ring{ from{ transform:scale(.3); opacity:.9;} to{ transform:scale(2.4); opacity:0;} }
-  #confetti{ position:absolute; inset:0; pointer-events:none; z-index:50; }
-  #win{ position:absolute; inset:0; display:none; place-items:center; background:rgba(20,60,30,.34); backdrop-filter:blur(2px); z-index:60; }
-  #win.show{ display:grid; }
-  .wincard{ background:var(--card); border-radius:26px; padding:22px 26px 24px; text-align:center; box-shadow:0 12px 0 rgba(0,0,0,.15); max-width:min(86vw,360px); animation:pop .4s cubic-bezier(.2,1.4,.5,1); }
-  @keyframes pop{ from{transform:scale(.5);opacity:0;} to{transform:scale(1);opacity:1;} }
-  .wincard h2{ margin:6px 0 2px; font-size:25px; color:#2c6b3a; }
-  .wincard p{ margin:0 0 16px; font-weight:500; color:#3c6b48; }
-  button.play{ font-family:inherit; font-weight:700; font-size:19px; color:#fff; background:#33b14a; border:0; border-radius:16px; padding:12px 26px; box-shadow:0 5px 0 #25893a; cursor:pointer; }
-  button.play:active{ transform:translateY(3px); box-shadow:0 2px 0 #25893a; }
-  @media (prefers-reduced-motion: reduce){ .critter.hint .body{ animation:none; } .wincard{ animation:none; } }
-</style>
-</head>
-<body>
-  <header>
-    <div class="titlewrap"><h1>Find Froggy</h1><p class="sub">Scroll the pond. Find Mommy's 3 babies — they're her exact color.</p></div>
-    <div class="controls">
-      <div class="zoom"><button class="ico-btn" id="zout" title="Zoom out">&minus;</button><button class="ico-btn" id="zin" title="Zoom in">+</button><button class="ico-btn" id="hint" title="Find a hint">💡</button><button class="ico-btn" id="regen" title="New pond">&#x21bb;</button></div>
-      <div class="home"><div class="house" id="house" aria-label="Mommy frog's nest"></div>
-        </div>
-    </div>
-  </header>
-  <main id="stage">
-    <div id="play"><div id="sizer"><div id="world"><svg id="scene"></svg></div></div></div>
-    <canvas id="confetti"></canvas>
-    <div id="win"><div class="wincard" role="dialog" aria-live="assertive"><div style="font-size:46px">🐸💚</div><h2>You found them all!</h2><p>All three babies hopped home to Mommy.</p><button class="play" id="again">Play again</button></div></div>
-  </main>
-<script>
-(function(){
-  "use strict";
-  const WATER_ANIMALS=["🐠","🐡","🦀","🐙","🐢","🦆","🐬","🦭","🦩"];
-  const AIR_ANIMALS  =["🐥","🪿","🐦‍⬛","🕊️","🦢","🦃","🐓","🦚","🦉","🦋","🐝","🐞","🦇","🦅","🦜"];
-  const LAND_ANIMALS =["🐈","🐕","🐇","🐁","🐖","🐒","🐎","🐄","🐅","🐐","🦌","🐘","🦒","🦘","🦏","🦛","🦓","🦔","🦦","🐿️","🦥","🐍","🦎","🐌","🐛"];
-  const TREE_ONLY=["🦥","🦎"];   // emojis drawn on a branch / climbing → canopy only
-  const SCALE={ "🐈":0.95,"🐕":1.0,"🐇":0.78,"🐁":0.55,"🐖":1.05,"🐒":0.9,"🐎":1.5,"🐄":1.55,"🐅":1.45,"🐐":1.0,"🦌":1.35,"🐘":2.2,"🦒":2.0,"🦘":1.3,"🦏":1.8,"🦛":1.85,"🦓":1.45,"🦔":0.7,"🦦":0.9,"🐿️":0.6,"🦥":0.95,"🐍":0.9,"🦎":0.7,"🐌":0.55,"🐛":0.5,
-    "🐥":0.6,"🪿":1.0,"🐦‍⬛":0.7,"🕊️":0.72,"🦢":1.2,"🦃":1.1,"🐓":0.95,"🦚":1.25,"🦉":0.95,"🦋":0.6,"🐝":0.5,"🐞":0.45,"🦇":0.75,"🦅":1.05,"🦜":0.85,
-    "🐠":0.65,"🐡":0.65,"🦀":0.72,"🐙":1.05,"🐢":0.92,"🦆":0.8,"🐬":1.3,"🦭":1.2,"🦩":1.3 };
-  const APPLE=/Mac|iPhone|iPad|iPod|Macintosh/i.test((navigator.userAgent||"")+" "+(navigator.platform||""));
-  const EMOJI_FILL=APPLE?0.96:0.80;   // Apple emoji are padded; Noto/Segoe fill the box, so render them smaller
-  const FOOT_NUDGE = APPLE ? {"🐘":6} : {};   // % to push specific Apple glyphs down onto their shadow
-  // how deep each water creature sits (fraction of body underwater)
-  const SUBMERGE={ "🐠":0.50,"🐡":0.42,"🦀":0.32,"🐙":0.26,"🐢":0.34,"🦆":0.30,"🐧":0.26,"🐬":0.42,"🦭":0.40,"🦩":0.30 };
-  function sizeFactor(d){ if(d.type==="frog") return 0.6; if(d.type==="penguin") return 0.92; return SCALE[d.emoji]||0.9; }
+			start();
 
-  const rnd=(a,b)=>a+Math.random()*(b-a);
-  const pick=a=>a[Math.floor(Math.random()*a.length)];
-  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
-
-  function hexToHsl(hex){ let r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
-    const mx=Math.max(r,g,b),mn=Math.min(r,g,b); let h,s,l=(mx+mn)/2; if(mx===mn){h=s=0;}else{const d=mx-mn;s=l>0.5?d/(2-mx-mn):d/(mx+mn);
-      switch(mx){case r:h=(g-b)/d+(g<b?6:0);break;case g:h=(b-r)/d+2;break;default:h=(r-g)/d+4;}h/=6;} return [h*360,s,l]; }
-  function hslToHex(h,s,l){ h/=360; let r,g,b; if(s===0){r=g=b=l;}else{const q=l<0.5?l*(1+s):l+s-l*s,p=2*l-q;
-      const hue=t=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;};
-      r=hue(h+1/3);g=hue(h);b=hue(h-1/3);} const to=v=>("0"+Math.round(v*255).toString(16)).slice(-2); return "#"+to(r)+to(g)+to(b); }
-  function shade(hex,amt){ const n=parseInt(hex.slice(1),16); let r=(n>>16)&255,g=(n>>8)&255,b=n&255; const t=amt<0?0:255,p=Math.abs(amt);
-    r=Math.round((t-r)*p)+r;g=Math.round((t-g)*p)+g;b=Math.round((t-b)*p)+b; return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1); }
-  function nearMiss(h,s,l){ const dh=(Math.random()<0.5?-1:1)*rnd(34,72), ds=(Math.random()-0.5)*0.30, dl=(Math.random()-0.5)*0.28;
-    return hslToHex((h+dh+360)%360, clamp(s+ds,0.45,0.96), clamp(l+dl,0.40,0.74)); }
-  function farColor(h){ return hslToHex((h+rnd(80,280))%360, rnd(0.55,0.9), rnd(0.48,0.66)); }
-
-  function frogSVG(hex){ const dark=shade(hex,-0.32),light=shade(hex,0.34);
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(0 6)">
-      <ellipse cx="22" cy="84" rx="14" ry="9" fill="${dark}"/><ellipse cx="78" cy="84" rx="14" ry="9" fill="${dark}"/>
-      <ellipse cx="50" cy="60" rx="33" ry="30" fill="${hex}"/><ellipse cx="50" cy="70" rx="19" ry="16" fill="${light}"/>
-      <circle cx="31" cy="30" r="15" fill="${hex}"/><circle cx="69" cy="30" r="15" fill="${hex}"/>
-      <circle cx="31" cy="29" r="10" fill="#fff"/><circle cx="69" cy="29" r="10" fill="#fff"/>
-      <circle cx="32" cy="31" r="5.2" fill="#222"/><circle cx="70" cy="31" r="5.2" fill="#222"/>
-      <circle cx="34" cy="28.5" r="1.8" fill="#fff"/><circle cx="72" cy="28.5" r="1.8" fill="#fff"/>
-      <path d="M33 63 Q50 80 67 63" stroke="${dark}" stroke-width="4.2" fill="none" stroke-linecap="round"/>
-      <ellipse cx="33" cy="83" rx="8" ry="6" fill="${hex}"/><ellipse cx="67" cy="83" rx="8" ry="6" fill="${hex}"/></g></svg>`; }
-
-  function penguinSVG(){ const dk="#3a4666", dk2="#2c3550", be="#ff9f33";
-    return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="translate(0 3)">
-      <ellipse cx="27" cy="60" rx="10" ry="20" fill="${dk2}" transform="rotate(20 27 60)"/>
-      <ellipse cx="73" cy="60" rx="10" ry="20" fill="${dk2}" transform="rotate(-20 73 60)"/>
-      <ellipse cx="50" cy="56" rx="29" ry="36" fill="${dk}"/>
-      <ellipse cx="50" cy="63" rx="19" ry="27" fill="#fdfdff"/>
-      <ellipse cx="41" cy="92" rx="8.5" ry="4.5" fill="${be}"/>
-      <ellipse cx="59" cy="92" rx="8.5" ry="4.5" fill="${be}"/>
-      <circle cx="40" cy="35" r="6" fill="#fff"/><circle cx="60" cy="35" r="6" fill="#fff"/>
-      <circle cx="41" cy="36" r="3" fill="#222"/><circle cx="59" cy="36" r="3" fill="#222"/>
-      <circle cx="42.2" cy="34.8" r="1" fill="#fff"/><circle cx="60.2" cy="34.8" r="1" fill="#fff"/>
-      <path d="M44 43 L56 43 L50 51 Z" fill="${be}"/></g></svg>`; }
-  function houseSVG(hex){ const leaf=hex, leafD=shade(hex,-0.18), twig="#a9763f", twigD="#754d24", straw="#e7c878", strawD="#caa44e", dk="#2c2014";
-    const win=(cx,cy,r)=>`<circle cx="${cx}" cy="${cy}" r="${r+2}" fill="${twigD}"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${dk}"/>`;
-    const baby=(id,cx,cy,r)=>`<g transform="translate(${cx} ${cy})"><g id="${id}" class="winfrog">
-       <circle cx="0" cy="1.5" r="${(r*0.95).toFixed(1)}" fill="${hex}"/>
-       <circle cx="${(-r*0.5).toFixed(1)}" cy="${(-r*0.45).toFixed(1)}" r="${(r*0.4).toFixed(1)}" fill="${hex}"/>
-       <circle cx="${(r*0.5).toFixed(1)}" cy="${(-r*0.45).toFixed(1)}" r="${(r*0.4).toFixed(1)}" fill="${hex}"/>
-       <circle cx="${(-r*0.5).toFixed(1)}" cy="${(-r*0.45).toFixed(1)}" r="${(r*0.24).toFixed(1)}" fill="#fff"/>
-       <circle cx="${(r*0.5).toFixed(1)}" cy="${(-r*0.45).toFixed(1)}" r="${(r*0.24).toFixed(1)}" fill="#fff"/>
-       <circle cx="${(-r*0.45).toFixed(1)}" cy="${(-r*0.4).toFixed(1)}" r="${(r*0.12).toFixed(1)}" fill="#222"/>
-       <circle cx="${(r*0.55).toFixed(1)}" cy="${(-r*0.4).toFixed(1)}" r="${(r*0.12).toFixed(1)}" fill="#222"/>
-       <path d="M${(-r*0.4).toFixed(1)} ${(r*0.35).toFixed(1)} Q0 ${(r*0.75).toFixed(1)} ${(r*0.4).toFixed(1)} ${(r*0.35).toFixed(1)}" stroke="${shade(hex,-0.3)}" stroke-width="${(r*0.16).toFixed(1)}" fill="none" stroke-linecap="round"/>
-     </g></g>`;
-    return `<svg viewBox="0 0 100 100" width="60" height="56" aria-hidden="true"><g transform="translate(0 -3)">
-      <ellipse cx="50" cy="91" rx="42" ry="7" fill="${strawD}" opacity=".55"/>
-      <path d="M12 90 Q10 42 50 36 Q90 42 88 90 Z" fill="${twig}"/>
-      <path d="M16 82 Q50 74 84 82" stroke="${twigD}" stroke-width="2" fill="none"/>
-      <path d="M16 73 Q50 66 84 73" stroke="${twigD}" stroke-width="2" fill="none"/>
-      <path d="M34 44 L34 88 M50 40 L50 90 M66 44 L66 88" stroke="${twigD}" stroke-width="1.4" opacity=".4"/>
-      <path d="M6 50 Q50 8 94 50 Q50 31 6 50 Z" fill="${straw}"/>
-      <path d="M13 48 L5 60 M30 39 L24 55 M50 34 L50 52 M70 39 L76 55 M87 48 L95 60" stroke="${strawD}" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <g fill="${leaf}" stroke="${leafD}" stroke-width="1"><ellipse cx="20" cy="42" rx="8" ry="4.5" transform="rotate(-32 20 42)"/><ellipse cx="80" cy="42" rx="8" ry="4.5" transform="rotate(32 80 42)"/></g>
-      ${win(30,64,8)}${win(70,64,8)}${win(50,52,8)}
-      <path d="M40 90 L40 70 Q50 62 60 70 L60 90 Z" fill="${dk}"/>
-      <g transform="translate(50 80) scale(.30) translate(-50 -50)">
-        <ellipse cx="50" cy="60" rx="33" ry="30" fill="${hex}"/><circle cx="31" cy="30" r="15" fill="${hex}"/><circle cx="69" cy="30" r="15" fill="${hex}"/>
-        <circle cx="31" cy="29" r="10" fill="#fff"/><circle cx="69" cy="29" r="10" fill="#fff"/>
-        <circle cx="33" cy="31" r="5.2" fill="#222"/><circle cx="71" cy="31" r="5.2" fill="#222"/>
-        <path d="M33 63 Q50 80 67 63" stroke="${shade(hex,-0.32)}" stroke-width="4.2" fill="none" stroke-linecap="round"/></g>
-      ${baby("winfrog-0",30,64,6)}${baby("winfrog-1",70,64,6)}${baby("winfrog-2",50,52,6)}
-    </g></svg>`; }
-
-  /* ---- water bodies ---- */
-  let bodies=[], scenePerches=[], scenePads=[], sceneBigObs=[], sceneSmallObs=[];
-  function makeRiverPts(W,H){ const vertical=Math.random()<.5, width=rnd(58,92), pts=[];
-    if(vertical){ let x=rnd(W*0.2,W*0.8), y=-50; pts.push([x,y]); while(y<H+50){ y+=rnd(150,220); x=clamp(x+rnd(-82,82),60,W-60); pts.push([x,y]); } }
-    else { let y=rnd(H*0.2,H*0.8), x=-50; pts.push([x,y]); while(x<W+50){ x+=rnd(170,240); y=clamp(y+rnd(-82,82),60,H-60); pts.push([x,y]); } }
-    return {pts,width,vertical}; }
-  function riverBody(W,H){ const {pts,width,vertical}=makeRiverPts(W,H), circles=[]; let len=0;
-    for(let i=0;i<pts.length-1;i++){ const a=pts[i],b=pts[i+1], l=Math.hypot(b[0]-a[0],b[1]-a[1])||1, steps=Math.max(1,Math.round(l/(width*0.5))); len+=l;
-      for(let s=0;s<=steps;s++){ const t=s/steps; circles.push({x:a[0]+(b[0]-a[0])*t, y:a[1]+(b[1]-a[1])*t, r:width/2}); } }
-    return {kind:"river", pts, width, vertical, circles, len, cap:clamp(Math.round(len/150),2,9), count:0, padCount:0}; }
-  function pondBody(W,H){ const cx=rnd(W*0.16,W*0.84), cy=rnd(H*0.16,H*0.84), R=rnd(78,140), n=4+Math.floor(Math.random()*4), circles=[{x:cx,y:cy,r:R*0.78}];
-    for(let i=0;i<n;i++){ const an=rnd(0,6.283), dist=rnd(R*0.2,R*0.6), r=rnd(R*0.42,R*0.66); circles.push({x:clamp(cx+Math.cos(an)*dist,40,W-40), y:clamp(cy+Math.sin(an)*dist,40,H-40), r}); }
-    const cap=clamp(Math.round(Math.PI*R*R/17000),1,5);
-    return {kind:"pond", R, circles, cap, count:0, padCount:0}; }
-  function bodyOverlaps(circles){ const GAP=60; for(const b of bodies) for(const c of b.circles) for(const nc of circles){ if(Math.hypot(c.x-nc.x,c.y-nc.y) < c.r+nc.r+GAP) return true; } return false; }
-  function buildWater(W,H){ bodies=[]; const nPonds=2+(Math.random()<.6?1:0); let made=0,tries=0;
-    while(made<nPonds && tries<60){ tries++; const p=pondBody(W,H); if(bodyOverlaps(p.circles)) continue; bodies.push(p); made++; }
-    if(Math.random()<0.85){ for(let t=0;t<30;t++){ const r=riverBody(W,H); if(!bodyOverlaps(r.circles)){ bodies.push(r); break; } } } }
-  function isWater(x,y,m){ for(const b of bodies) for(const c of b.circles){ if(Math.hypot(x-c.x,y-c.y)<=c.r+m) return true; } return false; }
-  function bodyIndexAt(x,y){ let best=-1,bd=Infinity; for(let i=0;i<bodies.length;i++){ for(const c of bodies[i].circles){ const d=Math.hypot(x-c.x,y-c.y); if(d<=c.r) return i; if(d<bd){bd=d;best=i;} } } return best; }
-  function onPad(x,y){ for(const p of scenePads){ if(Math.hypot(x-p.x,y-p.y) < p.r+8) return true; } return false; }
-  function waterRGB(t){ t=clamp(t,0,1); const a=[163,224,244], b=[93,177,228];
-    return Math.round(a[0]+(b[0]-a[0])*t)+","+Math.round(a[1]+(b[1]-a[1])*t)+","+Math.round(a[2]+(b[2]-a[2])*t); }
-  function smoothPath(pts){ if(pts.length<2) return ""; if(pts.length===2) return `M ${pts[0][0]|0} ${pts[0][1]|0} L ${pts[1][0]|0} ${pts[1][1]|0}`;
-    let d=`M ${pts[0][0]|0} ${pts[0][1]|0}`;
-    for(let i=0;i<pts.length-1;i++){ const p0=pts[i-1]||pts[i], p1=pts[i], p2=pts[i+1], p3=pts[i+2]||p2;
-      const c1x=p1[0]+(p2[0]-p0[0])/6, c1y=p1[1]+(p2[1]-p0[1])/6, c2x=p2[0]-(p3[0]-p1[0])/6, c2y=p2[1]-(p3[1]-p1[1])/6;
-      d+=` C ${c1x|0} ${c1y|0} ${c2x|0} ${c2y|0} ${p2[0]|0} ${p2[1]|0}`; } return d; }
-  function sampleWater(){ const out=[]; for(const b of bodies){ const k=b.kind==="pond"?3:1; for(const c of b.circles){ for(let i=0;i<k;i++){ const an=rnd(0,6.283), rr=Math.sqrt(Math.random())*c.r*0.66, x=c.x+Math.cos(an)*rr, y=c.y+Math.sin(an)*rr; if(!onPad(x,y)) out.push([x,y]); } } } return shuffle(out); }
-
-  function buildScene(W,H){
-    scenePerches=[]; scenePads=[]; sceneBigObs=[]; sceneSmallObs=[];
-    const occ=[];
-    function freeSpot(it){ if(isWater(it.cx,it.cy,it.fr*0.55)) return false; if(isWater(it.baseX,it.baseY,8)) return false;
-      for(const o of occ){ if(Math.hypot(it.cx-o.x,it.cy-o.y) < it.fr+o.r) return false; } return true; }
-    const shadow=(x,y,rx)=>`<ellipse cx="${x|0}" cy="${y|0}" rx="${rx|0}" ry="${(rx*0.34)|0}" fill="#234e28" opacity=".16"/>`;
-    let s=`<defs>
-      <linearGradient id="grass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bdeab0"/><stop offset="1" stop-color="#8fd982"/></linearGradient>
-      <linearGradient id="water" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}"><stop offset="0" stop-color="#a3e0f4"/><stop offset="1" stop-color="#5db1e4"/></linearGradient>
-      <filter id="goo" x="-15%" y="-15%" width="130%" height="130%"><feGaussianBlur in="SourceGraphic" stdDeviation="9" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"/></filter>
-    </defs>`;
-    s+=`<rect width="${W}" height="${H}" fill="url(#grass)"/>`;
-    for(let i=0;i<Math.round(W*H/55000);i++){ const x=rnd(0,W),y=rnd(0,H),r=rnd(40,130),c=Math.random()<.5?"#a6e29a":"#7ccb6e";
-      s+=`<ellipse cx="${x|0}" cy="${y|0}" rx="${r|0}" ry="${(r*.6)|0}" fill="${c}" opacity=".5"/>`; }
-    // ---- pond banks (single gooey blob) ----
-    let bankG="", waterG="";
-    for(const b of bodies) if(b.kind==="pond"){ for(const c of b.circles){ bankG+=`<circle cx="${c.x|0}" cy="${c.y|0}" r="${(c.r+11)|0}" fill="#7fae5e"/>`; waterG+=`<circle cx="${c.x|0}" cy="${c.y|0}" r="${c.r|0}" fill="url(#water)"/>`; } }
-    if(bankG) s+=`<g filter="url(#goo)">${bankG}</g>`;
-    // ---- river banks ----
-    for(const b of bodies) if(b.kind==="river"){ const d=smoothPath(b.pts); s+=`<path d="${d}" fill="none" stroke="#7fae5e" stroke-width="${(b.width+13)|0}" stroke-linecap="round" stroke-linejoin="round"/>`; }
-    // ---- pond water (single gooey blob, one continuous gradient) ----
-    if(waterG) s+=`<g filter="url(#goo)">${waterG}</g>`;
-    // pond sheen
-    for(const b of bodies) if(b.kind==="pond"){ const c0=b.circles[0]; s+=`<ellipse cx="${(c0.x-c0.r*0.25)|0}" cy="${(c0.y-c0.r*0.45)|0}" rx="${(c0.r*0.5)|0}" ry="${(c0.r*0.2)|0}" fill="#d6f1fb" opacity=".4"/>`; }
-    // ---- river water + flow lines (no center stripe) ----
-    for(const b of bodies) if(b.kind==="river"){ const d=smoothPath(b.pts);
-      s+=`<path d="${d}" fill="none" stroke="url(#water)" stroke-width="${b.width|0}" stroke-linecap="round" stroke-linejoin="round"/>`;
-      const offs=[-0.3,-0.12,0.06,0.24];
-      for(let fi=0; fi<offs.length; fi++){ const off=offs[fi]*b.width;
-        const fd=smoothPath(b.pts.map(p=> b.vertical? [p[0]+off,p[1]] : [p[0],p[1]+off]));
-        const dash=(8+fi*6); s+=`<path d="${fd}" fill="none" stroke="#d6f1fb" stroke-width="${(b.width*0.05+1.5).toFixed(1)}" stroke-linecap="round" stroke-dasharray="${dash} ${dash+14}" opacity="0.5"/>`; }
-    }
-    // ---- lily pads: spaced + capped per pond ----
-    const wp=sampleWater();
-    for(const p of wp){ const bi=bodyIndexAt(p[0],p[1]); if(bi<0) continue; const b=bodies[bi];
-      const maxPads = b.kind==="pond" ? clamp(Math.round(b.cap*0.45),1,2) : Math.min(2, Math.round(b.len/520));
-      if(b.padCount>=maxPads) continue;
-      const rx=rnd(20,28), ry=Math.round(rx*0.58);
-      let tooClose=false; for(const q of scenePads){ if(Math.hypot(p[0]-q.x,p[1]-q.y) < q.rx + rx + 56){ tooClose=true; break; } } if(tooClose) continue;
-      s+=`<ellipse cx="${p[0]|0}" cy="${(p[1]+ry*0.55)|0}" rx="${(rx*1.02)|0}" ry="${(ry*0.5)|0}" fill="#2f6e8a" opacity=".2"/>`;
-      s+=`<g transform="translate(${p[0]|0} ${p[1]|0})"><ellipse rx="${rx|0}" ry="${ry|0}" fill="#5fbf57"/><ellipse rx="${rx|0}" ry="${ry|0}" fill="#76cf6a" opacity=".5"/><path d="M0 0 L${rx|0} ${-(ry*0.12)|0} A${rx|0} ${ry|0} 0 0 0 ${(rx*0.42)|0} ${-(ry*0.95)|0} Z" fill="#4aa843"/></g>`;
-      scenePads.push({x:p[0],y:p[1],r:rx,rx,ry}); b.padCount++; b.count++;
-    }
-    // ---- land scenery with footprint + water checks ----
-    function placeItems(n, gen){ let placed=0,guard=0; while(placed<n && guard<n*14){ guard++; const x=rnd(28,W-28), y=rnd(28,H-28);
-      const it=gen(x,y); if(!freeSpot(it)) continue; occ.push({x:it.cx,y:it.cy,r:it.fr});
-      if(it.kind==="big"){ sceneBigObs.push({x:it.cx,y:it.cy,r:it.fr}); if(it.perch) scenePerches.push(it.perch); } else sceneSmallObs.push({x:it.cx,y:it.cy,r:it.fr});
-      s+=it.svg; placed++; } }
-    placeItems(clamp(Math.round(W*H/105000),7,30),(x,y)=>{ const g=pick(["#4f9e44","#3f8f3a","#57ad4b","#69b85a"]), k=rnd(0.78,1.45), by=y+34*k;
-      return { cx:x, cy:y-16*k, fr:46*k, baseX:x, baseY:by, kind:"big", perch:{x, y:y-18*k, r:30*k, green:g, kind:"tree"},
-        svg: shadow(x,by-2,40*k)+`<g transform="translate(${x|0} ${y|0}) scale(${k.toFixed(2)})"><rect x="-7" y="0" width="14" height="34" rx="5" fill="#9a6b3f"/>
-          <circle cx="-18" cy="-6" r="24" fill="${shade(g,-0.08)}"/><circle cx="18" cy="-6" r="24" fill="${shade(g,-0.08)}"/>
-          <circle cx="0" cy="-26" r="28" fill="${g}"/><circle cx="0" cy="-4" r="26" fill="${shade(g,0.06)}"/></g>` }; });
-    placeItems(clamp(Math.round(W*H/88000),7,32),(x,y)=>{ const g=pick(["#5cae50","#6cba5e","#4f9e44"]), k=rnd(0.75,1.35), by=y+16*k;
-      return { cx:x, cy:y-6*k, fr:30*k, baseX:x, baseY:by, kind:"big", perch:{x, y:y-4*k, r:20*k, green:g, kind:"bush"},
-        svg: shadow(x,by,30*k)+`<g transform="translate(${x|0} ${y|0}) scale(${k.toFixed(2)})"><circle cx="-16" r="16" fill="${g}"/><circle cx="16" r="16" fill="${g}"/><circle cx="0" cy="-8" r="19" fill="${shade(g,0.06)}"/></g>` }; });
-    placeItems(clamp(Math.round(W*H/140000),5,23),(x,y)=>{ const r=rnd(11,24);
-      return { cx:x, cy:y, fr:r+6, baseX:x, baseY:y+r*0.6, kind:"small",
-        svg: shadow(x,y+r*0.6,r*1.5)+`<g transform="translate(${x|0} ${y|0})"><ellipse rx="${r|0}" ry="${(r*.72)|0}" fill="#9aa6a8"/><ellipse cx="${-(r*.3)|0}" cy="${-(r*.3)|0}" rx="${(r*.5)|0}" ry="${(r*.32)|0}" fill="#c2cbcc"/></g>` }; });
-    placeItems(clamp(Math.round(W*H/35000),16,72),(x,y)=>{ const c=pick(["#ff6fae","#ffd84d","#ff8c42","#b98cff","#ff6363","#ffffff"]);
-      let g=`<g transform="translate(${x|0} ${y|0})"><line x1="0" y1="0" x2="0" y2="14" stroke="#3f8f3a" stroke-width="2"/>`;
-      for(let a=0;a<5;a++){ const an=a/5*6.283; g+=`<circle cx="${(Math.cos(an)*6)|0}" cy="${(Math.sin(an)*6)|0}" r="4.5" fill="${c}"/>`; }
-      return { cx:x, cy:y+8, fr:13, baseX:x, baseY:y+12, kind:"small", svg:g+`<circle r="3.5" fill="#ffd84d"/></g>` }; });
-    placeItems(clamp(Math.round(W*H/158000),4,18),(x,y)=>({ cx:x, cy:y+4, fr:16, baseX:x, baseY:y+12, kind:"small",
-      svg: shadow(x,y+12,15)+`<g transform="translate(${x|0} ${y|0})"><rect x="-4" y="0" width="8" height="12" rx="3" fill="#f3ead5"/>
-        <path d="M-13 2 A13 11 0 0 1 13 2 Z" fill="#e3554f"/><circle cx="-4" cy="-3" r="2" fill="#fff"/><circle cx="5" cy="-1" r="1.6" fill="#fff"/></g>` }));
-    return s;
-  }
-
-  /* ---- audio ---- */
-  let actx=null;
-  function audio(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(actx&&actx.state==="suspended") actx.resume(); return actx; }
-  function tone(f,t,d,type,v,slide){ const c=audio(); if(!c)return; const o=c.createOscillator(),g=c.createGain();
-    o.type=type||"triangle"; o.frequency.setValueAtTime(f,t); if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);
-    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v||0.25,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+d);
-    o.connect(g).connect(c.destination); o.start(t); o.stop(t+d+0.02); }
-  function boing(){ const c=audio(); if(c) tone(360,c.currentTime,0.22,"triangle",0.3,760); }
-  function fanfare(){ const c=audio(); if(!c)return; const t=c.currentTime; [523,659,784,1046].forEach((f,i)=>tone(f,t+i*0.12,0.22,"triangle",0.26)); }
-
-  /* ---- state ---- */
-  const play=document.getElementById("play"), sizer=document.getElementById("sizer"), world=document.getElementById("world"),
-        scene=document.getElementById("scene"), houseEl=document.getElementById("house"), padsEl=document.getElementById("pads"),
-        winEl=document.getElementById("win"), hintBtn=document.getElementById("hint");
-  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let targetHex=null, creatures=[], found=0, worldW=0, worldH=0, scale=1;
-
-  function makeCritter(d){
-    const btn=document.createElement("button"); btn.className="critter"; btn.type="button"; btn.setAttribute("aria-label",d.label);
-    if(d.type==="animal" && Math.random()<0.5) btn.classList.add("flip");
-    let html="";
-    if(d.base) html+=`<span class="base ${d.base}"></span>`;
-    const _art = d.type==="frog"?frogSVG(d.color) : d.type==="penguin"?penguinSVG() : `<span class="emoji"${FOOT_NUDGE[d.emoji]?` style="--ey:${2+FOOT_NUDGE[d.emoji]}%"`:""}>${d.emoji}</span>`;
-    html+=`<span class="body">`+_art+`</span>`;
-    if(d.veil==="water"){ btn.classList.add("inwater"); btn.style.setProperty("--cut", Math.round((d.depth||0.36)*100)+"%"); btn.style.setProperty("--wc", d.wc||"110,190,230"); html+=`<span class="veil water"></span>`; }
-    else if(d.veil==="leaves") html+=`<span class="veil leaves" style="--leaf:${d.leaf};--leaf2:${shade(d.leaf,-0.12)}"></span>`;
-    btn.innerHTML=html; return btn;
-  }
-
-  function newGame(){
-    found=0; scale=1; winEl.classList.remove("show"); hintBtn.disabled=false;
-    [...world.querySelectorAll(".critter,.ring")].forEach(n=>n.remove());
-
-    const vw=play.clientWidth||360, vh=play.clientHeight||540;
-    worldW=clamp(Math.round(vw*2.3),1000,2200); worldH=clamp(Math.round(vh*2.5),1400,2600);
-    world.style.width=worldW+"px"; world.style.height=worldH+"px"; applyZoom();
-
-    buildWater(worldW,worldH);
-    scene.setAttribute("width",worldW); scene.setAttribute("height",worldH); scene.setAttribute("viewBox",`0 0 ${worldW} ${worldH}`);
-    scene.innerHTML=buildScene(worldW,worldH);
-
-    const baseH=rnd(0,360), baseS=rnd(0.6,0.9), baseL=rnd(0.5,0.62); targetHex=hslToHex(baseH,baseS,baseL);
-    const [th,ts,tl]=hexToHsl(targetHex); houseEl.innerHTML=houseSVG(targetHex);
-
-    const N=clamp(Math.round((worldW/105)*(worldH/105)),66,134);
-    const animN=Math.round(N*0.24), penguinN=clamp(Math.round(N*0.05),3,8), decoyN=N-3-animN-penguinN;
-    const defs=[];
-    for(let i=0;i<3;i++) defs.push({type:"frog",color:targetHex,target:true,habitat:"amphi",label:"baby frog"});
-    for(let i=0;i<decoyN;i++){ const color=Math.random()<0.64?nearMiss(th,ts,tl):farColor(th); defs.push({type:"frog",color,target:false,habitat:"amphi",label:"frog"}); }
-    for(let i=0;i<animN;i++){ const r=Math.random(); let habitat,emoji;
-      if(r<0.26){habitat="water";emoji=pick(WATER_ANIMALS);} else if(r<0.52){habitat="air";emoji=pick(AIR_ANIMALS);} else {habitat="land";emoji=pick(LAND_ANIMALS);}
-      defs.push({type:"animal",emoji,target:false,habitat,label:"animal"}); }
-    for(let i=0;i<penguinN;i++) defs.push({type:"penguin",target:false,habitat:"land",label:"penguin"});
-    shuffle(defs);
-
-    const M=Math.round(N*2.2), aspect=worldW/worldH;
-    let ccols=Math.max(6,Math.round(Math.sqrt(M*aspect))), crows=Math.ceil(M/ccols);
-    const cw=worldW/ccols, ch=worldH/crows, grid=[];
-    for(let r=0;r<crows;r++) for(let c=0;c<ccols;c++){ const x=c*cw+cw/2+(Math.random()-0.5)*cw*0.6, y=r*ch+ch/2+(Math.random()-0.5)*ch*0.6; grid.push([clamp(x,6,worldW-6),clamp(y,6,worldH-6)]); }
-    shuffle(grid);
-    const landPool=grid.filter(p=>!isWater(p[0],p[1],30));
-    const waterPool=sampleWater();
-    const padQ=shuffle(scenePads.slice());
-    const perchQ=shuffle(scenePerches.slice());
-    function takeTreePerch(){ for(let i=0;i<perchQ.length;i++){ if(perchQ[i].kind==="tree") return perchQ.splice(i,1)[0]; } return null; }
-
-    const HCELL=72, HASH=new Map(), placedPts=[];
-    const hk=(ix,iy)=>ix+","+iy;
-    function add(x,y,r){ const id=placedPts.length; placedPts.push({x,y,r}); const ix=Math.floor(x/HCELL),iy=Math.floor(y/HCELL),k=hk(ix,iy); (HASH.get(k)||HASH.set(k,[]).get(k)).push(id); }
-    function basic(x,y,r,gap){ gap=gap||0; const ix=Math.floor(x/HCELL),iy=Math.floor(y/HCELL); for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++){ const a=HASH.get(hk(ix+dx,iy+dy)); if(!a) continue; for(const id of a){ const o=placedPts[id]; if(Math.hypot(x-o.x,y-o.y) < (r+o.r)*0.94+gap) return false; } } return true; }
-    function ground(x,y,r){ if(!basic(x,y,r,4)) return false; for(const o of sceneBigObs){ if(Math.hypot(x-o.x,y-o.y)<o.r+r*0.8) return false; } for(const o of sceneSmallObs){ if(Math.hypot(x-o.x,y-o.y)<r+o.r*0.8) return false; } return true; }
-    function sizeFor(d, persp){ return clamp(rnd(31,37)*persp*sizeFactor(d), 14, 90); }
-
-    function spawn(d, cx, cy, size, z){
-      const x=clamp(cx-size/2,2,worldW-size-2), y=clamp(cy-size/2,2,worldH-size-2);
-      const btn=makeCritter(d); btn.style.left=x+"px"; btn.style.top=y+"px"; btn.style.width=btn.style.height=size+"px";
-      btn.style.setProperty("--rot", (d.veil==="leaves"?rnd(-5,5):0).toFixed(1)+"deg"); btn.style.zIndex=z;
-      const em=btn.querySelector(".emoji"); if(em) em.style.fontSize=(size*EMOJI_FILL)+"px";
-      const rec={el:btn,isTarget:d.target,found:false}; btn.addEventListener("click",()=>onTap(rec)); world.appendChild(btn); creatures.push(rec); add(cx,cy,size/2);
-    }
-
-    creatures=[];
-    for(const d of defs){
-      if(d.type==="animal" && TREE_ONLY.includes(d.emoji)){ const pr=takeTreePerch(); if(!pr) continue;
-        const persp=0.85+(pr.y/worldH)*0.4, size=Math.min(sizeFor(d,persp), pr.r*1.5);
-        d.base=null; d.veil="leaves"; d.leaf=pr.green; spawn(d, pr.x, pr.y - pr.r*0.1, size, Math.round(pr.y)+1); continue; }
-      const wantPad   = d.habitat==="amphi" && padQ.length && Math.random()<0.20;
-      const wantPerch = sizeFactor(d)<=1.0 && (
-                        (d.habitat==="air" && perchQ.length && Math.random()<0.6) ||
-                        (d.habitat==="amphi" && perchQ.length && Math.random()<0.12) ||
-                        (d.habitat==="land"  && perchQ.length && Math.random()<0.12));
-
-      if(d.habitat==="water"){
-        let p=null,pbi=-1,psize=0,scan=0;
-        while(waterPool.length&&scan<110){ scan++; const c=waterPool.pop(); if(!basic(c[0],c[1],16,18)) continue;
-          const persp=0.85+(c[1]/worldH)*0.4, size=sizeFor(d,persp), Dh=size*0.6+5, Dd=size*0.45+5;
-          if(!isWater(c[0]-Dh,c[1],0)||!isWater(c[0]+Dh,c[1],0)||!isWater(c[0],c[1]+Dd,0)) continue;   // stay clear of the shore
-          const bi=bodyIndexAt(c[0],c[1]); if(bi<0||bodies[bi].count>=bodies[bi].cap) continue; p=c; pbi=bi; psize=size; break; }
-        if(!p) continue; bodies[pbi].count++; const size=psize;
-        d.base="water"; d.veil="water"; d.depth=SUBMERGE[d.emoji]||0.36; d.wc=waterRGB(p[1]/worldH); spawn(d,p[0],p[1],size,Math.round(p[1])); continue;
-      }
-      if(wantPad){ const pad=padQ.pop(); const persp=0.85+(pad.y/worldH)*0.4, size=Math.min(sizeFor(d,persp), pad.rx*1.55);
-        d.base="pad"; d.veil=null; spawn(d,pad.x,pad.y-size*0.22,size,Math.round(pad.y)+(d.target?60000:0)); continue; }
-      if(wantPerch){ const pr=perchQ.pop(); const persp=0.85+(pr.y/worldH)*0.4, size=Math.min(sizeFor(d,persp), pr.r*1.5);
-        d.base=null; d.veil="leaves"; d.leaf=pr.green; spawn(d, pr.x, pr.y - pr.r*0.1, size, Math.round(pr.y)+1+(d.target?60000:0)); continue; }
-      if(d.habitat==="air"){ let q=null,scan=0; while(landPool.length&&scan<60){ scan++; const c=landPool.pop(); if(basic(c[0],c[1],16,4)){ q=c; break; } }
-        if(!q) continue; const persp=0.85+(q[1]/worldH)*0.4, size=sizeFor(d,persp); d.base=null; d.veil=null; spawn(d,q[0],q[1],size,Math.round(q[1])+200); continue; }
-      // ground
-      let chosen=null,scan=0; while(landPool.length&&scan<80){ scan++; const c=landPool.pop(); const persp=0.85+(c[1]/worldH)*0.4, size=sizeFor(d,persp);
-        if(ground(c[0],c[1],size/2)){ chosen={c,size}; break; } }
-      if(!chosen) continue; d.base="ground"; d.veil=null; spawn(d, chosen.c[0], chosen.c[1], chosen.size, Math.round(chosen.c[1])+(d.target?60000:0));
-    }
-
-    requestAnimationFrame(()=>{ play.scrollLeft=(sizer.clientWidth-play.clientWidth)/2; play.scrollTop=(sizer.clientHeight-play.clientHeight)/2; });
-  }
-
-  function applyZoom(){ world.style.transform="scale("+scale+")"; sizer.style.width=(worldW*scale)+"px"; sizer.style.height=(worldH*scale)+"px"; }
-  function setZoom(ns){ ns=clamp(ns,0.45,3.0); if(ns===scale) return; const cx=play.scrollLeft+play.clientWidth/2, cy=play.scrollTop+play.clientHeight/2, ratio=ns/scale;
-    scale=ns; applyZoom(); play.scrollLeft=cx*ratio-play.clientWidth/2; play.scrollTop=cy*ratio-play.clientHeight/2; }
-  function zoomAt(ns,px,py){ ns=clamp(ns,0.45,3.0); if(ns===scale) return; const cx=(play.scrollLeft+px)/scale, cy=(play.scrollTop+py)/scale;
-    scale=ns; applyZoom(); play.scrollLeft=cx*scale-px; play.scrollTop=cy*scale-py; }
-
-  function onTap(rec){ audio(); if(rec.found||!rec.isTarget) return; rec.found=true; found++; boing(); flyHome(rec.el, found-1);
-    if(found>=3){ hintBtn.disabled=true; setTimeout(winRound, reduce?100:1250); } }
-
-  function flyHome(el, index){
-    const fr=el.getBoundingClientRect(), hr=houseEl.getBoundingClientRect();
-    el.style.pointerEvents="none"; el.remove();
-    const reveal=()=>{ const w=document.getElementById("winfrog-"+index); if(w) w.classList.add("show"); };
-    if(reduce){ reveal(); return; }
-    const flyer=document.createElement("div"); flyer.className="flyer";
-    flyer.style.left=fr.left+"px"; flyer.style.top=fr.top+"px"; flyer.style.width=fr.width+"px"; flyer.style.height=fr.height+"px";
-    flyer.innerHTML=`<span class="body">${frogSVG(targetHex)}</span>`; document.body.appendChild(flyer);
-    const dx=(hr.left+hr.width*0.5)-(fr.left+fr.width/2), dy=(hr.top+hr.height*0.45)-(fr.top+fr.height/2);
-    requestAnimationFrame(()=>{ flyer.classList.add("glow"); flyer.style.transform="scale(1.12)";
-      setTimeout(()=>{ flyer.style.transition="transform .85s cubic-bezier(.4,0,.2,1), opacity .85s, filter .5s ease";
-        flyer.style.transform=`translate(${dx}px,${dy}px) scale(.16) rotate(10deg)`; flyer.style.opacity="0.55"; },200); });
-    setTimeout(()=>{ flyer.remove(); reveal(); }, 1120);
-  }
-
-  function showHint(){ const t=creatures.find(c=>c.isTarget&&!c.found); if(!t) return;
-    const ex=parseFloat(t.el.style.left)+parseFloat(t.el.style.width)/2, ey=parseFloat(t.el.style.top)+parseFloat(t.el.style.height)/2;
-    const tx=ex*scale - play.clientWidth/2 + rnd(-0.16,0.16)*play.clientWidth, ty=ey*scale - play.clientHeight/2 + rnd(-0.16,0.16)*play.clientHeight;
-    play.scrollTo({left:tx, top:ty, behavior:"smooth"}); }
-
-  function winRound(){ winEl.classList.add("show"); fanfare(); confetti(); }
-
-  const cv=document.getElementById("confetti"), ctx=cv.getContext("2d"); let parts=[], raf=null;
-  function sizeCanvas(){ cv.width=cv.clientWidth; cv.height=cv.clientHeight; }
-  function confetti(){ if(reduce) return; sizeCanvas(); const cols=["#54bf52","#4aa3e0","#a96ad1","#ff9b42","#ff77b3","#f3c623"]; parts=[];
-    for(let i=0;i<130;i++) parts.push({x:cv.width/2,y:cv.height*0.35,vx:rnd(-6,6),vy:rnd(-11,-3),g:0.22,s:rnd(5,11),c:pick(cols),rot:rnd(0,6),vr:rnd(-.3,.3),life:rnd(60,120)});
-    cancelAnimationFrame(raf); tick(); }
-  function tick(){ ctx.clearRect(0,0,cv.width,cv.height); let alive=false;
-    for(const p of parts){ if(p.life<=0) continue; alive=true; p.vy+=p.g; p.x+=p.vx; p.y+=p.vy; p.rot+=p.vr; p.life--;
-      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot); ctx.fillStyle=p.c; ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s*0.6); ctx.restore(); }
-    if(alive) raf=requestAnimationFrame(tick); else ctx.clearRect(0,0,cv.width,cv.height); }
-
-  document.getElementById("again").addEventListener("click",()=>{ audio(); newGame(); });
-  document.getElementById("zin").addEventListener("click",()=>setZoom(scale*1.3));
-  document.getElementById("zout").addEventListener("click",()=>setZoom(scale/1.3));
-  hintBtn.addEventListener("click",()=>{ audio(); showHint(); });
-  document.getElementById("regen").addEventListener("click",()=>{ audio(); newGame(); });
-  // pinch to zoom (centered on the fingers)
-  const tdist=t=>Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY);
-  const tmid =t=>({x:(t[0].clientX+t[1].clientX)/2, y:(t[0].clientY+t[1].clientY)/2});
-  let pinch=null;
-  play.addEventListener("touchstart",e=>{ if(e.touches.length===2){ pinch={d0:tdist(e.touches), s0:scale}; e.preventDefault(); } }, {passive:false});
-  play.addEventListener("touchmove",e=>{ if(pinch && e.touches.length===2){ e.preventDefault(); const r=play.getBoundingClientRect(), m=tmid(e.touches); zoomAt(pinch.s0*(tdist(e.touches)/pinch.d0), m.x-r.left, m.y-r.top); } }, {passive:false});
-  play.addEventListener("touchend",e=>{ if(e.touches.length<2) pinch=null; });
-  play.addEventListener("touchcancel",()=>{ pinch=null; });
-  window.addEventListener("pointerdown",audio,{once:true});
-  let rt=null; window.addEventListener("resize",()=>{ clearTimeout(rt); rt=setTimeout(sizeCanvas,120); });
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{ sizeCanvas(); newGame(); }));
-})();
-</script>
-</body>
+			if (
+				'serviceWorker' in navigator &&
+				location.hostname !== 'localhost' &&
+				location.hostname !== '127.0.0.1'
+			) {
+				navigator.serviceWorker.register('./sw.js').catch(() => {});
+			}
+		</script>
+	</body>
 </html>
