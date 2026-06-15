@@ -23,7 +23,8 @@ import { bodyIndexAt, isWater, sampleWater, smoothPath } from './water.js';
  * @property {number} baseX
  * @property {number} baseY
  * @property {'big' | 'small'} kind
- * @property {string} svg
+ * @property {string} svg     For `big` items the full markup (shadow + body); for `small` items the body only — its ground shadow is carried in `shadow`.
+ * @property {string} [shadow]  A small prop's cast shadow, kept on the flat ground layer behind all critters.
  * @property {import('./state.js').Perch} [perch]
  */
 
@@ -40,6 +41,7 @@ export function buildScene(state, W, H) {
 	state.scenePads = [];
 	state.sceneBigObs = [];
 	state.sceneSmallObs = [];
+	state.sceneProps = [];
 	/** @type {{ x: number; y: number; r: number }[]} */
 	const occ = [];
 	/** @param {SceneItem} it */
@@ -165,10 +167,14 @@ export function buildScene(state, W, H) {
 			if (it.kind === 'big') {
 				state.sceneBigObs.push({ x: it.cx, y: it.cy, r: it.fr });
 				if (it.perch) state.scenePerches.push(it.perch);
+				s += it.svg;
 			} else {
+				// Small props depth-sort against critters: their shadow stays on
+				// the flat ground layer, their body floats in a per-z-index layer.
 				state.sceneSmallObs.push({ x: it.cx, y: it.cy, r: it.fr });
+				if (it.shadow) s += it.shadow;
+				state.sceneProps.push({ y: it.baseY, svg: it.svg });
 			}
-			s += it.svg;
 			placed++;
 		}
 	}
@@ -217,9 +223,8 @@ export function buildScene(state, W, H) {
 			baseX: x,
 			baseY: y + r * 0.6,
 			kind: 'small',
-			svg:
-				shadow(x, y + r * 0.6, r * 1.5) +
-				`<g transform="translate(${x | 0} ${y | 0})"><ellipse rx="${r | 0}" ry="${(r * 0.72) | 0}" fill="#9aa6a8"/><ellipse cx="${-(r * 0.3) | 0}" cy="${-(r * 0.3) | 0}" rx="${(r * 0.5) | 0}" ry="${(r * 0.32) | 0}" fill="#c2cbcc"/></g>`,
+			shadow: shadow(x, y + r * 0.6, r * 1.5),
+			svg: `<g transform="translate(${x | 0} ${y | 0})"><ellipse rx="${r | 0}" ry="${(r * 0.72) | 0}" fill="#9aa6a8"/><ellipse cx="${-(r * 0.3) | 0}" cy="${-(r * 0.3) | 0}" rx="${(r * 0.5) | 0}" ry="${(r * 0.32) | 0}" fill="#c2cbcc"/></g>`,
 		};
 	});
 	placeItems(clamp(Math.round((W * H) / 35000), 16, 72), (x, y) => {
@@ -246,9 +251,8 @@ export function buildScene(state, W, H) {
 		baseX: x,
 		baseY: y + 12,
 		kind: 'small',
-		svg:
-			shadow(x, y + 12, 15) +
-			`<g transform="translate(${x | 0} ${y | 0})"><rect x="-4" y="0" width="8" height="12" rx="3" fill="#f3ead5"/>
+		shadow: shadow(x, y + 12, 15),
+		svg: `<g transform="translate(${x | 0} ${y | 0})"><rect x="-4" y="0" width="8" height="12" rx="3" fill="#f3ead5"/>
         <path d="M-13 2 A13 11 0 0 1 13 2 Z" fill="#e3554f"/><circle cx="-4" cy="-3" r="2" fill="#fff"/><circle cx="5" cy="-1" r="1.6" fill="#fff"/></g>`,
 	}));
 	return s;

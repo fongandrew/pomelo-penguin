@@ -43,4 +43,17 @@ describe('buildScene', () => {
 			expect(isWater(state, pad.x, pad.y, 0)).toBe(true);
 		}
 	});
+
+	it('emits small ground props as depth-sortable layers, not into the backdrop', () => {
+		expect(state.sceneProps.length).toBeGreaterThan(0);
+		for (const prop of state.sceneProps) {
+			expect(Number.isFinite(prop.y)).toBe(true);
+			expect(prop.svg).toContain('<g transform="translate(');
+		}
+		// Prop bodies live in their own layers; only their flat shadows stay in
+		// the backdrop, so the prop <g> markup must not be in the returned string.
+		for (const prop of state.sceneProps) {
+			expect(svg).not.toContain(prop.svg);
+		}
+	});
 });

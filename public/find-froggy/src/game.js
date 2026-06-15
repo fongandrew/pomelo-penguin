@@ -195,7 +195,7 @@ export function createGame(state, audio, confetti) {
 		state.scale = 1;
 		winEl.classList.remove('show');
 		hintBtn.disabled = false;
-		[...world.querySelectorAll('.critter,.ring')].forEach((n) => n.remove());
+		[...world.querySelectorAll('.critter,.ring,.prop')].forEach((n) => n.remove());
 
 		const vw = play.clientWidth || 360,
 			vh = play.clientHeight || 540;
@@ -213,6 +213,20 @@ export function createGame(state, audio, confetti) {
 		scene.setAttribute('viewBox', `0 0 ${worldW} ${worldH}`);
 		scene.innerHTML = buildScene(state, worldW, worldH);
 
+		// Ground props (flowers/mushrooms/rocks) render as individual layers so
+		// they depth-sort against the critters by ground-contact Y, rather than
+		// sitting flat behind everything in the #scene background.
+		for (const prop of state.sceneProps) {
+			const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+			layer.setAttribute('class', 'prop');
+			layer.setAttribute('width', String(worldW));
+			layer.setAttribute('height', String(worldH));
+			layer.setAttribute('viewBox', `0 0 ${worldW} ${worldH}`);
+			layer.style.zIndex = String(Math.round(prop.y));
+			layer.innerHTML = prop.svg;
+			world.appendChild(layer);
+		}
+
 		const baseH = rnd(0, 360),
 			baseS = rnd(0.6, 0.9),
 			baseL = rnd(0.5, 0.62);
@@ -220,7 +234,7 @@ export function createGame(state, audio, confetti) {
 		const [th, ts, tl] = hexToHsl(state.targetHex);
 		houseEl.innerHTML = houseSVG(state.targetHex);
 
-		const N = clamp(Math.round((worldW / 105) * (worldH / 105)), 66, 134);
+		const N = clamp(Math.round((worldW / 78) * (worldH / 78)), 117, 270);
 		const animN = Math.round(N * 0.24),
 			penguinN = clamp(Math.round(N * 0.05), 3, 8),
 			decoyN = N - 3 - animN - penguinN;
@@ -259,7 +273,7 @@ export function createGame(state, audio, confetti) {
 			defs.push({ type: 'penguin', target: false, habitat: 'land', label: 'penguin' });
 		shuffle(defs);
 
-		const M = Math.round(N * 2.2),
+		const M = Math.round(N * 3.1),
 			aspect = worldW / worldH;
 		const ccols = Math.max(6, Math.round(Math.sqrt(M * aspect))),
 			crows = Math.ceil(M / ccols);
@@ -451,13 +465,7 @@ export function createGame(state, audio, confetti) {
 					size = Math.min(sizeFor(d, persp), pad.rx * 1.55);
 				d.base = 'pad';
 				d.veil = null;
-				spawn(
-					d,
-					pad.x,
-					pad.y - size * 0.22,
-					size,
-					Math.round(pad.y) + (d.target ? 60000 : 0),
-				);
+				spawn(d, pad.x, pad.y - size * 0.22, size, Math.round(pad.y));
 				continue;
 			}
 			if (wantPerch) {
@@ -467,13 +475,7 @@ export function createGame(state, audio, confetti) {
 				d.base = null;
 				d.veil = 'leaves';
 				d.leaf = pr.green;
-				spawn(
-					d,
-					pr.x,
-					pr.y - pr.r * 0.1,
-					size,
-					Math.round(pr.y) + 1 + (d.target ? 60000 : 0),
-				);
+				spawn(d, pr.x, pr.y - pr.r * 0.1, size, Math.round(pr.y) + 1);
 				continue;
 			}
 			if (d.habitat === 'air') {
@@ -493,7 +495,9 @@ export function createGame(state, audio, confetti) {
 					size = sizeFor(d, persp);
 				d.base = null;
 				d.veil = null;
-				spawn(d, q[0], q[1], size, Math.round(q[1]) + 200);
+				// Key off the foot (cy + size/2), like ground critters and props,
+				// so a standing bird doesn't float in front of nearer scenery.
+				spawn(d, q[0], q[1], size, Math.round(q[1] + size / 2));
 				continue;
 			}
 			// ground
@@ -518,7 +522,7 @@ export function createGame(state, audio, confetti) {
 				chosen.c[0],
 				chosen.c[1],
 				chosen.size,
-				Math.round(chosen.c[1]) + (d.target ? 60000 : 0),
+				Math.round(chosen.c[1] + chosen.size / 2),
 			);
 		}
 

@@ -10,6 +10,8 @@ Guidance for Claude Code working in this repo.
 
 **Monkey Math** (`public/monkey-math/`) is a tap-the-keypad arithmetic game — a baby monkey is fed bananas (rotten ones for wrong answers) across a 20-question run, with six difficulty levels from "add up to 10" to a mixed boss. Unlike Jumpy Chick / Bronty Notes, it's a single self-contained `index.html` (inline `<script>` and `<style>`, no `src/` modules and no tests) — closer in shape to `cheese-shop` / `penguin-glide`. It still has its own favicons, manifest, and service worker so it deploys as its own Netlify site.
 
+**Find Froggy** (`public/find-froggy/`) is a hidden-object game — scroll/zoom a procedurally generated pond world (grass, ponds, rivers, lily pads, scattered scenery and emoji critters) to find Mommy frog's 3 babies, which match her exact colour. It's built on the same architecture as Jumpy Chick / Bronty Notes: thin `index.html` + `styles.css`, ES modules under `src/` (`main.js`'s `start()`, a threaded `state` object, `loop.js`-style frame work, JSDoc types, a `window.__game` hook), plus its own favicons, manifest, service worker, and tests (`tests/find-froggy/`, `tests/e2e/find-froggy/`). Depth illusion is a painter's-algorithm z-index keyed on each item's ground-contact (foot/base) Y: critters are positioned elements, the flat ground + big obstacles (trees/bushes) live in one `#scene` SVG backdrop, and small ground props (flowers/mushrooms/rocks) render as per-element `.prop` SVG layers so they interleave with critters by depth.
+
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
 
 ## Layout
@@ -23,10 +25,12 @@ Each app lives in its own directory under `public/` so we can later split them i
     cheese-quest/*.test.js   # vitest unit tests (glob: tests/**/*.test.js)
     jumpy-chick/*.test.js    # + helpers.js (shared stubs, not a test file)
     bronty-notes/*.test.js   # + helpers.js (shared stubs, not a test file)
+    find-froggy/*.test.js    # + helpers.js (shared stubs, not a test file)
     fixtures/                # shared level fixtures
     e2e/cheese-quest/*.spec.js   # playwright browser smokes, grouped by game
     e2e/jumpy-chick/*.spec.js
     e2e/bronty-notes/*.spec.js
+    e2e/find-froggy/*.spec.js
   public/                  # the deploy target
     _redirects             # / → /www/ (Netlify; trailing slashes handled by default pretty-URL behavior)
     serve.json             # trailingSlash:true + / → /www/ for dev (`serve` doesn't read _redirects)
@@ -42,6 +46,8 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
     monkey-math/           # arithmetic game — single self-contained index.html (no src/, no tests)
       index.html, sw.js, site.webmanifest, favicon.*, icon-*.png
+    find-froggy/           # hidden-object game — ES modules, mirrors cheese-quest's layout
+      index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
     phases/                # phased breakdown — read this first when working on cheese-quest
@@ -68,6 +74,7 @@ npm run dev:penguin-glide     # serve public/penguin-glide at http://localhost:3
 npm run dev:jumpy-chick       # serve public/jumpy-chick at http://localhost:3005
 npm run dev:bronty-notes      # serve public/bronty-notes at http://localhost:3006
 npm run dev:monkey-math       # serve public/monkey-math at http://localhost:3007
+npm run dev:find-froggy       # serve public/find-froggy at http://localhost:3008
 
 npm run lint                  # eslint --max-warnings 0 (warnings are fatal)
 npm run typecheck             # tsc --checkJs strict
@@ -89,7 +96,7 @@ npm run optimize:images
 # sw.js is copied verbatim, then prepare-sw runs against dist/ so the SW VERSION
 # and PRECACHE list are stamped from the actually-shipped bytes. Each `deploy:`
 # script does build + netlify deploy in one go. dist/ is gitignored.
-npm run deploy:all                # all seven sites; chained, fails fast
+npm run deploy:all                # all eight sites; chained, fails fast
 npm run deploy:www                # individual sites
 npm run deploy:cheese-quest
 npm run deploy:cheese-shop
@@ -97,6 +104,7 @@ npm run deploy:penguin-glide
 npm run deploy:jumpy-chick
 npm run deploy:bronty-notes
 npm run deploy:monkey-math
+npm run deploy:find-froggy
 # Drop `--prod` (or invoke `netlify deploy` directly) for a draft URL
 # without touching production.
 ```
@@ -117,6 +125,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | jumpy-chick   | jumpy-chick.pomelopenguin.com    | 9ed44bd7-c135-43e7-9f05-ed1b449d94e8 |
 | bronty-notes  | bronty-notes.pomelopenguin.com   | 1cb81978-78db-40ed-b5dc-2e162e439c83 |
 | monkey-math   | monkey-math.pomelopenguin.com    | 8ad3ffc4-f289-4524-950b-13c955569f29 |
+| find-froggy   | find-froggy.pomelopenguin.com    | bce105da-0c3f-4cae-a6cd-1ae0dc738ea5 |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
 For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.

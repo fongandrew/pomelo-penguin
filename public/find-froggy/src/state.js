@@ -125,6 +125,7 @@
  * @property {Perch[]} scenePerches
  * @property {Obstacle[]} sceneBigObs
  * @property {Obstacle[]} sceneSmallObs
+ * @property {{ y: number; svg: string }[]} sceneProps  Depth-sorted ground props (rendered per-element with z-index = base Y).
  * @property {string} targetHex        Mommy frog's (and the babies') colour.
  * @property {CreatureRec[]} creatures
  * @property {number} found            Babies found so far (0–3).
@@ -149,6 +150,7 @@ export function createInitialState(els) {
 		scenePerches: [],
 		sceneBigObs: [],
 		sceneSmallObs: [],
+		sceneProps: [],
 		targetHex: '#000000',
 		creatures: [],
 		found: 0,

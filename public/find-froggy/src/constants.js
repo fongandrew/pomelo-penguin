@@ -80,7 +80,7 @@ export const SCALE = {
 	'🦌': 1.35,
 	'🐘': 2.2,
 	'🦒': 2.0,
-	'🦘': 1.3,
+	'🦘': 1.6,
 	'🦏': 1.8,
 	'🦛': 1.85,
 	'🦓': 1.45,
@@ -115,7 +115,7 @@ export const SCALE = {
 	'🦆': 0.8,
 	'🐬': 1.3,
 	'🦭': 1.2,
-	'🦩': 1.3,
+	'🦩': 1.45,
 };
 
 /** True on Apple platforms, where the system emoji glyphs are padded. */
