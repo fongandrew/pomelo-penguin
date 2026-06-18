@@ -12,6 +12,8 @@ Guidance for Claude Code working in this repo.
 
 **Find Froggy** (`public/find-froggy/`) is a hidden-object game — scroll/zoom a procedurally generated pond world (grass, ponds, rivers, lily pads, scattered scenery and emoji critters) to find Mommy frog's 3 babies, which match her exact colour. It's built on the same architecture as Jumpy Chick / Bronty Notes: thin `index.html` + `styles.css`, ES modules under `src/` (`main.js`'s `start()`, a threaded `state` object, `loop.js`-style frame work, JSDoc types, a `window.__game` hook), plus its own favicons, manifest, service worker, and tests (`tests/find-froggy/`, `tests/e2e/find-froggy/`). Depth illusion is a painter's-algorithm z-index keyed on each item's ground-contact (foot/base) Y: critters are positioned elements, the flat ground + big obstacles (trees/bushes) live in one `#scene` SVG backdrop, and small ground props (flowers/mushrooms/rocks) render as per-element `.prop` SVG layers so they interleave with critters by depth.
 
+**Panda Roll** (`panda-roll.pomelopenguin.com`) is a separate game that lives in its **own repository** — it is not in this repo, so there is no `public/panda-roll/` directory and no source here. The only trace of it in this repo is its card on the www landing page (`public/www/index.html`, art at `public/www/img/panda-roll.png`). Don't go looking for its source under `public/`.
+
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
 
 ## Layout
