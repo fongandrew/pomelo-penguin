@@ -19,9 +19,9 @@ import { waterY } from './view.js';
  *
  * @param {State} state
  * @param {number} dt
- * @param {Effects} _effects Reserved for symmetry with the other update steps.
+ * @param {Effects} effects Plays the cat-stomp sound on a successful cat stomp.
  */
-export function updateEnemies(state, dt, _effects) {
+export function updateEnemies(state, dt, effects) {
 	const { chick, rng } = state;
 	for (const p of state.platforms) {
 		if (!p.enemy) continue;
@@ -52,6 +52,8 @@ export function updateEnemies(state, dt, _effects) {
 			if (dx < e.w / 2 + chick.r * 0.6 && dy < e.h / 2 + chick.r * 0.6) {
 				// Landed on top (falling, chick above the enemy centre)? Stomp.
 				if (chick.vy > 0 && chick.y < e.y - e.h / 2) {
+					// Cornpuff bonks a cat — give it a random meow/yowl.
+					if (e.type === 'cat') effects.playCatStomp();
 					chick.vy = -650; // bounce up — no life lost
 					state.airFlapTime = 0; // refresh the flap budget as a reward
 					// Detach the enemy and send it tumbling away from the chick.

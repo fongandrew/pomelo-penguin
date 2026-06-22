@@ -77,6 +77,8 @@ export function attachInput({ state, effects, canvas, startBtn, restartBtn }) {
 	/** @param {Event} e */
 	const onPress = (e) => {
 		e.preventDefault();
+		// First real gesture also primes audio (mobile autoplay unlock).
+		effects.unlockAudio();
 		state.isHolding = true;
 		jump(state, effects);
 	};
@@ -96,6 +98,7 @@ export function attachInput({ state, effects, canvas, startBtn, restartBtn }) {
 		const ke = /** @type {KeyboardEvent} */ (e);
 		if (ke.code === 'Space' || ke.code === 'ArrowUp') {
 			e.preventDefault();
+			effects.unlockAudio();
 			// Re-assert hold on every keydown (incl. OS auto-repeat) so a held key
 			// keeps the flap alive even if isHolding desynced to false. Jump only
 			// on the first press, not on repeats.
@@ -116,12 +119,14 @@ export function attachInput({ state, effects, canvas, startBtn, restartBtn }) {
 	/** @param {Event} e */
 	const onStart = (e) => {
 		e.stopPropagation();
+		effects.unlockAudio();
 		startGame(state, effects);
 	};
 	/** @param {Event} e */
 	const onStartTouch = (e) => {
 		e.stopPropagation();
 		e.preventDefault();
+		effects.unlockAudio();
 		startGame(state, effects);
 	};
 	if (startBtn) {

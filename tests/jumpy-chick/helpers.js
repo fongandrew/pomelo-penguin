@@ -22,6 +22,8 @@ export function stubEffects(overrides = {}) {
 		hideOverlays: vi.fn(),
 		readBest: vi.fn(() => 0),
 		writeBest: vi.fn(),
+		unlockAudio: vi.fn(),
+		playCatStomp: vi.fn(),
 		...overrides,
 	};
 }

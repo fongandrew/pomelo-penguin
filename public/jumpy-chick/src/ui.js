@@ -5,6 +5,7 @@
  * Effects object in tests. All element access is null-guarded.
  */
 
+import { createAudio } from './audio.js';
 import { BEST_KEY, MAX_LIVES } from './constants.js';
 
 /**
@@ -33,6 +34,8 @@ import { BEST_KEY, MAX_LIVES } from './constants.js';
  * @property {() => void} hideOverlays
  * @property {() => number} readBest
  * @property {(best: number) => void} writeBest
+ * @property {() => void} unlockAudio Prime/resume sound on a user gesture (mobile autoplay).
+ * @property {() => void} playCatStomp Play a random cat sound — the chick stomped a cat.
  */
 
 /** @returns {UIElements} */
@@ -57,6 +60,7 @@ export function findUIElements() {
  * @returns {Effects}
  */
 export function createEffects(els) {
+	const audio = createAudio();
 	return {
 		setScore(score) {
 			if (els.score) els.score.textContent = String(score);
@@ -93,6 +97,12 @@ export function createEffects(els) {
 		},
 		writeBest(best) {
 			localStorage.setItem(BEST_KEY, String(best));
+		},
+		unlockAudio() {
+			audio.unlock();
+		},
+		playCatStomp() {
+			audio.playCat();
 		},
 	};
 }
