@@ -18,8 +18,8 @@
 			"purpose": "any maskable"
 		}
 	],
-	"theme_color": "#2c6b3a",
-	"background_color": "#bfe9ff",
+	"theme_color": "#0058a8",
+	"background_color": "#002e61",
 	"display": "standalone",
 	"orientation": "any"
 }
