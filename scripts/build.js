@@ -49,7 +49,10 @@ for (const file of walk(src)) {
 	mkdirSync(dirname(out), { recursive: true });
 
 	const ext = extname(file).toLowerCase();
-	if (rel === 'sw.js') {
+	// sw.js must stay verbatim (prepare-sw.js regex-edits it); vendored
+	// third-party files are already minified, and esbuild's re-minify can
+	// break their UMD wrappers (top-level `this` → undefined).
+	if (rel === 'sw.js' || rel.startsWith('vendor/') || rel.includes('/vendor/')) {
 		copyFileSync(file, out);
 	} else if (ext === '.html') {
 		execFileSync(

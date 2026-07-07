@@ -12,6 +12,8 @@ Guidance for Claude Code working in this repo.
 
 **Find Froggy** (`public/find-froggy/`) is a hidden-object game — scroll/zoom a procedurally generated pond world (grass, ponds, rivers, lily pads, scattered scenery and emoji critters) to find Mommy frog's 3 babies, which match her exact colour. It's built on the same architecture as Jumpy Chick / Bronty Notes: thin `index.html` + `styles.css`, ES modules under `src/` (`main.js`'s `start()`, a threaded `state` object, `loop.js`-style frame work, JSDoc types, a `window.__game` hook), plus its own favicons, manifest, service worker, and tests (`tests/find-froggy/`, `tests/e2e/find-froggy/`). Depth illusion is a painter's-algorithm z-index keyed on each item's ground-contact (foot/base) Y: critters are positioned elements, the flat ground + big obstacles (trees/bushes) live in one `#scene` SVG backdrop, and small ground props (flowers/mushrooms/rocks) render as per-element `.prop` SVG layers so they interleave with critters by depth.
 
+**Hamster Islands** (`public/hamster-islands/`) is a physics puzzle-platformer — a backpacking hamster crosses five oceans (Atlantic → Indian → Southern → Pacific → Arctic), one level each, by charge-jumping between island checkpoints and placing floating items (planks, crates, barrels, ice) to bridge the water. Levels layer in hazards: sharks, jumping fish, crabs, spiky urchins, climbing rocks, wind gusts (blockable by sheltering behind tall items), rolling waves, a raft-drifting current, erupting volcano islands, and slippery ice (the Arctic kit is all ice). Falling in respawns at the last island reached (soft lose — kid-friendly). Same architecture as Jumpy Chick / Bronty Notes (thin `index.html` + `styles.css`, ES modules under `src/`, threaded `state`, `window.__game` hook, favicons, manifest, service worker, tests in `tests/hamster-islands/` + `tests/e2e/hamster-islands/`) with one twist: physics is Matter.js 0.19, vendored at `public/hamster-islands/vendor/matter.min.js` and loaded as a classic script before the module graph (UMD can't be ES-imported). Source reaches it via the lazy `matter()` shim in `src/matter.js`; types come from the `@types/matter-js` devDependency, and unit tests set `globalThis.Matter` from the `matter-js` devDependency (same version as the vendored build). `vendor/` is excluded from tsc and eslint.
+
 **Panda Roll** (`panda-roll.pomelopenguin.com`) is a separate game that lives in its **own repository** — it is not in this repo, so there is no `public/panda-roll/` directory and no source here. The only trace of it in this repo is its card on the www landing page (`public/www/index.html`, art at `public/www/img/panda-roll.png`). Don't go looking for its source under `public/`.
 
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
@@ -28,11 +30,13 @@ Each app lives in its own directory under `public/` so we can later split them i
     jumpy-chick/*.test.js    # + helpers.js (shared stubs, not a test file)
     bronty-notes/*.test.js   # + helpers.js (shared stubs, not a test file)
     find-froggy/*.test.js    # + helpers.js (shared stubs, not a test file)
+    hamster-islands/*.test.js # + helpers.js (sets globalThis.Matter, not a test file)
     fixtures/                # shared level fixtures
     e2e/cheese-quest/*.spec.js   # playwright browser smokes, grouped by game
     e2e/jumpy-chick/*.spec.js
     e2e/bronty-notes/*.spec.js
     e2e/find-froggy/*.spec.js
+    e2e/hamster-islands/*.spec.js
   public/                  # the deploy target
     _redirects             # / → /www/ (Netlify; trailing slashes handled by default pretty-URL behavior)
     serve.json             # trailingSlash:true + / → /www/ for dev (`serve` doesn't read _redirects)
@@ -50,6 +54,8 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, sw.js, site.webmanifest, favicon.*, icon-*.png
     find-froggy/           # hidden-object game — ES modules, mirrors cheese-quest's layout
       index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
+    hamster-islands/       # physics puzzle-platformer — ES modules + vendored Matter.js
+      index.html, styles.css, src/, vendor/matter.min.js, sw.js, site.webmanifest, favicon.*, icon-*.png
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
     phases/                # phased breakdown — read this first when working on cheese-quest
@@ -77,6 +83,7 @@ npm run dev:jumpy-chick       # serve public/jumpy-chick at http://localhost:300
 npm run dev:bronty-notes      # serve public/bronty-notes at http://localhost:3006
 npm run dev:monkey-math       # serve public/monkey-math at http://localhost:3007
 npm run dev:find-froggy       # serve public/find-froggy at http://localhost:3008
+npm run dev:hamster-islands   # serve public/hamster-islands at http://localhost:3009
 
 npm run lint                  # eslint --max-warnings 0 (warnings are fatal)
 npm run typecheck             # tsc --checkJs strict
@@ -98,7 +105,7 @@ npm run optimize:images
 # sw.js is copied verbatim, then prepare-sw runs against dist/ so the SW VERSION
 # and PRECACHE list are stamped from the actually-shipped bytes. Each `deploy:`
 # script does build + netlify deploy in one go. dist/ is gitignored.
-npm run deploy:all                # all eight sites; chained, fails fast
+npm run deploy:all                # all nine sites; chained, fails fast
 npm run deploy:www                # individual sites
 npm run deploy:cheese-quest
 npm run deploy:cheese-shop
@@ -107,6 +114,7 @@ npm run deploy:jumpy-chick
 npm run deploy:bronty-notes
 npm run deploy:monkey-math
 npm run deploy:find-froggy
+npm run deploy:hamster-islands
 # Drop `--prod` (or invoke `netlify deploy` directly) for a draft URL
 # without touching production.
 ```
@@ -128,6 +136,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | bronty-notes  | bronty-notes.pomelopenguin.com   | 1cb81978-78db-40ed-b5dc-2e162e439c83 |
 | monkey-math   | monkey-math.pomelopenguin.com    | 8ad3ffc4-f289-4524-950b-13c955569f29 |
 | find-froggy   | find-froggy.pomelopenguin.com    | bce105da-0c3f-4cae-a6cd-1ae0dc738ea5 |
+| hamster-islands | hamster-islands.pomelopenguin.com | _TODO: create site, fill into `deploy:hamster-islands`_ |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
 For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.

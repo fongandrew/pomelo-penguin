@@ -73,6 +73,8 @@ export function createEffects(el) {
 	let trayEls = {};
 	/** @type {ReturnType<typeof setTimeout> | null} */
 	let toastTimer = null;
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let endTimer = null;
 
 	/** @param {State} state */
 	function updateTray(state) {
@@ -139,6 +141,8 @@ export function createEffects(el) {
 					/** @type {HTMLElement} */ (el.levelCards).appendChild(btn);
 				});
 			}
+			if (endTimer) clearTimeout(endTimer);
+			endTimer = null;
 			el.endScreen?.classList.remove('show');
 			el.selectScreen?.classList.add('show');
 		},
@@ -146,9 +150,14 @@ export function createEffects(el) {
 			if (el.endTitle) el.endTitle.textContent = 'You made it! 🎉';
 			if (el.endSub) el.endSub.textContent = state.level.winText;
 			el.nextBtn?.classList.toggle('hidden', state.levelIndex >= LEVELS.length - 1);
-			setTimeout(() => el.endScreen?.classList.add('show'), 650);
+			if (endTimer) clearTimeout(endTimer);
+			endTimer = setTimeout(() => el.endScreen?.classList.add('show'), 650);
 		},
 		hideOverlays() {
+			// Cancel a pending end-card reveal — Restart/Oceans within the 650ms
+			// delay must not resurface a stale card over the new level.
+			if (endTimer) clearTimeout(endTimer);
+			endTimer = null;
 			el.selectScreen?.classList.remove('show');
 			el.endScreen?.classList.remove('show');
 		},

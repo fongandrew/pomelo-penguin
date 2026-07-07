@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+	<!-- Full-bleed sky + sea so maskable icons crop cleanly -->
+	<defs>
+		<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#bfe9ff"/>
+			<stop offset="1" stop-color="#eafaff"/>
+		</linearGradient>
+		<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+			<stop offset="0" stop-color="#56bcdd"/>
+			<stop offset="1" stop-color="#2a7fae"/>
+		</linearGradient>
+	</defs>
+	<rect width="512" height="512" fill="url(#sky)"/>
+	<circle cx="420" cy="92" r="52" fill="#ffeaaa" opacity=".9"/>
+	<rect y="360" width="512" height="152" fill="url(#sea)"/>
+	<!-- waves -->
+	<path d="M0 364 Q32 352 64 364 T128 364 T192 364 T256 364 T320 364 T384 364 T448 364 T512 364"
+		fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity=".7"/>
+	<!-- island -->
+	<ellipse cx="256" cy="408" rx="150" ry="46" fill="#c69a57"/>
+	<ellipse cx="256" cy="390" rx="132" ry="38" fill="#e9c98c"/>
+	<ellipse cx="256" cy="378" rx="112" ry="26" fill="#8fd18a"/>
+	<!-- hamster -->
+	<g>
+		<!-- ears -->
+		<circle cx="176" cy="150" r="42" fill="#f3dcb6"/>
+		<circle cx="336" cy="150" r="42" fill="#f3dcb6"/>
+		<circle cx="176" cy="150" r="22" fill="#e7a98e"/>
+		<circle cx="336" cy="150" r="22" fill="#e7a98e"/>
+		<!-- head -->
+		<circle cx="256" cy="240" r="128" fill="#f3dcb6"/>
+		<!-- cheeks -->
+		<ellipse cx="176" cy="286" rx="46" ry="38" fill="#fcefd6"/>
+		<ellipse cx="336" cy="286" rx="46" ry="38" fill="#fcefd6"/>
+		<!-- eyes -->
+		<circle cx="206" cy="222" r="20" fill="#2a211c"/>
+		<circle cx="306" cy="222" r="20" fill="#2a211c"/>
+		<circle cx="213" cy="215" r="7" fill="#ffffff"/>
+		<circle cx="313" cy="215" r="7" fill="#ffffff"/>
+		<!-- nose + mouth -->
+		<circle cx="256" cy="266" r="14" fill="#e08a9a"/>
+		<path d="M256 280 Q256 300 236 304 M256 280 Q256 300 276 304"
+			fill="none" stroke="#b98a63" stroke-width="9" stroke-linecap="round"/>
+		<!-- front teeth -->
+		<rect x="244" y="300" width="12" height="18" rx="4" fill="#ffffff"/>
+		<rect x="257" y="300" width="12" height="18" rx="4" fill="#ffffff"/>
+	</g>
+</svg>

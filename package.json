@@ -14,6 +14,7 @@
 		"dev:bronty-notes": "serve public/bronty-notes -l 3006",
 		"dev:monkey-math": "serve public/monkey-math -l 3007",
 		"dev:find-froggy": "serve public/find-froggy -l 3008",
+		"dev:hamster-islands": "serve public/hamster-islands -l 3009",
 		"eslint": "eslint --report-unused-disable-directives --max-warnings 0",
 		"lint": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\"",
 		"lint:fix": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\" --fix",
@@ -36,7 +37,8 @@
 		"deploy:penguin-glide": "npm run build -- penguin-glide && netlify deploy --prod --dir=dist/penguin-glide --site=ca7e76a5-94bb-4428-b840-f5e566a6729a",
 		"deploy:jumpy-chick": "npm run build -- jumpy-chick && netlify deploy --prod --dir=dist/jumpy-chick --site=9ed44bd7-c135-43e7-9f05-ed1b449d94e8",
 		"deploy:find-froggy": "npm run build -- find-froggy && netlify deploy --prod --dir=dist/find-froggy --site=bce105da-0c3f-4cae-a6cd-1ae0dc738ea5",
-		"deploy:all": "npm run deploy:www && npm run deploy:cheese-quest && npm run deploy:cheese-shop && npm run deploy:penguin-glide && npm run deploy:jumpy-chick && npm run deploy:bronty-notes && npm run deploy:monkey-math && npm run deploy:find-froggy"
+		"deploy:hamster-islands": "npm run build -- hamster-islands && netlify deploy --prod --dir=dist/hamster-islands --site=TODO_HAMSTER_ISLANDS_SITE_ID",
+		"deploy:all": "npm run deploy:www && npm run deploy:cheese-quest && npm run deploy:cheese-shop && npm run deploy:penguin-glide && npm run deploy:jumpy-chick && npm run deploy:bronty-notes && npm run deploy:monkey-math && npm run deploy:find-froggy && npm run deploy:hamster-islands"
 	},
 	"devDependencies": {
 		"@eslint/js": "^9.16.0",
