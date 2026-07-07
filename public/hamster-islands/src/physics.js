@@ -18,6 +18,8 @@ import {
 	WATER_AIRDRAG,
 	WATER_Y,
 	WAVE_SIGMA,
+	WIND_GROUND_MAX,
+	WIND_GROUND_PUSH,
 } from './constants.js';
 import { matter } from './matter.js';
 
@@ -143,7 +145,16 @@ export function updateGround(state, dt) {
 	if (state.touching.size > 0 && Math.abs(ham.velocity.y) < 1.6) state.coyote = COYOTE_MS;
 	else state.coyote = Math.max(0, state.coyote - dt);
 	if (state.touching.size > 0 && ham.velocity.y > -0.5) {
-		if (onIce(state.touching)) {
+		if (state.windPushed && state.level.wind) {
+			// An unsheltered gust overrides the plant: slide the hamster along,
+			// building up to a capped skid so he visibly gets blown off.
+			const dir = state.level.wind.dir;
+			const vx = Math.max(
+				-WIND_GROUND_MAX,
+				Math.min(WIND_GROUND_MAX, ham.velocity.x + dir * WIND_GROUND_PUSH),
+			);
+			Body.setVelocity(ham, { x: vx, y: ham.velocity.y });
+		} else if (onIce(state.touching)) {
 			Body.setVelocity(ham, { x: ham.velocity.x * ICE_SLIDE_KEEP, y: ham.velocity.y });
 		} else {
 			Body.setVelocity(ham, { x: 0, y: ham.velocity.y });

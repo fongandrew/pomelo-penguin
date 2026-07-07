@@ -218,6 +218,7 @@ export function updateWind(state) {
 	const { Body, Composite } = matter();
 	const wind = state.level.wind;
 	const ham = state.ham;
+	state.windPushed = false;
 	if (!wind || !ham || !state.engine) {
 		state.windState = 'calm';
 		return;
@@ -228,9 +229,12 @@ export function updateWind(state) {
 		(b) => b.gItem || b.gRock,
 	);
 	if (sheltered(blockers, ham.position, wind.dir)) return;
-	const airborne = state.touching.size === 0;
-	const f = wind.strength * ham.mass * (airborne ? 1.6 : 1);
-	Body.applyForce(ham, ham.position, { x: wind.dir * f, y: 0 });
+	state.windPushed = true;
+	// Airborne: a plain force works (no ground friction fighting it). Grounded
+	// push is handled by updateGround, which owns the grip.
+	if (state.touching.size === 0) {
+		Body.applyForce(ham, ham.position, { x: wind.dir * wind.strength * ham.mass * 1.6, y: 0 });
+	}
 }
 
 /**

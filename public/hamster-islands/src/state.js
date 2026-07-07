@@ -112,6 +112,7 @@ import { LEVELS } from './levels.js';
  * @property {Crab[]} crabs
  * @property {Volcano[]} volcanoes
  * @property {'calm' | 'warn' | 'gust'} windState
+ * @property {boolean} windPushed True while an unsheltered gust is shoving the hamster.
  * @property {Particle[]} particles
  * @property {Particle[]} sparkles
  * @property {Ambient[]} ambient
@@ -152,6 +153,7 @@ export function createInitialState(levelIndex = 0) {
 		crabs: [],
 		volcanoes: [],
 		windState: 'calm',
+		windPushed: false,
 		particles: [],
 		sparkles: [],
 		ambient: [],

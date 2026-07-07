@@ -158,6 +158,7 @@ export function buildWorld(state) {
 		}
 	});
 	state.windState = 'calm';
+	state.windPushed = false;
 
 	// Per-run resets.
 	state.inv = { ...level.kit };

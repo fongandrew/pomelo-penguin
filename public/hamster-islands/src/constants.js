@@ -47,8 +47,8 @@ export const ZOOM_MAX = 2.8;
 
 /** Crab pinch: knockback speed and re-pinch cooldown. */
 export const CRAB_RANGE = 30;
-export const CRAB_KNOCK_VX = 5.5;
-export const CRAB_KNOCK_VY = 6.5;
+export const CRAB_KNOCK_VX = 4.2;
+export const CRAB_KNOCK_VY = 5.5;
 export const CRAB_COOL_MS = 1000;
 
 /** Volcano cycle fractions: calm until warnAt, smoking until eruptAt, then lava. */
@@ -62,6 +62,14 @@ export const WAVE_WASH_PUSH = 0.32;
 
 /** Wind shelter: an item this close upwind (and taller than the hamster) blocks gusts. */
 export const SHELTER_RANGE = 110;
+
+/**
+ * Grounded gust push: the grip normally plants the hamster instantly, so an
+ * unsheltered gust instead slides him directly — this much velocity gained
+ * per frame, up to the cap.
+ */
+export const WIND_GROUND_PUSH = 0.55;
+export const WIND_GROUND_MAX = 2.4;
 
 /** How hard ice fights the hamster's usual instant-plant grip (velocity kept per frame). */
 export const ICE_SLIDE_KEEP = 0.995;
