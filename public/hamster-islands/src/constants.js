@@ -1,0 +1,67 @@
+/**
+ * Tuning constants for the whole game. Pure data — no DOM, no Matter. The
+ * physics numbers were dialed in on the POC and are in Matter's native units
+ * (velocities are px per 16.6ms step, forces are Matter force units).
+ */
+
+/** Logical canvas size — the camera window into the world. */
+export const W = 1100;
+export const H = 600;
+
+/** Baseline water surface Y (waves modulate around this — see physics.js). */
+export const WATER_Y = 410;
+
+/** Islands sit with their walkable top a bit above the waterline. */
+export const ISLAND_TOP_Y = WATER_Y - 30;
+
+/** Min/max jump velocity, interpolated by charge (0..1). */
+export const JUMP_VX = /** @type {[number, number]} */ ([4.2, 9.0]);
+export const JUMP_VY = /** @type {[number, number]} */ ([8.5, 13.5]);
+export const CHARGE_TIME = 1000;
+
+/** Buoyancy model (see applyBuoyancy). */
+export const BUOY_K = 0.0000052;
+export const BUOY_DAMP = 0.0026;
+export const WATER_AIRDRAG = 0.26;
+export const RIGHT_SPRING = 0.0018;
+export const RIGHT_DAMP = 0.0012;
+export const KEEL_MAX = 0.22;
+
+/** Air drag used by both the bodies and the jump predictor. */
+export const AIR_DAMP = 0.988;
+
+/** How far below the local water surface counts as fallen in. */
+export const DROWN_DEPTH = 20;
+
+export const SHARK_RANGE = 90;
+export const SHARK_LOW = WATER_Y - 46;
+
+export const COYOTE_MS = 130;
+
+/** Post-respawn grace period — hazards can't hit a blinking hamster. */
+export const INVULN_MS = 1800;
+
+/** Camera zoom bounds (pinch / wheel). */
+export const ZOOM_MIN = 1;
+export const ZOOM_MAX = 2.8;
+
+/** Crab pinch: knockback speed and re-pinch cooldown. */
+export const CRAB_RANGE = 30;
+export const CRAB_KNOCK_VX = 5.5;
+export const CRAB_KNOCK_VY = 6.5;
+export const CRAB_COOL_MS = 1000;
+
+/** Volcano cycle fractions: calm until warnAt, smoking until eruptAt, then lava. */
+export const VOLCANO_WARN_AT = 0.55;
+export const VOLCANO_ERUPT_AT = 0.75;
+
+/** Wave crest shape: gaussian half-width and the width of the wash zone. */
+export const WAVE_SIGMA = 180;
+export const WAVE_WASH_RANGE = 160;
+export const WAVE_WASH_PUSH = 0.32;
+
+/** Wind shelter: an item this close upwind (and taller than the hamster) blocks gusts. */
+export const SHELTER_RANGE = 110;
+
+/** How hard ice fights the hamster's usual instant-plant grip (velocity kept per frame). */
+export const ICE_SLIDE_KEEP = 0.995;

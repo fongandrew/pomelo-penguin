@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+		/>
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<title>Hamster Islands</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png" />
+		<link rel="shortcut icon" href="./favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="Hamster Islands" />
+		<link rel="manifest" href="./site.webmanifest" />
+		<meta name="theme-color" content="#0e3a52" />
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<div class="topbar">
+			<div class="title">Hamster Islands <small id="level-label">CHOOSE AN OCEAN</small></div>
+			<div class="topbtns">
+				<button class="btn" id="map-btn">Oceans</button>
+				<button class="btn" id="restart-btn">Restart</button>
+			</div>
+		</div>
+		<div class="stage">
+			<canvas id="game"></canvas>
+			<div class="hint" id="hint">
+				Tap an item to drop it in, then drag it into place · hold ‹ › to jump (longer hold =
+				bigger jump) · pinch or scroll to zoom · drag the water to look around · drag a placed
+				item off-screen to take it back
+			</div>
+			<div class="toast" id="toast"></div>
+		</div>
+		<div class="bottombar">
+			<button class="jbtn" id="jleft" aria-label="Jump left">
+				<span class="fill"></span><span class="glyph">‹</span>
+			</button>
+			<div class="tray" id="tray"></div>
+			<button class="jbtn" id="jright" aria-label="Jump right">
+				<span class="fill"></span><span class="glyph">›</span>
+			</button>
+		</div>
+
+		<div class="overlay" id="select-screen">
+			<div class="card select-card">
+				<h2>🐹 Hamster Islands</h2>
+				<p>Help the hamster cross all five oceans, island by island!</p>
+				<div class="level-cards" id="level-cards"></div>
+			</div>
+		</div>
+
+		<div class="overlay" id="end-screen">
+			<div class="card">
+				<h2 id="end-title">You made it! 🎉</h2>
+				<p id="end-sub">The hamster crossed the ocean.</p>
+				<div class="cardbtns">
+					<button class="btn big" id="next-btn">Next ocean →</button>
+					<button class="btn" id="again-btn">Play again</button>
+					<button class="btn" id="oceans-btn">All oceans</button>
+				</div>
+			</div>
+		</div>
+
+		<script src="./vendor/matter.min.js"></script>
+		<script type="module">
+			import { start } from './src/main.js';
+
+			start();
+
+			if (
+				'serviceWorker' in navigator &&
+				location.hostname !== 'localhost' &&
+				location.hostname !== '127.0.0.1'
+			) {
+				navigator.serviceWorker.register('./sw.js').catch(() => {});
+			}
+		</script>
+	</body>
+</html>
