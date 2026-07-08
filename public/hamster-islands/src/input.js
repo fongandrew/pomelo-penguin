@@ -7,7 +7,7 @@
  * on the state.
  */
 
-import { H, W, WATER_Y, ZOOM_MAX, ZOOM_MIN } from './constants.js';
+import { AIM_MAX_DRAG, AIM_MIN_DRAG, H, W, WATER_Y, ZOOM_MAX, ZOOM_MIN } from './constants.js';
 import {
 	clampCamX,
 	clampCamY,
@@ -81,7 +81,7 @@ export function attachInput(deps) {
 
 	/** @type {number | null} */
 	let pid = null;
-	/** @type {'tray' | 'charge' | 'item' | 'pan' | 'pinch' | null} */
+	/** @type {'tray' | 'charge' | 'aim' | 'item' | 'pan' | 'pinch' | null} */
 	let act = null;
 	/** @type {ItemKind | null} */
 	let trayKind = null;
@@ -172,6 +172,26 @@ export function attachInput(deps) {
 		if (pid !== null) return;
 		pid = e.pointerId;
 		const w = toWorld(state, canvas, e.clientX, e.clientY);
+		// Grabbing the hamster starts a drag-to-aim jump: pull toward where you
+		// want to hop, farther = stronger (up to the max). Tiny drags cancel.
+		const ham = state.ham;
+		if (
+			ham &&
+			grounded(state) &&
+			!state.charging &&
+			Math.hypot(w.x - ham.position.x, w.y - ham.position.y) < 34
+		) {
+			act = 'aim';
+			state.charging = {
+				dir: 1,
+				btn: null,
+				start: performance.now(),
+				c: 0,
+				cancel: true,
+				aim: true,
+			};
+			return;
+		}
 		const it = itemAt(state, w.x, w.y);
 		if (it) {
 			act = 'item';
@@ -206,7 +226,7 @@ export function attachInput(deps) {
 			Body.setAngularVelocity(state.drag.b, 0);
 			state.drag = null;
 		}
-		if (act === 'charge') {
+		if (act === 'charge' || act === 'aim') {
 			releaseChargeVisual();
 			state.charging = null;
 		}
@@ -249,6 +269,21 @@ export function attachInput(deps) {
 		if (act === 'charge') {
 			e.preventDefault();
 			chargeCancel(e.clientX, e.clientY);
+			return;
+		}
+		if (act === 'aim') {
+			e.preventDefault();
+			const c = state.charging;
+			const ham = state.ham;
+			if (!c || !ham) return;
+			const w = toWorld(state, canvas, e.clientX, e.clientY);
+			const dx = w.x - ham.position.x;
+			c.dir = dx >= 0 ? 1 : -1;
+			c.cancel = Math.abs(dx) < AIM_MIN_DRAG;
+			c.c = Math.max(
+				0,
+				Math.min(1, (Math.abs(dx) - AIM_MIN_DRAG) / (AIM_MAX_DRAG - AIM_MIN_DRAG)),
+			);
 			return;
 		}
 		if (act === 'tray') {
@@ -325,7 +360,7 @@ export function attachInput(deps) {
 			return;
 		}
 		if (e.pointerId !== pid) return;
-		if (act === 'charge') {
+		if (act === 'charge' || act === 'aim') {
 			endCharge(state, effects);
 		} else if (act === 'tray') {
 			// A tap (no drag) drops the item at the center of the view.
@@ -359,18 +394,33 @@ export function attachInput(deps) {
 		trayKind = null;
 	}
 
-	/** @param {WheelEvent} e */
+	/**
+	 * Wheel/trackpad: plain scrolling pans the world sideways (vertical wheel
+	 * maps to horizontal — the world is a strip); ctrl+wheel (what trackpads
+	 * send for pinch, and the standard zoom modifier) zooms at the cursor.
+	 *
+	 * @param {WheelEvent} e
+	 */
 	function wheel(e) {
 		if (state.mode !== 'play') return;
 		e.preventDefault();
-		const r = canvas.getBoundingClientRect();
-		const w = toWorld(state, canvas, e.clientX, e.clientY);
 		const cam = state.cam;
-		const z = cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12);
-		cam.z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+		if (e.ctrlKey) {
+			const r = canvas.getBoundingClientRect();
+			const w = toWorld(state, canvas, e.clientX, e.clientY);
+			const z = cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12);
+			cam.z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+			cam.follow = false;
+			cam.x = clampCamX(state, w.x - ((e.clientX - r.left) / r.width) * (W / cam.z));
+			cam.y = clampCamY(state, w.y - ((e.clientY - r.top) / r.height) * (H / cam.z));
+			return;
+		}
+		const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
 		cam.follow = false;
-		cam.x = clampCamX(state, w.x - ((e.clientX - r.left) / r.width) * (W / cam.z));
-		cam.y = clampCamY(state, w.y - ((e.clientY - r.top) / r.height) * (H / cam.z));
+		cam.x = clampCamX(state, cam.x + d / cam.z);
+		if (cam.z > 1.02 && Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+			cam.y = clampCamY(state, cam.y + e.deltaY / cam.z);
+		}
 	}
 
 	/** @param {KeyboardEvent} e */

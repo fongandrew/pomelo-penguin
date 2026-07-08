@@ -130,6 +130,33 @@ export function onIce(touching) {
 }
 
 /**
+ * Whether the hamster is on solid land (an island or a rock) rather than a
+ * floating item. Wind and wave wash can't shove anyone off solid land.
+ *
+ * @param {Set<GameBody>} touching
+ * @returns {boolean}
+ */
+export function onSolidGround(touching) {
+	for (const b of touching) if (b.gIsland !== undefined || b.gRock) return true;
+	return false;
+}
+
+/**
+ * The horizontal velocity of whatever raft the hamster is riding — the
+ * touched item moving fastest sideways. 0 on solid land (or nothing).
+ *
+ * @param {Set<GameBody>} touching
+ * @returns {number}
+ */
+export function rideVx(touching) {
+	let v = 0;
+	for (const b of touching) {
+		if (b.gItem && Math.abs(b.velocity.x) > Math.abs(v)) v = b.velocity.x;
+	}
+	return v;
+}
+
+/**
  * Ground handling per frame: refresh the coyote window while planted, and
  * apply grip. On normal ground the hamster plants instantly (no sliding off a
  * bobbing plank); on ice the horizontal velocity is kept almost entirely —
@@ -145,19 +172,26 @@ export function updateGround(state, dt) {
 	if (state.touching.size > 0 && Math.abs(ham.velocity.y) < 1.6) state.coyote = COYOTE_MS;
 	else state.coyote = Math.max(0, state.coyote - dt);
 	if (state.touching.size > 0 && ham.velocity.y > -0.5) {
-		if (state.windPushed && state.level.wind) {
-			// An unsheltered gust overrides the plant: slide the hamster along,
-			// building up to a capped skid so he visibly gets blown off.
+		// The plant is relative to whatever he's standing on: a raft drifting in
+		// the current (or bobbing plank) carries the hamster with it.
+		const base = rideVx(state.touching);
+		if (state.windPushed && state.level.wind && !onSolidGround(state.touching)) {
+			// An unsheltered gust on a raft overrides the plant: slide the
+			// hamster along, building up to a capped skid so he visibly gets
+			// blown off. Solid islands and rocks are always safe footing.
 			const dir = state.level.wind.dir;
 			const vx = Math.max(
-				-WIND_GROUND_MAX,
-				Math.min(WIND_GROUND_MAX, ham.velocity.x + dir * WIND_GROUND_PUSH),
+				base - WIND_GROUND_MAX,
+				Math.min(base + WIND_GROUND_MAX, ham.velocity.x + dir * WIND_GROUND_PUSH),
 			);
 			Body.setVelocity(ham, { x: vx, y: ham.velocity.y });
 		} else if (onIce(state.touching)) {
-			Body.setVelocity(ham, { x: ham.velocity.x * ICE_SLIDE_KEEP, y: ham.velocity.y });
+			Body.setVelocity(ham, {
+				x: base + (ham.velocity.x - base) * ICE_SLIDE_KEEP,
+				y: ham.velocity.y,
+			});
 		} else {
-			Body.setVelocity(ham, { x: 0, y: ham.velocity.y });
+			Body.setVelocity(ham, { x: base, y: ham.velocity.y });
 		}
 	}
 }

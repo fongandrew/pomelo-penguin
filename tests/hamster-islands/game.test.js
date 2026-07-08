@@ -12,6 +12,7 @@ import {
 	clampCamX,
 	doJump,
 	endCharge,
+	fallbackIsland,
 	restartLevel,
 	selectLevel,
 	update,
@@ -210,5 +211,40 @@ describe('update bookkeeping', () => {
 		state.mode = 'won';
 		update(state, DT, 0, fx);
 		expect(state.timeMs).toBe(0);
+	});
+});
+
+describe('fallbackIsland', () => {
+	it('retreats to the island before the crab, never past island 0', () => {
+		const { state } = makeWorld(1); // Indian: crabs on islands 1, 3, 5
+		state.checkpoint = 3;
+		expect(fallbackIsland(state, 3)).toBe(2);
+		expect(fallbackIsland(state, 1)).toBe(0);
+		state.checkpoint = 0;
+		// Already behind the crab's island — stay put.
+		expect(fallbackIsland(state, 3)).toBe(0);
+	});
+
+	it('skips volcano islands on the way back', () => {
+		const { state } = makeWorld(3); // Pacific: volcanoes on islands 2, 4, 6
+		state.checkpoint = 3;
+		// A pinch on island 3 would land on volcano island 2 — retreat to 1.
+		expect(fallbackIsland(state, 3)).toBe(1);
+	});
+});
+
+describe('a crab pinch', () => {
+	it('sends the hamster back one island so he cannot respawn into the claws', () => {
+		const { state, ham } = makeWorld(1);
+		const fx = stubEffects();
+		state.checkpoint = 1; // standing on the crab island itself
+		const crab = /** @type {import('../../public/hamster-islands/src/state.js').Crab} */ (
+			state.crabs[0]
+		);
+		Matter.Body.setPosition(ham, { x: crab.x, y: ISLAND_TOP_Y - 17 });
+		Matter.Body.setVelocity(ham, { x: 0, y: 0 });
+		runUntil(state, fx, () => state.invuln > 0, 30);
+		expect(state.checkpoint).toBe(0);
+		expect(ham.position.x).toBeCloseTo(islandPerch(state, 0).x, 5);
 	});
 });

@@ -42,9 +42,12 @@ test('an Atlantic run: respawn, checkpoint, win, next level, level select', asyn
 	);
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.mode())).toBe('play');
 
-	// Checkpoint: drop the hamster just above island 1 (x=620); landing on it
-	// records the new checkpoint.
-	await page.evaluate(() => /** @type {any} */ (window).__game.debug.placeHam(620, 300));
+	// Checkpoint: drop the hamster just above island 1 (x from the level
+	// data); landing on it records the new checkpoint.
+	await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		g.debug.placeHam(g.state.level.islands[1].x, 300);
+	});
 	await expect
 		.poll(() => page.evaluate(() => /** @type {any} */ (window).__game.debug.checkpoint()), {
 			timeout: 10_000,

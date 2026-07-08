@@ -70,6 +70,7 @@ import { LEVELS } from './levels.js';
  * @property {number} start
  * @property {number} c Charge 0..1.
  * @property {boolean} cancel
+ * @property {boolean} [aim] Drag-to-aim gesture: `c` comes from drag distance, not hold time.
  */
 
 /**

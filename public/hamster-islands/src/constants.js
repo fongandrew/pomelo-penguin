@@ -14,10 +14,21 @@ export const WATER_Y = 410;
 /** Islands sit with their walkable top a bit above the waterline. */
 export const ISLAND_TOP_Y = WATER_Y - 30;
 
-/** Min/max jump velocity, interpolated by charge (0..1). */
-export const JUMP_VX = /** @type {[number, number]} */ ([4.2, 9.0]);
-export const JUMP_VY = /** @type {[number, number]} */ ([8.5, 13.5]);
-export const CHARGE_TIME = 1000;
+/**
+ * Min/max jump velocity, interpolated by charge (0..1). The minimum is a
+ * deliberate micro-hop so small children can inch forward safely.
+ */
+export const JUMP_VX = /** @type {[number, number]} */ ([1.6, 9.0]);
+export const JUMP_VY = /** @type {[number, number]} */ ([5.0, 13.5]);
+export const CHARGE_TIME = 1400;
+
+/**
+ * Drag-to-aim jump (grab the hamster, pull toward where you want to go):
+ * horizontal drag distance in world px mapping to charge 0..1. Below the
+ * minimum the gesture is a cancel.
+ */
+export const AIM_MIN_DRAG = 12;
+export const AIM_MAX_DRAG = 260;
 
 /** Buoyancy model (see applyBuoyancy). */
 export const BUOY_K = 0.0000052;
@@ -60,8 +71,12 @@ export const WAVE_SIGMA = 180;
 export const WAVE_WASH_RANGE = 160;
 export const WAVE_WASH_PUSH = 0.32;
 
-/** Wind shelter: an item this close upwind (and taller than the hamster) blocks gusts. */
-export const SHELTER_RANGE = 110;
+/**
+ * Wind shelter: an item this close upwind (and taller than the hamster)
+ * blocks gusts. Generous — one big crate should cover about half an
+ * island-to-island gap of calm water behind it.
+ */
+export const SHELTER_RANGE = 280;
 
 /**
  * Grounded gust push: the grip normally plants the hamster instantly, so an
@@ -72,4 +87,4 @@ export const WIND_GROUND_PUSH = 0.55;
 export const WIND_GROUND_MAX = 2.4;
 
 /** How hard ice fights the hamster's usual instant-plant grip (velocity kept per frame). */
-export const ICE_SLIDE_KEEP = 0.995;
+export const ICE_SLIDE_KEEP = 0.997;

@@ -95,7 +95,7 @@ describe('sheltered', () => {
 	});
 
 	it('ignores a tall body beyond shelter range', () => {
-		expect(sheltered([box(680, 300, 720, 380)], ham, -1)).toBe(false);
+		expect(sheltered([box(840, 300, 880, 380)], ham, -1)).toBe(false);
 	});
 });
 

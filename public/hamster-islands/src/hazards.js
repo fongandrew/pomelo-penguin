@@ -21,7 +21,7 @@ import {
 	WAVE_WASH_RANGE,
 } from './constants.js';
 import { matter } from './matter.js';
-import { sheltered, waveCrestX } from './physics.js';
+import { onSolidGround, sheltered, waveCrestX } from './physics.js';
 
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./matter.js').GameBody} GameBody */
@@ -29,9 +29,10 @@ import { sheltered, waveCrestX } from './physics.js';
 
 /**
  * @typedef {object} HazardEvent
- * @property {'lose' | 'ouch'} type
+ * @property {'lose' | 'pinch'} type `pinch` = crab; sends the hamster back one island.
  * @property {string} title
  * @property {string} msg
+ * @property {number} [island] Pinch only — the crab's island index.
  */
 
 /**
@@ -114,8 +115,10 @@ export function updateFish(state) {
 }
 
 /**
- * Crabs patrol their island's top and pinch: not deadly, just a knockback —
- * though a knockback near the water's edge tends to end the same way.
+ * Crabs patrol their island's top and pinch. A pinch isn't deadly, but
+ * game.js sends the hamster back to the island BEFORE the crab's, so he can
+ * never respawn straight into the same claws. (Standing on a crate above the
+ * island is out of pinch reach — stack to pass safely.)
  *
  * @param {State} state
  * @param {number} dt
@@ -150,7 +153,12 @@ export function updateCrabs(state, dt) {
 			c.cool = CRAB_COOL_MS;
 			const away = ham.position.x >= c.x ? 1 : -1;
 			Body.setVelocity(ham, { x: away * CRAB_KNOCK_VX, y: -CRAB_KNOCK_VY });
-			event = { type: 'ouch', title: 'Ouch!', msg: 'A crab pinched the hamster!' };
+			event = {
+				type: 'pinch',
+				island: c.island,
+				title: 'Ouch!',
+				msg: 'A crab pinched the hamster!',
+			};
 		}
 	}
 	return /** @type {HazardEvent | null} */ (event);
@@ -270,6 +278,8 @@ export function applyWaveWash(state) {
 	const waves = state.level.waves;
 	const ham = state.ham;
 	if (!waves || !ham) return;
+	// Solid land is safe — waves only wash rafts (and swimmers-to-be).
+	if (onSolidGround(state.touching)) return;
 	const crest = waveCrestX(state.level, state.timeMs);
 	if (crest === null) return;
 	const d = Math.abs(ham.position.x - crest);

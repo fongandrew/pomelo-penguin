@@ -21,6 +21,7 @@ import { applyBuoyancy, calibrateGravity, updateGround, waterYAt } from './physi
 import { buildWorld, islandPerch } from './world.js';
 
 /** @typedef {import('./state.js').State} State */
+/** @typedef {import('./state.js').Mode} Mode */
 /** @typedef {import('./ui.js').Effects} Effects */
 /** @typedef {import('./matter.js').GameBody} GameBody */
 
@@ -136,13 +137,14 @@ export function restartLevel(state, effects) {
  * @param {Effects} effects
  * @param {string} title
  * @param {string} msg
+ * @param {import('./audio.js').SoundName} [sound]
  */
-export function loseSoft(state, effects, title, msg) {
+export function loseSoft(state, effects, title, msg, sound = 'splash') {
 	const { Body } = matter();
 	const ham = state.ham;
 	if (!ham || state.mode !== 'play') return;
 	splash(state, ham.position.x, waterYAt(state.level, state.timeMs, ham.position.x) - 4);
-	effects.play('splash');
+	effects.play(sound);
 	effects.toast(`${title} ${msg}`, 2600);
 	const perch = islandPerch(state, state.checkpoint);
 	Body.setPosition(ham, perch);
@@ -213,7 +215,10 @@ export function update(state, dt, now, effects) {
 	const ham = state.ham;
 
 	if (state.charging) {
-		state.charging.c = Math.min(1, (now - state.charging.start) / CHARGE_TIME);
+		// Aim-drags set their own charge from drag distance (input.js).
+		if (!state.charging.aim) {
+			state.charging.c = Math.min(1, (now - state.charging.start) / CHARGE_TIME);
+		}
 		if (state.charging.btn) {
 			effects.setChargeFill(state.charging.btn, state.charging.c, state.charging.cancel);
 		}
@@ -255,11 +260,14 @@ export function update(state, dt, now, effects) {
 			loseSoft(state, effects, ev.title, ev.msg);
 			return;
 		}
-		effects.play('ouch');
-		effects.toast(`${ev.title} ${ev.msg}`, 2000);
+		// Crab pinch: retreat one island — respawning onto the same crab would
+		// be pinch purgatory, so the checkpoint rolls back past its island.
+		state.checkpoint = fallbackIsland(state, ev.island ?? state.checkpoint);
+		loseSoft(state, effects, ev.title, ev.msg, 'ouch');
+		return;
 	}
 
-	// Contacts: finish, checkpoints, urchins.
+	// Contacts that end the frame: the finish flag (any touch) and urchins.
 	for (const b of state.touching) {
 		if (b.gFinish) {
 			win(state, effects);
@@ -269,14 +277,23 @@ export function update(state, dt, now, effects) {
 			loseSoft(state, effects, 'Yowch!', 'Those shells are too spiky to stand on!');
 			return;
 		}
-		if (b.gIsland !== undefined && b.gIsland > state.checkpoint) {
-			const isle = state.level.islands[b.gIsland];
-			if (isle && !isle.volcano && ham.position.y < WATER_Y) {
-				state.checkpoint = b.gIsland;
+	}
+
+	// Checkpoints + win by position: standing on ANYTHING over an island's
+	// footprint counts — including a crate stacked on a crab island.
+	if (state.touching.size > 0 && ham.velocity.y > -0.5 && ham.position.y < WATER_Y) {
+		const last = state.level.islands.length - 1;
+		state.level.islands.forEach((isle, i) => {
+			if (Math.abs(ham.position.x - isle.x) > isle.hw + 10) return;
+			if (i === last) {
+				win(state, effects);
+			} else if (i > state.checkpoint && !isle.volcano) {
+				state.checkpoint = i;
 				effects.play('checkpoint');
 				effects.toast('Checkpoint! 🚩', 1800);
 			}
-		}
+		});
+		if (/** @type {Mode} */ (state.mode) !== 'play') return;
 	}
 
 	// Fell in?
@@ -338,6 +355,24 @@ export function update(state, dt, now, effects) {
 			if (a.x > state.level.worldW + 20) a.x = -20;
 		}
 	}
+}
+
+/**
+ * The nearest safe (non-volcano) island strictly before `island`, clamped to
+ * the current checkpoint — where a crab pinch sends the hamster back to.
+ *
+ * @param {State} state
+ * @param {number} island
+ * @returns {number}
+ */
+export function fallbackIsland(state, island) {
+	let i = Math.min(state.checkpoint, island - 1);
+	while (i > 0) {
+		const isle = state.level.islands[i];
+		if (isle && !isle.volcano) break;
+		i--;
+	}
+	return Math.max(0, i);
 }
 
 /**

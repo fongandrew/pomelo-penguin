@@ -215,9 +215,11 @@ function drawIsland(ctx, state, isle, finish, index) {
 	const hw = isle.hw;
 	ctx.save();
 	ctx.translate(isle.x, topY);
+	// Underside reaches well below the waterline so the island sits IN the
+	// sea rather than hovering on it.
 	ctx.fillStyle = theme.sand1;
 	ctx.beginPath();
-	ctx.ellipse(0, 18, hw + 8, 20, 0, 0, TAU);
+	ctx.ellipse(0, 26, hw + 8, 32, 0, 0, TAU);
 	ctx.fill();
 	ctx.fillStyle = theme.sand2;
 	ctx.beginPath();
@@ -271,7 +273,7 @@ function drawVolcanoIsland(ctx, state, isle, index) {
 	ctx.translate(isle.x, topY);
 	ctx.fillStyle = '#6f625a';
 	ctx.beginPath();
-	ctx.ellipse(0, 18, hw + 8, 20, 0, 0, TAU);
+	ctx.ellipse(0, 26, hw + 8, 32, 0, 0, TAU);
 	ctx.fill();
 	ctx.fillStyle = '#8a7a6e';
 	ctx.beginPath();

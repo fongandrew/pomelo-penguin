@@ -63,8 +63,8 @@ describe('volcanoPhase', () => {
 });
 
 describe('updateFish', () => {
-	// Atlantic has one fish spout at x 2150 with period 2200 and phase 0.
-	const FISH_X = 2150;
+	// Atlantic's first fish spout: x 1900, period 2200, phase 0.
+	const FISH_X = 1900;
 
 	it('returns a lose event when the hamster overlaps a fish mid-leap', () => {
 		const { state, ham } = makeWorld(0);
@@ -120,7 +120,7 @@ describe('updateSharks', () => {
 });
 
 describe('updateCrabs', () => {
-	it('pinches a nearby hamster: knockback, ouch event, and a cooldown', () => {
+	it('pinches a nearby hamster: knockback, pinch event with the island, and a cooldown', () => {
 		const { state, ham } = makeWorld(1); // Indian: crabs on islands 1, 3, 5
 		const crab = /** @type {import('../../public/hamster-islands/src/state.js').Crab} */ (
 			state.crabs[0]
@@ -128,7 +128,8 @@ describe('updateCrabs', () => {
 		Matter.Body.setPosition(ham, { x: crab.x + 5, y: ISLAND_TOP_Y });
 		Matter.Body.setVelocity(ham, { x: 0, y: 0 });
 		const ev = updateCrabs(state, 16);
-		expect(ev?.type).toBe('ouch');
+		expect(ev?.type).toBe('pinch');
+		expect(ev?.island).toBe(crab.island);
 		expect(ham.velocity.x).toBeCloseTo(CRAB_KNOCK_VX, 5);
 		expect(ham.velocity.y).toBeCloseTo(-CRAB_KNOCK_VY, 5);
 		expect(crab.cool).toBe(CRAB_COOL_MS);
@@ -140,7 +141,7 @@ describe('updateCrabs', () => {
 			state.crabs[0]
 		);
 		Matter.Body.setPosition(ham, { x: crab.x + 5, y: ISLAND_TOP_Y });
-		expect(updateCrabs(state, 16)?.type).toBe('ouch');
+		expect(updateCrabs(state, 16)?.type).toBe('pinch');
 		Matter.Body.setPosition(ham, { x: crab.x + 5, y: ISLAND_TOP_Y });
 		Matter.Body.setVelocity(ham, { x: 0, y: 0 });
 		expect(updateCrabs(state, 16)).toBeNull();
