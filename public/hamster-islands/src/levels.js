@@ -52,7 +52,7 @@
  * @property {{ x: number, period: number, phase: number }[]} fish Jumping-fish spouts.
  * @property {{ x: number }[]} urchins Spiky shells at the waterline — never land on these.
  * @property {{ period: number, warn: number, gust: number, strength: number, dir: 1 | -1 } | null} wind
- * @property {{ period: number, height: number, speed: number } | null} waves
+ * @property {{ rest: number, height: number, speed: number } | null} waves `rest` = calm ms between sweeps.
  * @property {{ period: number, strength: number } | null} current
  * @property {boolean} ice Islands (and rocks) are slippery.
  * @property {Partial<Record<ItemKind, number>>} kit Items available in the tray.
@@ -81,28 +81,28 @@ export const LEVELS = [
 		label: 'ATLANTIC · LEVEL 1',
 		tagline: 'A calm first crossing — mind the shark!',
 		emoji: '⛵',
-		worldW: 4100,
+		worldW: 4220,
 		theme: BLUE,
-		// Varied rhythm: two easy hops, a long shark crossing, a big island to
-		// regroup on, then medium gaps with a second shark near the end.
+		// Varied rhythm: no gap is jumpable unaided — a long shark crossing
+		// mid-level, a big island to regroup on, a second shark near the end.
 		islands: [
 			{ x: 95, hw: 72 },
-			{ x: 560, hw: 48 },
-			{ x: 1010, hw: 65 },
-			{ x: 1650, hw: 42 },
-			{ x: 2260, hw: 70 },
-			{ x: 2820, hw: 50 },
-			{ x: 3420, hw: 60 },
-			{ x: 3980, hw: 75 },
+			{ x: 620, hw: 48 },
+			{ x: 1150, hw: 65 },
+			{ x: 1800, hw: 42 },
+			{ x: 2400, hw: 70 },
+			{ x: 2980, hw: 50 },
+			{ x: 3560, hw: 60 },
+			{ x: 4100, hw: 75 },
 		],
 		rocks: [],
 		sharks: [
-			{ x0: 1120, x1: 1560 },
-			{ x0: 2920, x1: 3320 },
+			{ x0: 1260, x1: 1700 },
+			{ x0: 3060, x1: 3480 },
 		],
 		fish: [
-			{ x: 1900, period: 2200, phase: 0 },
-			{ x: 3600, period: 2400, phase: 0.3 },
+			{ x: 2050, period: 2200, phase: 0 },
+			{ x: 3750, period: 2400, phase: 0.3 },
 		],
 		urchins: [],
 		wind: null,
@@ -133,8 +133,8 @@ export const LEVELS = [
 		},
 		islands: [
 			{ x: 95, hw: 72 },
-			{ x: 570, hw: 55, crab: true },
-			{ x: 1080, hw: 55 },
+			{ x: 620, hw: 50, crab: true },
+			{ x: 1130, hw: 55 },
 			{ x: 1680, hw: 60, crab: true },
 			{ x: 2350, hw: 55 },
 			{ x: 2900, hw: 50, crab: true },
@@ -193,7 +193,7 @@ export const LEVELS = [
 		fish: [],
 		urchins: [],
 		wind: { period: 8000, warn: 1300, gust: 1700, strength: 0.00042, dir: -1 },
-		waves: { period: 9000, height: 44, speed: 0.34 },
+		waves: { rest: 8000, height: 44, speed: 0.34 },
 		current: null,
 		ice: false,
 		kit: { plank: 4, slab: 3, crate: 4, bigcrate: 2, barrel: 1 },

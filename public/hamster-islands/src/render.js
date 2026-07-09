@@ -215,11 +215,18 @@ function drawIsland(ctx, state, isle, finish, index) {
 	const hw = isle.hw;
 	ctx.save();
 	ctx.translate(isle.x, topY);
-	// Underside reaches well below the waterline so the island sits IN the
-	// sea rather than hovering on it.
+	// Submerged base: a tapering column visible through the water tint, so
+	// the island reads as a sea mount rather than a floating pancake.
 	ctx.fillStyle = theme.sand1;
 	ctx.beginPath();
-	ctx.ellipse(0, 26, hw + 8, 32, 0, 0, TAU);
+	ctx.moveTo(-hw - 2, 14);
+	ctx.lineTo(-hw + 14, 130);
+	ctx.lineTo(hw - 14, 130);
+	ctx.lineTo(hw + 2, 14);
+	ctx.closePath();
+	ctx.fill();
+	ctx.beginPath();
+	ctx.ellipse(0, 22, hw + 8, 26, 0, 0, TAU);
 	ctx.fill();
 	ctx.fillStyle = theme.sand2;
 	ctx.beginPath();
@@ -273,7 +280,14 @@ function drawVolcanoIsland(ctx, state, isle, index) {
 	ctx.translate(isle.x, topY);
 	ctx.fillStyle = '#6f625a';
 	ctx.beginPath();
-	ctx.ellipse(0, 26, hw + 8, 32, 0, 0, TAU);
+	ctx.moveTo(-hw - 2, 14);
+	ctx.lineTo(-hw + 14, 130);
+	ctx.lineTo(hw - 14, 130);
+	ctx.lineTo(hw + 2, 14);
+	ctx.closePath();
+	ctx.fill();
+	ctx.beginPath();
+	ctx.ellipse(0, 22, hw + 8, 26, 0, 0, TAU);
 	ctx.fill();
 	ctx.fillStyle = '#8a7a6e';
 	ctx.beginPath();

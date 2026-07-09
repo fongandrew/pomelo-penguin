@@ -16,10 +16,12 @@ export const ISLAND_TOP_Y = WATER_Y - 30;
 
 /**
  * Min/max jump velocity, interpolated by charge (0..1). The minimum is a
- * deliberate micro-hop so small children can inch forward safely.
+ * deliberate micro-hop so small children can inch forward safely; the max
+ * lands a full-charge jump at ~300px — well short of any island gap, so
+ * crossings always need at least one placed platform.
  */
-export const JUMP_VX = /** @type {[number, number]} */ ([1.6, 9.0]);
-export const JUMP_VY = /** @type {[number, number]} */ ([5.0, 13.5]);
+export const JUMP_VX = /** @type {[number, number]} */ ([1.6, 6.4]);
+export const JUMP_VY = /** @type {[number, number]} */ ([5.0, 11.5]);
 export const CHARGE_TIME = 1400;
 
 /**

@@ -63,15 +63,17 @@ describe('volcanoPhase', () => {
 });
 
 describe('updateFish', () => {
-	// Atlantic's first fish spout: x 1900, period 2200, phase 0.
-	const FISH_X = 1900;
+	// Atlantic's first fish spout (phase 0), wherever the level data puts it.
+	/** @param {import('../../public/hamster-islands/src/state.js').State} state */
+	const fishX = (state) =>
+		/** @type {import('../../public/hamster-islands/src/state.js').Fish} */ (state.fish[0]).x;
 
 	it('returns a lose event when the hamster overlaps a fish mid-leap', () => {
 		const { state, ham } = makeWorld(0);
 		state.timeMs = 550; // p = 0.25 — fish on the way up
 		const p = 0.25;
 		const fishY = WATER_Y - Math.sin((p / 0.55) * Math.PI) * 150;
-		Matter.Body.setPosition(ham, { x: FISH_X, y: fishY });
+		Matter.Body.setPosition(ham, { x: fishX(state), y: fishY });
 		const ev = updateFish(state);
 		expect(ev).not.toBeNull();
 		expect(ev?.type).toBe('lose');
@@ -82,7 +84,7 @@ describe('updateFish', () => {
 		state.timeMs = 550;
 		state.invuln = 500;
 		Matter.Body.setPosition(ham, {
-			x: FISH_X,
+			x: fishX(state),
 			y: WATER_Y - Math.sin((0.25 / 0.55) * Math.PI) * 150,
 		});
 		expect(updateFish(state)).toBeNull();
@@ -91,7 +93,7 @@ describe('updateFish', () => {
 	it('is harmless while the fish is underwater', () => {
 		const { state, ham } = makeWorld(0);
 		state.timeMs = 1400; // p ≈ 0.64 — past the up window
-		Matter.Body.setPosition(ham, { x: FISH_X, y: WATER_Y + 12 });
+		Matter.Body.setPosition(ham, { x: fishX(state), y: WATER_Y + 12 });
 		expect(updateFish(state)).toBeNull();
 	});
 });

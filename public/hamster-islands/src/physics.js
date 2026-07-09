@@ -28,17 +28,24 @@ import { matter } from './matter.js';
 /** @typedef {import('./levels.js').Level} Level */
 
 /**
- * X of the travelling wave crest, or null when the level has no waves. The
- * crest sweeps west→east and wraps with a lead-in margin so it enters cleanly.
+ * X of the travelling wave crest, or null when the level has no waves — or
+ * while the sea is resting between sweeps. The crest sweeps west→east with a
+ * lead-in margin so it enters cleanly, then the water stays calm for
+ * `waves.rest` ms before the next sweep (so waves don't pile onto every wind
+ * gust back to back).
  *
  * @param {Level} level
  * @param {number} timeMs
  * @returns {number | null}
  */
 export function waveCrestX(level, timeMs) {
-	if (!level.waves) return null;
+	const waves = level.waves;
+	if (!waves) return null;
 	const span = level.worldW + 1200;
-	return ((timeMs * level.waves.speed) % span) - 600;
+	const travel = span / waves.speed;
+	const tp = timeMs % (travel + waves.rest);
+	if (tp > travel) return null;
+	return tp * waves.speed - 600;
 }
 
 /**

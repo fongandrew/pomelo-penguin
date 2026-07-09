@@ -65,14 +65,19 @@ describe('waveCrestX', () => {
 		}
 	});
 
-	it('wraps back past the west edge after crossing the world', () => {
+	it('rests (calm sea) between sweeps, then starts over from the west', () => {
 		const waves = /** @type {NonNullable<Level['waves']>} */ (WAVY.waves);
 		const span = WAVY.worldW + 1200;
-		const lap = span / waves.speed;
-		const late = /** @type {number} */ (waveCrestX(WAVY, lap - 100));
-		const wrapped = /** @type {number} */ (waveCrestX(WAVY, lap + 100));
+		const travel = span / waves.speed;
+		const late = /** @type {number} */ (waveCrestX(WAVY, travel - 100));
 		expect(late).toBeGreaterThan(WAVY.worldW);
-		expect(wrapped).toBeLessThan(0);
+		// During the rest window there is no crest at all — flat water.
+		expect(waveCrestX(WAVY, travel + 100)).toBeNull();
+		expect(waveCrestX(WAVY, travel + waves.rest - 100)).toBeNull();
+		expect(waterYAt(WAVY, travel + 100, WAVY.worldW / 2)).toBe(WATER_Y);
+		// Next cycle re-enters from the west lead-in.
+		const next = /** @type {number} */ (waveCrestX(WAVY, travel + waves.rest + 100));
+		expect(next).toBeLessThan(0);
 	});
 });
 
