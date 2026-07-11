@@ -145,7 +145,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | monkey-math   | monkey-math.pomelopenguin.com    | 8ad3ffc4-f289-4524-950b-13c955569f29 |
 | find-froggy   | find-froggy.pomelopenguin.com    | bce105da-0c3f-4cae-a6cd-1ae0dc738ea5 |
 | hamster-islands | hamster-islands.pomelopenguin.com | _TODO: create site, fill into `deploy:hamster-islands`_ |
-| duck-boat     | duck-boat.pomelopenguin.com      | _TODO: create site, fill into `deploy:duck-boat`_ |
+| duck-boat     | duck-boat.pomelopenguin.com      | 3cc69e5c-69dd-49b2-b520-13868969b3b3 |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
 For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.
