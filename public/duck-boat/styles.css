@@ -54,10 +54,11 @@ canvas#game {
 	margin: 0 9px;
 }
 #carriedval {
-	/* breathe a little between the carried item icons; the negative margin
+	/* emoji glyphs fill their whole advance, so the letter-space IS the gap —
+	   match the ~10px rhythm of the other chip items; the negative margin
 	   cancels the trailing letter-space before the chip padding */
-	letter-spacing: 0.2em;
-	margin-right: -0.2em;
+	letter-spacing: 0.55em;
+	margin-right: -0.55em;
 }
 #resume:focus-visible,
 #nextshift:focus-visible {
