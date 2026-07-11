@@ -176,6 +176,8 @@
  * @property {HTMLElement} minimap
  * @property {HTMLElement} moneyval
  * @property {HTMLElement} pkgval
+ * @property {HTMLElement} carriedsep
+ * @property {HTMLElement} carriedval
  * @property {HTMLElement} mapview
  * @property {HTMLElement} maptitle
  * @property {HTMLElement} mapsub

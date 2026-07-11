@@ -21,7 +21,10 @@
 	<body>
 		<canvas id="game"></canvas>
 		<div class="chip" id="hud">
-			🪙 <span id="moneyval">0</span><span class="sep">·</span>📦 <span id="pkgval">0</span>
+			🪙 <span id="moneyval">0</span><span class="sep">·</span>📦
+			<span id="pkgval">0</span><span class="sep" id="carriedsep" style="display: none"
+				>·</span
+			><span id="carriedval"></span>
 		</div>
 		<div id="minimap">
 			<canvas id="minicanvas"></canvas><span id="minihint">tap to expand</span>

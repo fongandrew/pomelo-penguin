@@ -70,6 +70,8 @@ test('delivers every parcel and completes the shift', async ({ page }) => {
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.carriedCount())).toBe(
 		1,
 	);
+	// the carried item shows in the HUD chip (not floating over the duck)
+	await expect(page.locator('#carriedval')).not.toBeEmpty();
 
 	// ferry everything (one at a time keeps it under the 3-parcel limit)
 	const after = await page.evaluate(() => {

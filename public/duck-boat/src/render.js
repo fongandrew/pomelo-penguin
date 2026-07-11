@@ -132,7 +132,6 @@ function drawDuck(ctx, state, t) {
 	const duck = state.duck;
 	const s = screenOf(state, duck.x, duck.y);
 	const bob = Math.sin(t * 3.2) * 1.6;
-	const carried = state.parcels.filter((p) => p.state === 'carried');
 	ctx.save();
 	ctx.translate(s.x, s.y + bob);
 	const flip = Math.cos(duck.heading) < 0 ? -1 : 1;
@@ -166,10 +165,7 @@ function drawDuck(ctx, state, t) {
 	ctx.arc(11.5, -13.5, 1.6, 0, TAU);
 	ctx.fill();
 	ctx.restore();
-	ctx.font = '600 13px system-ui, sans-serif';
-	ctx.textAlign = 'center';
-	ctx.textBaseline = 'middle';
-	carried.forEach((p, i) => ctx.fillText(p.item, s.x - 4, s.y + bob - 22 - i * 13));
+	// carried parcels show in the HUD chip, not stacked over the duck
 }
 
 /**
