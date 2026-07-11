@@ -287,13 +287,31 @@ function drawChick(ctx, state, now) {
 	ctx.closePath();
 	ctx.fill();
 
-	// Feet — only when on ground
+	// Feet — only when on ground. The ground line is at local y = r (physics
+	// rests the chick at platform top - r), so plant each foot's underside
+	// there. While running the feet scissor fore/aft, lifting on the forward
+	// (recovery) swing and staying planted on the backward (stance) swing.
 	if (chick.onGround) {
 		ctx.fillStyle = '#ff8a1f';
-		ctx.beginPath();
-		ctx.ellipse(-6, r * 0.75, 4, 3, 0, 0, Math.PI * 2);
-		ctx.ellipse(6, r * 0.75, 4, 3, 0, 0, Math.PI * 2);
-		ctx.fill();
+		const running = chick.vx !== 0;
+		const stride = now / 55;
+		for (let i = 0; i < 2; i++) {
+			const side = i === 0 ? -1 : 1;
+			const phase = stride + i * Math.PI;
+			const swing = running ? Math.sin(phase) : 0;
+			// Keep the lift small — the round body reaches almost to the
+			// ground, so a high foot reads as a blob floating on the belly.
+			const lift = running ? Math.max(0, Math.cos(phase)) * 2 : 0;
+			ctx.save();
+			// Stance ±7 with ±4 swing keeps the feet from overlapping into
+			// one blob at the middle of the stride.
+			ctx.translate(side * 7 + swing * 4, r - 3 - lift);
+			ctx.rotate(swing * 0.35);
+			ctx.beginPath();
+			ctx.ellipse(0, 0, 4, 3, 0, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.restore();
+		}
 	}
 
 	ctx.restore();
