@@ -294,15 +294,14 @@ export function renderMini(mctx, state) {
 		mctx.fill();
 		mctx.stroke();
 	}
-	// duck
+	// the duck itself: a tiny drawn duck on a soft halo (reads better than a
+	// dot among the colored dock dots)
 	const dp = P(state.duck.x, state.duck.y);
-	mctx.fillStyle = '#ffd166';
-	mctx.strokeStyle = '#2e342b';
-	mctx.lineWidth = 1.4;
+	mctx.fillStyle = 'rgba(255,255,255,0.85)';
 	mctx.beginPath();
-	mctx.arc(dp.x, dp.y, 3.6, 0, TAU);
+	mctx.ellipse(dp.x, dp.y - 2, 8.5, 6.5, 0, 0, TAU);
 	mctx.fill();
-	mctx.stroke();
+	drawDuckIcon(mctx, dp.x, dp.y, 0.32);
 }
 
 /**
