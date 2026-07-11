@@ -144,7 +144,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | bronty-notes  | bronty-notes.pomelopenguin.com   | 1cb81978-78db-40ed-b5dc-2e162e439c83 |
 | monkey-math   | monkey-math.pomelopenguin.com    | 8ad3ffc4-f289-4524-950b-13c955569f29 |
 | find-froggy   | find-froggy.pomelopenguin.com    | bce105da-0c3f-4cae-a6cd-1ae0dc738ea5 |
-| hamster-islands | hamster-islands.pomelopenguin.com | _TODO: create site, fill into `deploy:hamster-islands`_ |
+| hamster-islands | hamster-islands.pomelopenguin.com | df2d7ec9-c971-46dc-adc9-040c46641222 |
 | duck-boat     | duck-boat.pomelopenguin.com      | 3cc69e5c-69dd-49b2-b520-13868969b3b3 |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
