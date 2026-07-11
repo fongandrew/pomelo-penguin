@@ -77,7 +77,7 @@ export function start() {
 			if (mapOpen && s.started) renderMap(bctx, s, now);
 			if (s.started && !mapOpen) {
 				els.minimap.style.display = 'block';
-				renderMini(mctx, s, now);
+				renderMini(mctx, s);
 			} else {
 				els.minimap.style.display = 'none';
 			}

@@ -241,16 +241,16 @@ function miniProj(state, world) {
 }
 
 /**
- * Draw the live corner minimap.
+ * Draw the live corner minimap. Current highways are indicated by their
+ * darker water color only — no animated chevrons or direction arrows, which
+ * made the tiny map unreadable; the expanded planner keeps the detail.
  *
  * @param {CanvasRenderingContext2D} mctx
  * @param {State} state
- * @param {number} now Milliseconds.
  */
-export function renderMini(mctx, state, now) {
+export function renderMini(mctx, state) {
 	const world = state.world;
 	if (!world) return;
-	const t = now / 1000;
 	const dpr = state.view.dpr;
 	const minicv = state.els.minicanvas;
 	const w = minicv.width / dpr,
@@ -259,39 +259,27 @@ export function renderMini(mctx, state, now) {
 	mctx.clearRect(0, 0, w, h);
 	const P = miniProj(state, world);
 	mctx.lineCap = 'round';
-	// canals
+	// canals: currents draw darker + thicker, with a faint static center line
 	for (const e of world.edges) {
 		const a = P(e.a.x, e.a.y),
 			b = P(e.b.x, e.b.y);
-		mctx.strokeStyle = e.flowSpeed ? '#2c8380' : '#3e9e9b';
+		mctx.strokeStyle = e.flowSpeed ? '#26807d' : '#3e9e9b';
 		mctx.lineWidth = (e.flowSpeed ? 4.5 : 3.2) * a.sc + 1.4;
 		mctx.beginPath();
 		mctx.moveTo(a.x, a.y);
 		mctx.lineTo(b.x, b.y);
 		mctx.stroke();
 	}
-	// a few moving chevrons so the current reads as alive
-	mctx.fillStyle = 'rgba(255,255,255,0.8)';
+	mctx.strokeStyle = 'rgba(255,255,255,0.4)';
 	for (const e of world.edges) {
 		if (!e.flowSpeed) continue;
 		const a = P(e.a.x, e.a.y),
 			b = P(e.b.x, e.b.y);
-		const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
-		const dx = (b.x - a.x) / L,
-			dy = (b.y - a.y) / L,
-			s = e.flowDir;
-		const spacing = 18;
-		const phase = (((t * 20 * s) % spacing) + spacing) % spacing;
-		for (let d = phase; d < L; d += spacing) {
-			const cx = a.x + dx * d,
-				cy = a.y + dy * d;
-			mctx.beginPath();
-			mctx.moveTo(cx + dx * 3 * s, cy + dy * 3 * s);
-			mctx.lineTo(cx - dx * 1.5 * s - dy * 2.4, cy - dy * 1.5 * s + dx * 2.4);
-			mctx.lineTo(cx - dx * 1.5 * s + dy * 2.4, cy - dy * 1.5 * s - dx * 2.4);
-			mctx.closePath();
-			mctx.fill();
-		}
+		mctx.lineWidth = 1.2;
+		mctx.beginPath();
+		mctx.moveTo(a.x, a.y);
+		mctx.lineTo(b.x, b.y);
+		mctx.stroke();
 	}
 	// dock dots: sender jobs colored, pure-receiver docks pale
 	const active = state.parcels.filter((p) => p.state !== 'done');
