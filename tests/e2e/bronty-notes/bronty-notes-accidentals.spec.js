@@ -33,7 +33,7 @@ test('key-signature level exposes the signature and a cancelling natural', async
 	const info = await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
 		g.pause();
-		g.debug.start(17); // Greensleeves in D minor — one flat (B♭)
+		g.debug.start(21); // Greensleeves in D minor — one flat (B♭)
 		return {
 			key: g.state.key,
 			keyLetters: g.state.keyLetters,
