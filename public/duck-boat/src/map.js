@@ -1,0 +1,357 @@
+/**
+ * The expanded planning map (pinch-zoom, pan, tap-to-select a job) and the
+ * live corner minimap. Both draw the same world top-down in screen space.
+ */
+
+import { updateMapSub } from './ui.js';
+import { clamp, dist2, projX, projY, TAU } from './util.js';
+
+/** @typedef {import('./state.js').State} State */
+/** @typedef {import('./state.js').World} World */
+/** @typedef {import('./state.js').Parcel} Parcel */
+
+/**
+ * Build the world→bigmap projector for the current zoom/pan.
+ *
+ * @param {State} state
+ * @param {World} world
+ * @returns {(x: number, y: number) => { x: number, y: number, sc: number }}
+ */
+function mapProj(state, world) {
+	let x0 = 1e9,
+		x1 = -1e9,
+		y0 = 1e9,
+		y1 = -1e9;
+	for (const n of world.nodes) {
+		const px = projX(n.x, n.y),
+			py = projY(n.x, n.y);
+		x0 = Math.min(x0, px);
+		x1 = Math.max(x1, px);
+		y0 = Math.min(y0, py);
+		y1 = Math.max(y1, py);
+	}
+	const bigmap = state.els.bigmap;
+	const w = bigmap.width / state.view.dpr,
+		h = bigmap.height / state.view.dpr;
+	const pad = 40; // room for dock pins + badges near the edges
+	const base = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0));
+	const sc = base * state.map.zoom;
+	// center of the fitted map, then apply pan (in screen px)
+	const cx = (x0 + x1) / 2,
+		cy = (y0 + y1) / 2;
+	const ox = w / 2 - cx * sc + state.map.panX;
+	const oy = h / 2 - cy * sc + state.map.panY;
+	return (x, y) => ({ x: projX(x, y) * sc + ox, y: projY(x, y) * sc + oy, sc });
+}
+
+/**
+ * Keep the map from being dragged entirely off-screen.
+ *
+ * @param {State} state
+ */
+export function clampMapPan(state) {
+	const bigmap = state.els.bigmap;
+	const w = bigmap.width / state.view.dpr,
+		h = bigmap.height / state.view.dpr;
+	const lim = Math.max(w, h) * state.map.zoom * 0.6 + 40;
+	state.map.panX = clamp(state.map.panX, -lim, lim);
+	state.map.panY = clamp(state.map.panY, -lim, lim);
+}
+
+/**
+ * Draw the expanded planning map and rebuild its tap targets.
+ *
+ * @param {CanvasRenderingContext2D} bctx
+ * @param {State} state
+ * @param {number} now Milliseconds.
+ */
+export function renderMap(bctx, state, now) {
+	const world = state.world;
+	if (!world) return;
+	const t = now / 1000;
+	const dpr = state.view.dpr;
+	const bigmap = state.els.bigmap;
+	const w = bigmap.width / dpr,
+		h = bigmap.height / dpr;
+	bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	bctx.clearRect(0, 0, w, h);
+	const P = mapProj(state, world);
+	const sc = P(0, 0).sc;
+	state.map.marks = [];
+
+	// canals
+	bctx.lineCap = 'round';
+	/**
+	 * @param {import('./state.js').Edge} e
+	 * @param {string} color
+	 * @param {number} width
+	 */
+	const strokeEdge = (e, color, width) => {
+		bctx.strokeStyle = color;
+		bctx.lineWidth = width;
+		const a = P(e.a.x, e.a.y),
+			b = P(e.b.x, e.b.y);
+		bctx.beginPath();
+		bctx.moveTo(a.x, a.y);
+		bctx.lineTo(b.x, b.y);
+		bctx.stroke();
+	};
+	for (const e of world.edges) strokeEdge(e, '#3e9e9b', (e.flowSpeed ? 8 : 5.5) * sc + 2);
+	for (const e of world.edges) if (e.flowSpeed) strokeEdge(e, '#26807d', 5.5 * sc + 1);
+	// flow chevrons
+	bctx.fillStyle = 'rgba(255,255,255,0.85)';
+	for (const e of world.edges) {
+		if (!e.flowSpeed) continue;
+		const a = P(e.a.x, e.a.y),
+			b = P(e.b.x, e.b.y);
+		const L = Math.hypot(b.x - a.x, b.y - a.y);
+		const dx = (b.x - a.x) / L,
+			dy = (b.y - a.y) / L;
+		const spacing = 26;
+		const phase = (((t * 26 * e.flowDir) % spacing) + spacing) % spacing;
+		for (let d = phase; d < L; d += spacing) {
+			const cx0 = a.x + dx * d,
+				cy0 = a.y + dy * d,
+				s = e.flowDir;
+			bctx.beginPath();
+			bctx.moveTo(cx0 + dx * 4.5 * s, cy0 + dy * 4.5 * s);
+			bctx.lineTo(cx0 - dx * 2 * s - dy * 3.5, cy0 - dy * 2 * s + dx * 3.5);
+			bctx.lineTo(cx0 - dx * 2 * s + dy * 3.5, cy0 - dy * 2 * s - dx * 3.5);
+			bctx.closePath();
+			bctx.fill();
+		}
+	}
+
+	const active = state.parcels.filter((p) => p.state !== 'done');
+
+	// dock pins: the resident critter's face, ringed in ITS OWN job's color.
+	// A sender also wears a small badge showing WHO they're sending to (the
+	// recipient's face), tinted the same color — so each critter has at most
+	// one badge.
+	const sel =
+		state.selectedParcel && state.selectedParcel.state !== 'done' ? state.selectedParcel : null;
+	const R = 12 * state.map.zoom; // pin radius scales gently with zoom
+	const badgeR = 8 * state.map.zoom;
+	for (const d of world.docks) {
+		const p = P(d.hx, d.hy);
+		const myJob = active.find((j) => j.from === d && j.state !== 'done');
+		const involvesSel = sel && (myJob === sel || sel.to === d);
+		const dim = sel && !involvesSel;
+		bctx.globalAlpha = dim ? 0.35 : 1;
+		// colored ring = this critter is sending; grey ring = only receiving
+		bctx.fillStyle = '#fff8e7';
+		bctx.strokeStyle = myJob ? myJob.color : 'rgba(46,52,43,0.3)';
+		bctx.lineWidth = (myJob ? 3 : 1.5) * Math.max(1, state.map.zoom * 0.8);
+		bctx.beginPath();
+		bctx.arc(p.x, p.y, R, 0, TAU);
+		bctx.fill();
+		bctx.stroke();
+		bctx.font = `${Math.round(15 * state.map.zoom)}px "Noto Color Emoji", system-ui, sans-serif`;
+		bctx.textAlign = 'center';
+		bctx.textBaseline = 'middle';
+		bctx.fillText(d.animal.who, p.x, p.y + 1);
+
+		// recipient badge on the upper-right of the sender's pin
+		if (myJob) {
+			const bx = p.x + R * 0.82,
+				by = p.y - R * 0.82;
+			bctx.fillStyle = myJob.color;
+			bctx.beginPath();
+			bctx.arc(bx, by, badgeR, 0, TAU);
+			bctx.fill();
+			bctx.fillStyle = '#fff';
+			bctx.beginPath();
+			bctx.arc(bx, by, badgeR - 1.5, 0, TAU);
+			bctx.fill();
+			bctx.font = `${Math.round(10 * state.map.zoom)}px "Noto Color Emoji", system-ui, sans-serif`;
+			bctx.fillText(myJob.receiver.who, bx, by + 0.5);
+		}
+		bctx.globalAlpha = 1;
+		state.map.marks.push({ x: p.x, y: p.y, r: R + 6, dock: d });
+	}
+
+	// only the SELECTED job draws a route line, for precise planning
+	if (sel) {
+		const a =
+			sel.state === 'carried' ? P(state.duck.x, state.duck.y) : P(sel.from.x, sel.from.y);
+		const b = P(sel.to.x, sel.to.y);
+		const mx = (a.x + b.x) / 2,
+			my = (a.y + b.y) / 2;
+		const nx = -(b.y - a.y),
+			ny = b.x - a.x;
+		const nl = Math.hypot(nx, ny) || 1;
+		const bow = Math.min(40, Math.hypot(b.x - a.x, b.y - a.y) * 0.18);
+		const cx = mx + (nx / nl) * bow,
+			cy = my + (ny / nl) * bow;
+		bctx.strokeStyle = sel.color;
+		bctx.lineWidth = 3.5;
+		bctx.setLineDash([7, 5]);
+		bctx.lineDashOffset = -t * 16;
+		bctx.beginPath();
+		bctx.moveTo(a.x, a.y);
+		bctx.quadraticCurveTo(cx, cy, b.x, b.y);
+		bctx.stroke();
+		bctx.setLineDash([]);
+		// receiver highlight ring in the pair color
+		bctx.strokeStyle = sel.color;
+		bctx.lineWidth = 3;
+		bctx.beginPath();
+		bctx.arc(b.x, b.y, R + 4, 0, TAU);
+		bctx.stroke();
+	}
+
+	// duck
+	const dp = P(state.duck.x, state.duck.y);
+	const dr = 5 * Math.max(1, state.map.zoom * 0.9);
+	bctx.fillStyle = '#fff';
+	bctx.strokeStyle = '#2e342b';
+	bctx.lineWidth = 1.5;
+	bctx.beginPath();
+	bctx.arc(dp.x, dp.y, dr, 0, TAU);
+	bctx.fill();
+	bctx.stroke();
+	bctx.font = `${Math.round(13 * state.map.zoom)}px "Noto Color Emoji", system-ui, sans-serif`;
+	bctx.textAlign = 'center';
+	bctx.textBaseline = 'middle';
+	bctx.fillText('🦆', dp.x, dp.y - dr - 8);
+}
+
+/**
+ * Build the world→minimap projector (fit-to-canvas, no zoom).
+ *
+ * @param {State} state
+ * @param {World} world
+ * @returns {(x: number, y: number) => { x: number, y: number, sc: number }}
+ */
+function miniProj(state, world) {
+	let x0 = 1e9,
+		x1 = -1e9,
+		y0 = 1e9,
+		y1 = -1e9;
+	for (const n of world.nodes) {
+		const px = projX(n.x, n.y),
+			py = projY(n.x, n.y);
+		x0 = Math.min(x0, px);
+		x1 = Math.max(x1, px);
+		y0 = Math.min(y0, py);
+		y1 = Math.max(y1, py);
+	}
+	const minicv = state.els.minicanvas;
+	const w = minicv.width / state.view.dpr,
+		h = minicv.height / state.view.dpr;
+	const pad = 12;
+	const sc = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0));
+	const ox = (w - (x1 - x0) * sc) / 2 - x0 * sc;
+	const oy = (h - (y1 - y0) * sc) / 2 - y0 * sc;
+	return (x, y) => ({ x: projX(x, y) * sc + ox, y: projY(x, y) * sc + oy, sc });
+}
+
+/**
+ * Draw the live corner minimap.
+ *
+ * @param {CanvasRenderingContext2D} mctx
+ * @param {State} state
+ * @param {number} now Milliseconds.
+ */
+export function renderMini(mctx, state, now) {
+	const world = state.world;
+	if (!world) return;
+	const t = now / 1000;
+	const dpr = state.view.dpr;
+	const minicv = state.els.minicanvas;
+	const w = minicv.width / dpr,
+		h = minicv.height / dpr;
+	mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	mctx.clearRect(0, 0, w, h);
+	const P = miniProj(state, world);
+	mctx.lineCap = 'round';
+	// canals
+	for (const e of world.edges) {
+		const a = P(e.a.x, e.a.y),
+			b = P(e.b.x, e.b.y);
+		mctx.strokeStyle = e.flowSpeed ? '#2c8380' : '#3e9e9b';
+		mctx.lineWidth = (e.flowSpeed ? 4.5 : 3.2) * a.sc + 1.4;
+		mctx.beginPath();
+		mctx.moveTo(a.x, a.y);
+		mctx.lineTo(b.x, b.y);
+		mctx.stroke();
+	}
+	// a few moving chevrons so the current reads as alive
+	mctx.fillStyle = 'rgba(255,255,255,0.8)';
+	for (const e of world.edges) {
+		if (!e.flowSpeed) continue;
+		const a = P(e.a.x, e.a.y),
+			b = P(e.b.x, e.b.y);
+		const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+		const dx = (b.x - a.x) / L,
+			dy = (b.y - a.y) / L,
+			s = e.flowDir;
+		const spacing = 18;
+		const phase = (((t * 20 * s) % spacing) + spacing) % spacing;
+		for (let d = phase; d < L; d += spacing) {
+			const cx = a.x + dx * d,
+				cy = a.y + dy * d;
+			mctx.beginPath();
+			mctx.moveTo(cx + dx * 3 * s, cy + dy * 3 * s);
+			mctx.lineTo(cx - dx * 1.5 * s - dy * 2.4, cy - dy * 1.5 * s + dx * 2.4);
+			mctx.lineTo(cx - dx * 1.5 * s + dy * 2.4, cy - dy * 1.5 * s - dx * 2.4);
+			mctx.closePath();
+			mctx.fill();
+		}
+	}
+	// dock dots: sender jobs colored, pure-receiver docks pale
+	const active = state.parcels.filter((p) => p.state !== 'done');
+	for (const d of world.docks) {
+		const p = P(d.hx, d.hy);
+		const myJob = active.find((j) => j.from === d && j.state !== 'done');
+		mctx.fillStyle = myJob ? myJob.color : 'rgba(255,248,231,0.85)';
+		mctx.strokeStyle = 'rgba(46,52,43,0.35)';
+		mctx.lineWidth = 1;
+		mctx.beginPath();
+		mctx.arc(p.x, p.y, myJob ? 3.4 : 2.4, 0, TAU);
+		mctx.fill();
+		mctx.stroke();
+	}
+	// duck
+	const dp = P(state.duck.x, state.duck.y);
+	mctx.fillStyle = '#ffd166';
+	mctx.strokeStyle = '#2e342b';
+	mctx.lineWidth = 1.4;
+	mctx.beginPath();
+	mctx.arc(dp.x, dp.y, 3.6, 0, TAU);
+	mctx.fill();
+	mctx.stroke();
+}
+
+/**
+ * Handle a tap on the expanded map: select/deselect the job at that pin.
+ *
+ * @param {State} state
+ * @param {number} x Bigmap-local CSS px.
+ * @param {number} y
+ */
+export function mapTap(state, x, y) {
+	/** @type {import('./state.js').MapMark | null} */
+	let best = null;
+	let bd = Infinity;
+	for (const m of state.map.marks) {
+		const rr = m.r || 22;
+		const d = dist2(x, y, m.x, m.y);
+		if (d < rr * rr && d < bd) {
+			bd = d;
+			best = m;
+		}
+	}
+	if (!best) {
+		state.selectedParcel = null;
+		updateMapSub(state);
+		return;
+	}
+	const dock = best.dock;
+	// prefer a job this dock is sending; else one it's receiving
+	const sending = state.parcels.find((p) => p.from === dock && p.state === 'waiting');
+	const receiving = state.parcels.find((p) => p.to === dock && p.state !== 'done');
+	const job = sending || receiving || null;
+	state.selectedParcel = state.selectedParcel === job ? null : job;
+	updateMapSub(state);
+}

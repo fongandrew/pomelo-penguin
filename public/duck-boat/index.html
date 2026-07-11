@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+		/>
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<title>Duck Boat</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<link rel="icon" type="image/png" sizes="96x96" href="./favicon-96x96.png" />
+		<link rel="shortcut icon" href="./favicon.ico" />
+		<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+		<meta name="apple-mobile-web-app-title" content="Duck Boat" />
+		<link rel="manifest" href="./site.webmanifest" />
+		<meta name="theme-color" content="#3e9e9b" />
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<canvas id="game"></canvas>
+		<div class="chip" id="hud">
+			🪙 <span id="moneyval">0</span><span class="sep">·</span>📦 <span id="pkgval">0</span>
+		</div>
+		<div id="minimap">
+			<canvas id="minicanvas"></canvas><span id="minihint">tap to expand</span>
+		</div>
+
+		<div class="overlay" id="mapview">
+			<div id="maphead">
+				<span id="maptitle">Shift 1</span>
+				<small id="mapsub">tap a critter to see who they’re sending to</small>
+			</div>
+			<canvas id="bigmap"></canvas>
+			<div id="maplegend">
+				▸▸ ride the current like a highway &nbsp;·&nbsp; each critter's badge is who
+				they're sending to &nbsp;·&nbsp; pinch to zoom
+			</div>
+			<div id="sizerow">
+				<span class="sizelabel">Map size</span>
+				<button class="sizebtn" id="size-small">Small</button>
+				<button class="sizebtn" id="size-medium">Medium</button>
+				<button class="sizebtn" id="size-large">Large</button>
+			</div>
+			<div>
+				<button class="btn" id="resume">▶ Sail</button>
+				<button class="btn quiet" id="regen">↻ New canals</button>
+			</div>
+		</div>
+
+		<div class="overlay" id="summary">
+			<div class="card">
+				<h2>🎉 Shift complete!</h2>
+				<div class="sub" id="sumsub">every parcel delivered</div>
+				<div class="stats" id="sumstats"></div>
+				<button class="btn" id="nextshift">Next shift →</button>
+			</div>
+		</div>
+
+		<div class="overlay" id="intro">
+			<div class="card">
+				<h1>🦆 Duck Boat</h1>
+				<div class="sub">canal courier service</div>
+				<p><b>Hold</b> anywhere to paddle toward your finger. Release to glide.</p>
+				<p>
+					Every critter on the canal 🐶🐱🐰 wants to send a little gift to a friend.
+					Ferry each one to finish your shift — carry up to <b>three</b> at once, and
+					hurry, since tips shrink while they wait.
+				</p>
+				<p>
+					Ride the ▸▸ <b>currents</b> like highways to get around fast. Open the 🗺️ map
+					to plan your loop.
+				</p>
+				<div class="go">tap to clock in</div>
+			</div>
+		</div>
+
+		<script type="module">
+			import { start } from './src/main.js';
+
+			start();
+
+			if (
+				'serviceWorker' in navigator &&
+				location.hostname !== 'localhost' &&
+				location.hostname !== '127.0.0.1'
+			) {
+				navigator.serviceWorker.register('./sw.js').catch(() => {});
+			}
+		</script>
+	</body>
+</html>
