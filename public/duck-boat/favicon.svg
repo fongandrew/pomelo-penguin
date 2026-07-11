@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+	<!-- full-bleed canal water so the maskable PNGs crop cleanly -->
+	<rect width="512" height="512" fill="#3e9e9b" />
+	<rect width="512" height="512" fill="#2c8380" opacity="0" />
+	<!-- gentle current shimmer -->
+	<path d="M0 96 Q64 84 128 96 T256 96 T384 96 T512 96" stroke="#57b3af" stroke-width="14" fill="none" stroke-linecap="round" />
+	<path d="M0 428 Q64 416 128 428 T256 428 T384 428 T512 428" stroke="#57b3af" stroke-width="14" fill="none" stroke-linecap="round" />
+	<!-- ripples under the duck -->
+	<ellipse cx="240" cy="392" rx="150" ry="26" fill="#ffffff" opacity="0.28" />
+	<ellipse cx="240" cy="392" rx="96" ry="16" fill="#2c8380" opacity="0.5" />
+	<!-- the duck boat (same silhouette as the in-game duck) -->
+	<g transform="translate(240 340) scale(10)">
+		<path d="M-13 -2 Q-21 -8 -14 -9 L-13 -2 Z" fill="#ffd166" />
+		<ellipse cx="0" cy="0" rx="15" ry="10" fill="#ffd166" />
+		<ellipse cx="-2" cy="0" rx="8" ry="5.5" fill="#f3b73f" transform="rotate(-14)" />
+		<circle cx="10" cy="-12" r="7.5" fill="#ffd166" />
+		<path d="M16 -13 L24 -10.5 L16 -8.5 Z" fill="#f08a24" />
+		<circle cx="11.5" cy="-13.5" r="1.6" fill="#2e342b" />
+	</g>
+</svg>
