@@ -425,6 +425,47 @@ function drawEdgeArrows(ctx, state) {
 }
 
 /**
+ * The touch "virtual stick": while paddling, show a ring where the finger
+ * first landed and a knob at the (clamped) drag position, so you can see
+ * where to drag from without looking at your thumb.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ */
+function drawVirtualStick(ctx, state) {
+	const duck = state.duck;
+	if (!duck.paddling) return;
+	const R = 32;
+	const dx = duck.tx - duck.anchorX,
+		dy = duck.ty - duck.anchorY;
+	const mag = Math.hypot(dx, dy);
+	const k = mag > R ? R / mag : 1;
+	const kx = duck.anchorX + dx * k,
+		ky = duck.anchorY + dy * k;
+	ctx.save();
+	ctx.globalAlpha = 0.35;
+	ctx.fillStyle = '#fff8e7';
+	ctx.beginPath();
+	ctx.arc(duck.anchorX, duck.anchorY, R, 0, TAU);
+	ctx.fill();
+	ctx.globalAlpha = 0.55;
+	ctx.strokeStyle = '#fff8e7';
+	ctx.lineWidth = 2.5;
+	ctx.beginPath();
+	ctx.arc(duck.anchorX, duck.anchorY, R, 0, TAU);
+	ctx.stroke();
+	ctx.globalAlpha = 0.9;
+	ctx.fillStyle = '#f2b01e';
+	ctx.strokeStyle = '#fff8e7';
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	ctx.arc(kx, ky, 13, 0, TAU);
+	ctx.fill();
+	ctx.stroke();
+	ctx.restore();
+}
+
+/**
  * Draw one full game frame.
  *
  * @param {CanvasRenderingContext2D} ctx
@@ -483,4 +524,5 @@ export function render(ctx, state, now) {
 		ctx.globalAlpha = 1;
 	}
 	drawEdgeArrows(ctx, state);
+	drawVirtualStick(ctx, state);
 }
