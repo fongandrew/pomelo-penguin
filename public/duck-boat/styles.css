@@ -19,11 +19,7 @@ body {
 }
 body {
 	font-family:
-		ui-rounded,
-		'SF Pro Rounded',
-		'Hiragino Maru Gothic ProN',
-		'Trebuchet MS',
-		'Segoe UI',
+		ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN', 'Trebuchet MS', 'Segoe UI',
 		sans-serif;
 	color: var(--ink);
 	user-select: none;
@@ -49,10 +45,19 @@ canvas#game {
 	top: 12px;
 	left: 12px;
 	font-size: 17px;
+	/* letter-spaced emoji create soft break opportunities; the chip is a
+	   single-line readout */
+	white-space: nowrap;
 }
 #hud .sep {
 	opacity: 0.35;
-	margin: 0 7px;
+	margin: 0 9px;
+}
+#carriedval {
+	/* breathe a little between the carried item icons; the negative margin
+	   cancels the trailing letter-space before the chip padding */
+	letter-spacing: 0.2em;
+	margin-right: -0.2em;
 }
 #resume:focus-visible,
 #nextshift:focus-visible {
