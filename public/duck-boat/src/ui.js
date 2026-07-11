@@ -94,7 +94,7 @@ export function syncSizeButtons(state) {
 export function updateMapSub(state) {
 	const p = state.selectedParcel;
 	if (p && p.state !== 'done') {
-		state.els.mapsub.textContent = `${p.sender.who} ${p.sender.name} sends ${p.item} to ${p.receiver.who} ${p.receiver.name} · 🪙${parcelValue(p)}`;
+		state.els.mapsub.textContent = `${p.sender.name} sends ${p.item} to ${p.receiver.name} · 🪙${parcelValue(p)}`;
 	} else {
 		state.els.mapsub.textContent = 'tap a critter to see who they’re sending to';
 	}

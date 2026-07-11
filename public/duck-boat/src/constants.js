@@ -23,28 +23,27 @@ export const MINI = 118;
  * @typedef {object} Animal
  * @property {Species} id
  * @property {string} name
- * @property {string} who Face emoji (map pins / in-world resident).
  * @property {string} sends Parcel emoji this critter mails out.
  */
 
 /** @type {Animal[]} */
 export const ANIMALS = [
-	{ id: 'dog', name: 'Dog', who: '🐶', sends: '🦴' },
-	{ id: 'cat', name: 'Cat', who: '🐱', sends: '🧶' },
-	{ id: 'rabbit', name: 'Rabbit', who: '🐰', sends: '🥕' },
-	{ id: 'bear', name: 'Bear', who: '🐻', sends: '🍯' },
-	{ id: 'frog', name: 'Frog', who: '🐸', sends: '🪰' },
-	{ id: 'turtle', name: 'Turtle', who: '🐢', sends: '🌿' },
-	{ id: 'mouse', name: 'Mouse', who: '🐭', sends: '🧀' },
-	{ id: 'fox', name: 'Fox', who: '🦊', sends: '🍇' },
-	{ id: 'koala', name: 'Koala', who: '🐨', sends: '🍃' },
-	{ id: 'pig', name: 'Pig', who: '🐷', sends: '🌽' },
-	{ id: 'cow', name: 'Cow', who: '🐮', sends: '🥛' },
-	{ id: 'chick', name: 'Chick', who: '🐥', sends: '🌻' },
-	{ id: 'owl', name: 'Owl', who: '🦉', sends: '📖' },
-	{ id: 'badger', name: 'Badger', who: '🦡', sends: '🍄' },
-	{ id: 'squirrel', name: 'Squirrel', who: '🐿️', sends: '🌰' },
-	{ id: 'hedgehog', name: 'Hedgehog', who: '🦔', sends: '🍎' },
+	{ id: 'dog', name: 'Dog', sends: '🦴' },
+	{ id: 'cat', name: 'Cat', sends: '🧶' },
+	{ id: 'rabbit', name: 'Rabbit', sends: '🥕' },
+	{ id: 'bear', name: 'Bear', sends: '🍯' },
+	{ id: 'frog', name: 'Frog', sends: '🪰' },
+	{ id: 'turtle', name: 'Turtle', sends: '🌿' },
+	{ id: 'mouse', name: 'Mouse', sends: '🧀' },
+	{ id: 'fox', name: 'Fox', sends: '🍇' },
+	{ id: 'koala', name: 'Koala', sends: '🍃' },
+	{ id: 'pig', name: 'Pig', sends: '🌽' },
+	{ id: 'cow', name: 'Cow', sends: '🥛' },
+	{ id: 'chick', name: 'Chick', sends: '🌻' },
+	{ id: 'owl', name: 'Owl', sends: '📖' },
+	{ id: 'badger', name: 'Badger', sends: '🍄' },
+	{ id: 'squirrel', name: 'Squirrel', sends: '🌰' },
+	{ id: 'hedgehog', name: 'Hedgehog', sends: '🍎' },
 ];
 
 /** @typedef {'small' | 'medium' | 'large'} MapSize */

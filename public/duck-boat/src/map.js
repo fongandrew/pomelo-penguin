@@ -3,6 +3,7 @@
  * live corner minimap. Both draw the same world top-down in screen space.
  */
 
+import { drawCritter, drawDuckIcon } from './critters.js';
 import { updateMapSub } from './ui.js';
 import { clamp, dist2, projX, projY, TAU } from './util.js';
 
@@ -124,10 +125,10 @@ export function renderMap(bctx, state, now) {
 
 	const active = state.parcels.filter((p) => p.state !== 'done');
 
-	// dock pins: the resident critter's face, ringed in ITS OWN job's color.
-	// A sender also wears a small badge showing WHO they're sending to (the
-	// recipient's face), tinted the same color — so each critter has at most
-	// one badge.
+	// dock pins: the resident critter (full-body, drawn), ringed in ITS OWN
+	// job's color. A sender also wears a small badge showing WHO they're
+	// sending to (the recipient critter), tinted the same color — so each
+	// critter has at most one badge.
 	const sel =
 		state.selectedParcel && state.selectedParcel.state !== 'done' ? state.selectedParcel : null;
 	const R = 12 * state.map.zoom; // pin radius scales gently with zoom
@@ -146,10 +147,7 @@ export function renderMap(bctx, state, now) {
 		bctx.arc(p.x, p.y, R, 0, TAU);
 		bctx.fill();
 		bctx.stroke();
-		bctx.font = `${Math.round(15 * state.map.zoom)}px "Noto Color Emoji", system-ui, sans-serif`;
-		bctx.textAlign = 'center';
-		bctx.textBaseline = 'middle';
-		bctx.fillText(d.animal.who, p.x, p.y + 1);
+		drawCritter(bctx, d.animal.id, p.x, p.y + R * 0.68, R / 15.5, 1, false);
 
 		// recipient badge on the upper-right of the sender's pin
 		if (myJob) {
@@ -163,8 +161,7 @@ export function renderMap(bctx, state, now) {
 			bctx.beginPath();
 			bctx.arc(bx, by, badgeR - 1.5, 0, TAU);
 			bctx.fill();
-			bctx.font = `${Math.round(10 * state.map.zoom)}px "Noto Color Emoji", system-ui, sans-serif`;
-			bctx.fillText(myJob.receiver.who, bx, by + 0.5);
+			drawCritter(bctx, myJob.receiver.id, bx, by + badgeR * 0.62, badgeR / 15.5, 1, false);
 		}
 		bctx.globalAlpha = 1;
 		state.map.marks.push({ x: p.x, y: p.y, r: R + 6, dock: d });
@@ -210,10 +207,7 @@ export function renderMap(bctx, state, now) {
 	bctx.arc(dp.x, dp.y, dr, 0, TAU);
 	bctx.fill();
 	bctx.stroke();
-	bctx.font = `${Math.round(13 * state.map.zoom)}px "Noto Color Emoji", system-ui, sans-serif`;
-	bctx.textAlign = 'center';
-	bctx.textBaseline = 'middle';
-	bctx.fillText('🦆', dp.x, dp.y - dr - 8);
+	drawDuckIcon(bctx, dp.x, dp.y - dr - 6, 0.45 * Math.max(1, state.map.zoom * 0.9));
 }
 
 /**

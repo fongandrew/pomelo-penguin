@@ -5,6 +5,7 @@
  */
 
 import { CANAL_HW, HUT_TINTS } from './constants.js';
+import { drawCritter } from './critters.js';
 import { parcelValue } from './state.js';
 import { dist2, projX, projY, roundRect, TAU } from './util.js';
 
@@ -250,13 +251,12 @@ function drawDock(ctx, state, d, t) {
 	ctx.fillRect(-12, -19, 6, 6);
 	ctx.restore();
 
-	// resident critter standing by the water's edge, between hut and post
+	// resident critter standing by the water's edge, between hut and post,
+	// facing the water and bobbing on the spot
 	const cx = (post.x + s.x) / 2,
-		cy = (post.y + s.y) / 2 - 2 + Math.sin(t * 3 + d.id) * 1.5;
-	ctx.font = '20px "Noto Color Emoji", system-ui, sans-serif';
-	ctx.textAlign = 'center';
-	ctx.textBaseline = 'middle';
-	ctx.fillText(d.animal.who, cx, cy);
+		cy = (post.y + s.y) / 2 + 8 + Math.sin(t * 3 + d.id) * 1.5;
+	const flip = post.x >= s.x ? 1 : -1;
+	drawCritter(ctx, d.animal.id, cx, cy, 0.95, flip);
 }
 
 /**
@@ -361,7 +361,7 @@ function drawEdgeArrows(ctx, state) {
 		targets.push({
 			x: p.to.x,
 			y: p.to.y,
-			label: `${p.receiver.who}${p.item} 🪙${parcelValue(p)}`,
+			label: `${p.receiver.name} ${p.item} 🪙${parcelValue(p)}`,
 			col: '#dbf4c4',
 		});
 	}
