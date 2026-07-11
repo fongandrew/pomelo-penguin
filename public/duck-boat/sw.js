@@ -17,7 +17,6 @@ const PRECACHE = [
 	'./icon-512.png',
 	'./index.html',
 	'./site.webmanifest',
-	'./styles.css',
 	'./src/audio.js',
 	'./src/constants.js',
 	'./src/critters.js',
@@ -31,6 +30,7 @@ const PRECACHE = [
 	'./src/ui.js',
 	'./src/util.js',
 	'./src/world.js',
+	'./styles.css',
 ];
 
 self.addEventListener('install', (event) => {
