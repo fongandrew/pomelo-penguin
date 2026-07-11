@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Duck Boat</title>
+<style>
+  :root{ --ink:#2e342b; --cream:#fff8e7; --gold:#f2b01e; --teal:#3e9e9b; --green:#5aa832; }
+  *{ margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; overflow:hidden; background:#a3c177; }
+  body{
+    font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Trebuchet MS", "Segoe UI", sans-serif;
+    color:var(--ink); user-select:none; -webkit-user-select:none;
+  }
+  canvas#game{ display:block; touch-action:none; }
+
+  .chip{
+    position:fixed; background:var(--cream); border-radius:16px;
+    box-shadow:0 3px 0 rgba(46,52,43,.18), 0 6px 14px rgba(46,52,43,.12);
+    padding:8px 14px; font-weight:800; z-index:10;
+  }
+  #hud{ top:12px; left:12px; font-size:17px; }
+  #hud .sep{ opacity:.35; margin:0 7px; }
+  #resume:focus-visible, #nextshift:focus-visible{ outline:3px solid var(--gold); }
+
+  #minimap{
+    display:none;
+    position:fixed; top:12px; right:12px; z-index:10; cursor:pointer;
+    background:rgba(157,187,114,0.92); border-radius:14px; padding:6px;
+    box-shadow:0 3px 0 rgba(46,52,43,.18), 0 6px 14px rgba(46,52,43,.12);
+  }
+  #minimap:active{ transform:translateY(1px); }
+  #minicanvas{ display:block; border-radius:9px; }
+  #minihint{
+    position:absolute; bottom:-7px; left:50%; transform:translateX(-50%);
+    background:var(--cream); color:#5b5545; font-size:9px; font-weight:800;
+    padding:1px 7px; border-radius:7px; white-space:nowrap;
+    box-shadow:0 1px 0 rgba(46,52,43,.15);
+  }
+
+  .overlay{
+    position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:rgba(46,52,43,.45); backdrop-filter:blur(2px);
+  }
+  .card{
+    background:var(--cream); border-radius:22px; padding:22px 24px; max-width:360px;
+    text-align:center; box-shadow:0 6px 0 rgba(46,52,43,.2), 0 18px 40px rgba(46,52,43,.3); margin:14px;
+  }
+  .card h1{ font-size:28px; margin-bottom:2px; }
+  .card h2{ font-size:22px; margin-bottom:6px; }
+  .card .sub{ font-size:12.5px; font-weight:700; color:#7a8070; margin-bottom:12px; }
+  .card p{ font-size:14px; line-height:1.5; margin-bottom:9px; font-weight:600; }
+  .card .go{ margin-top:6px; font-size:13px; font-weight:800; color:#8a6a10; animation:pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse{ 50%{ opacity:.45; } }
+  @media (prefers-reduced-motion: reduce){ .card .go{ animation:none; } }
+  .btn{
+    display:inline-block; border:none; cursor:pointer; font:inherit; font-weight:800; font-size:15px;
+    background:var(--gold); color:#3d2f05; border-radius:14px; padding:10px 20px; margin-top:8px;
+    box-shadow:0 3px 0 rgba(46,52,43,.25);
+  }
+  .btn:active{ transform:translateY(2px); box-shadow:0 1px 0 rgba(46,52,43,.25); }
+  .btn.quiet{ background:#e7ddc4; color:#5b5545; font-size:12.5px; padding:7px 13px; margin-left:8px; }
+
+  /* planning map */
+  #mapview{ display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; }
+  #mapview.open{ display:flex; }
+  #maphead{
+    background:var(--cream); border-radius:16px; padding:8px 16px; font-weight:800; font-size:15px;
+    box-shadow:0 3px 0 rgba(46,52,43,.2); text-align:center;
+  }
+  #maphead small{ display:block; font-size:11.5px; font-weight:700; color:#7a8070; }
+  #bigmap{
+    background:#9dbb72; border-radius:18px; box-shadow:0 6px 0 rgba(46,52,43,.2), 0 18px 40px rgba(46,52,43,.3);
+    touch-action:none;
+  }
+  #maplegend{
+    background:var(--cream); border-radius:12px; padding:6px 12px; font-size:11.5px; font-weight:700; color:#5b5545;
+    box-shadow:0 2px 0 rgba(46,52,43,.15); text-align:center; max-width:88vw;
+  }
+  #sizerow{ display:flex; align-items:center; gap:6px; background:var(--cream); border-radius:12px; padding:5px 8px; box-shadow:0 2px 0 rgba(46,52,43,.15); }
+  .sizelabel{ font-size:11.5px; font-weight:800; color:#7a8070; margin-right:2px; }
+  .sizebtn{ border:none; cursor:pointer; font:inherit; font-weight:800; font-size:12.5px; color:#5b5545;
+    background:#e7ddc4; border-radius:9px; padding:5px 11px; }
+  .sizebtn.on{ background:var(--gold); color:#3d2f05; box-shadow:0 2px 0 rgba(46,52,43,.2); }
+  .sizebtn:focus-visible{ outline:2px solid var(--gold); }
+
+  #summary{ display:none; }
+  #summary.open{ display:flex; }
+  .stats{ text-align:left; font-size:14px; font-weight:700; margin:10px 0; }
+  .stats div{ display:flex; justify-content:space-between; padding:3px 2px; }
+  .stats .big{ font-size:17px; border-top:2px dashed #d8cfae; margin-top:5px; padding-top:7px; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="chip" id="hud">🪙 <span id="moneyval">0</span><span class="sep">·</span>📦 <span id="pkgval">0</span></div>
+<div id="minimap"><canvas id="minicanvas"></canvas><span id="minihint">tap to expand</span></div>
+
+<div class="overlay" id="mapview">
+  <div id="maphead"><span id="maptitle">Shift 1</span><small id="mapsub">tap a critter to see who they’re sending to</small></div>
+  <canvas id="bigmap"></canvas>
+  <div id="maplegend">▸▸ ride the current like a highway &nbsp;·&nbsp; each critter's badge is who they're sending to &nbsp;·&nbsp; pinch to zoom</div>
+  <div id="sizerow">
+    <span class="sizelabel">Map size</span>
+    <button class="sizebtn" id="size-small">Small</button>
+    <button class="sizebtn" id="size-medium">Medium</button>
+    <button class="sizebtn" id="size-large">Large</button>
+  </div>
+  <div>
+    <button class="btn" id="resume">▶ Sail</button>
+    <button class="btn quiet" id="regen">↻ New canals</button>
+  </div>
+</div>
+
+<div class="overlay" id="summary">
+  <div class="card">
+    <h2>🎉 Shift complete!</h2>
+    <div class="sub" id="sumsub">every parcel delivered</div>
+    <div class="stats" id="sumstats"></div>
+    <button class="btn" id="nextshift">Next shift →</button>
+  </div>
+</div>
+
+<div class="overlay" id="intro">
+  <div class="card">
+    <h1>🦆 Duck Boat</h1>
+    <div class="sub">canal courier service</div>
+    <p><b>Hold</b> anywhere to paddle toward your finger. Release to glide.</p>
+    <p>Every critter on the canal 🐶🐱🐰 wants to send a little gift to a friend. Ferry each one to finish your shift — carry up to <b>three</b> at once, and hurry, since tips shrink while they wait.</p>
+    <p>Ride the ▸▸ <b>currents</b> like highways to get around fast. Open the 🗺️ map to plan your loop.</p>
+    <div class="go">tap to clock in</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ============================== helpers ============================== */
+const TAU = Math.PI * 2;
+const rand  = (a, b) => a + Math.random() * (b - a);
+const randi = (a, b) => Math.floor(rand(a, b + 1));
+const pick  = arr => arr[Math.floor(Math.random() * arr.length)];
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const lerp  = (a, b, t) => a + (b - a) * t;
+const ease  = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const dist2 = (ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay; return dx * dx + dy * dy; };
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function closestOnSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy || 1;
+  let t = clamp(((px - ax) * dx + (py - ay) * dy) / len2, 0, 1);
+  const x = ax + dx * t, y = ay + dy * t;
+  return { x, y, t, d: Math.hypot(px - x, py - y) };
+}
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/* ============================== canvas =============================== */
+const cv = document.getElementById('game');
+const ctx = cv.getContext('2d');
+const bigmap = document.getElementById('bigmap');
+const bctx = bigmap.getContext('2d');
+const minicv = document.getElementById('minicanvas');
+const mctx = minicv.getContext('2d');
+const MINI = 118;   // css px, square-ish
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const mw = Math.min(W - 28, 560), mh = Math.min(H - 190, mw * 0.9);
+  bigmap.width = mw * DPR; bigmap.height = mh * DPR;
+  bigmap.style.width = mw + 'px'; bigmap.style.height = mh + 'px';
+  const miniW = MINI, miniH = Math.round(MINI * 0.82);
+  minicv.width = miniW * DPR; minicv.height = miniH * DPR;
+  minicv.style.width = miniW + 'px'; minicv.style.height = miniH + 'px';
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* iso projection */
+const G = 150;              // node grid spacing
+const CANAL_HW = 26;        // canal half width
+const ELEV_H = 46;          // screen pixels one level raises you
+const projX = (x, y) => x - y;
+const projY = (x, y) => (x + y) * 0.5;
+function unproj(sx, sy) { return { x: (sx + 2 * sy) / 2, y: (2 * sy - sx) / 2 }; }
+
+/* ============================== world gen ============================ */
+/* the cast: each canal-side critter, and the little gift they like to send.
+   A delivery is one animal sending a themed parcel to another animal, so every
+   job reads as a tiny story: "🐶 sends a 🦴 to 🐱". */
+const ANIMALS = [
+  { who: '🐶', name: 'Dog',    sends: '🦴' },
+  { who: '🐱', name: 'Cat',    sends: '🧶' },
+  { who: '🐰', name: 'Rabbit', sends: '🥕' },
+  { who: '🐻', name: 'Bear',   sends: '🍯' },
+  { who: '🐸', name: 'Frog',   sends: '🪰' },
+  { who: '🐢', name: 'Turtle', sends: '🌿' },
+  { who: '🐭', name: 'Mouse',  sends: '🧀' },
+  { who: '🦊', name: 'Fox',    sends: '🍇' },
+  { who: '🐨', name: 'Koala',  sends: '🍃' },
+  { who: '🐷', name: 'Pig',    sends: '🌽' },
+  { who: '🐮', name: 'Cow',    sends: '🥛' },
+  { who: '🐥', name: 'Chick',  sends: '🌻' },
+  { who: '🦉', name: 'Owl',    sends: '📖' },
+  { who: '🦡', name: 'Badger', sends: '🍄' },
+  { who: '🐿️', name: 'Squirrel', sends: '🌰' },
+  { who: '🦔', name: 'Hedgehog', sends: '🍎' }
+];
+let world = null;
+
+/* size options: small = half the current grid, medium = current, large = 2x-ish */
+const SIZES = {
+  small:  { label: 'Small',  cols: [5, 5, 6], rows: [4, 4, 5], docks: 7,  loops: 1 },
+  medium: { label: 'Medium', cols: [7, 7, 8], rows: [5, 6, 6], docks: 11, loops: 2 },
+  large:  { label: 'Large',  cols: [10, 11, 12], rows: [7, 8, 9], docks: 16, loops: 2 }
+};
+let mapSize = 'medium';
+
+/* distinct hues so a sender and its receiver can be matched by color, no lines */
+const PAIR_COLORS = [
+  '#e8632f', '#3b8fd6', '#8b5cc8', '#d94f8a', '#2ca089',
+  '#e0a41a', '#5a9e2f', '#c0392b', '#1f9bb5', '#b5731f',
+  '#7a54d0', '#d13f6a', '#4a8f4a', '#c98a2b', '#2f7fc0', '#a8484f'
+];
+
+function generateWorld(shift) {
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const w = tryGenerate(shift);
+    if (w) return w;
+  }
+  return tryGenerate(shift, true); // last resort: accept whatever connects
+}
+
+function tryGenerate(shift, lax) {
+  const sz = SIZES[mapSize];
+  const si = Math.min(shift - 1, 2);
+  const cols = sz.cols[si];
+  const rows = sz.rows[si];
+
+  // --- nodes: a flat grid, gently jittered ---
+  const nodes = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    nodes.push({ x: c * G + rand(-9, 9), y: r * G + rand(-9, 9), c, r, elev: 0, id: nodes.length });
+  }
+  const at = (c, r) => (c >= 0 && c < cols && r >= 0 && r < rows) ? nodes[r * cols + c] : null;
+
+  // --- candidate canal edges between grid neighbours ---
+  const cands = [];
+  for (const n of nodes) {
+    const e = at(n.c + 1, n.r); if (e) cands.push({ a: n, b: e });
+    const s = at(n.c, n.r + 1); if (s) cands.push({ a: n, b: s });
+  }
+
+  // --- spanning forest (union-find) then extra loops for a canal maze ---
+  const parent = nodes.map((_, i) => i);
+  const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const union = (i, j) => { const a = find(i), b = find(j); if (a === b) return false; parent[a] = b; return true; };
+  const edges = [];
+  function addEdge(spec) {
+    const len = Math.hypot(spec.b.x - spec.a.x, spec.b.y - spec.a.y);
+    edges.push({ a: spec.a, b: spec.b, len, kind: 'canal', elev: 0, flowDir: 0, flowSpeed: 0, id: edges.length });
+    union(spec.a.id, spec.b.id);
+  }
+  shuffle(cands);
+  const leftovers = [];
+  for (const c of cands) {
+    if (union(c.a.id, c.b.id)) addEdge(c); else leftovers.push(c);
+  }
+  // extra loops make the maze interesting and give the currents room to circle
+  for (const c of leftovers) if (Math.random() < 0.5) addEdge(c);
+
+  // --- adjacency + reachability from a random start ---
+  const adjN = new Map(nodes.map(n => [n.id, []]));
+  for (const e of edges) { adjN.get(e.a.id).push([e.b.id, e.len]); adjN.get(e.b.id).push([e.a.id, e.len]); }
+  const start = pick(nodes.filter(n => adjN.get(n.id).length));
+  if (!start) return null;
+  const reach = new Set([start.id]);
+  const q = [start.id];
+  while (q.length) {
+    const u = q.pop();
+    for (const [v] of adjN.get(u)) if (!reach.has(v)) { reach.add(v); q.push(v); }
+  }
+  if (!lax && reach.size < nodes.length * 0.9) return null;
+
+  /* --- current loops (highways). One or two one-way rings depending on size.
+     After marking, EVERY reachable spot must still reach every other WITHOUT
+     fighting the current (flow one-way, calm canals two-way), or we re-roll. --- */
+  let flowOK = false;
+  for (let ft = 0; ft < 12 && !flowOK; ft++) {
+    for (const e of edges) { e.flowSpeed = 0; e.flowDir = 0; }
+    let ok = true;
+    for (let li = 0; li < sz.loops; li++) if (!markFlow(nodes, edges, reach)) { ok = false; break; }
+    if (ok && flowStrongOK(edges, reach, start.id)) flowOK = true;
+  }
+  if (!flowOK) {
+    for (const e of edges) { e.flowSpeed = 0; e.flowDir = 0; }
+    if (!lax) return null;
+  }
+
+  // --- docks on reachable calm canal edges, each assigned a resident critter ---
+  const dockEdges = shuffle(edges.filter(e =>
+    !e.flowSpeed && reach.has(e.a.id) && reach.has(e.b.id)));
+  const nDocks = Math.min(sz.docks, dockEdges.length);
+  if (nDocks < 4) return null;
+  const cast = shuffle(ANIMALS.slice());
+  const docks = [];
+  for (let i = 0; i < nDocks; i++) {
+    const e = dockEdges[i];
+    const t = rand(0.35, 0.65);
+    const px = lerp(e.a.x, e.b.x, t), py = lerp(e.a.y, e.b.y, t);
+    const dx = (e.b.x - e.a.x) / e.len, dy = (e.b.y - e.a.y) / e.len;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    const nx = -dy * side, ny = dx * side;
+    docks.push({
+      edge: e, elev: 0,
+      padX: px + nx * (CANAL_HW + 10), padY: py + ny * (CANAL_HW + 10),
+      x: px + nx * (CANAL_HW * 0.35), y: py + ny * (CANAL_HW * 0.35),
+      hx: px + nx * (CANAL_HW + 34), hy: py + ny * (CANAL_HW + 34),   // where the critter/hut sits
+      ang: Math.atan2(dy, dx), side,
+      animal: cast[i % cast.length], id: i
+    });
+  }
+
+  // --- scenery (trees only now — the huts belong to the docks) ---
+  const scenery = [];
+  const b = { minX: -70, maxX: (cols - 1) * G + 70, minY: -70, maxY: (rows - 1) * G + 70 };
+  let tries = 0;
+  outer: while (scenery.length < Math.round(cols * rows * 0.7) && tries++ < 1400) {
+    const x = rand(b.minX, b.maxX), y = rand(b.minY, b.maxY);
+    for (const e of edges) if (closestOnSeg(x, y, e.a.x, e.a.y, e.b.x, e.b.y).d < CANAL_HW + 30) continue outer;
+    for (const d of docks) if (dist2(x, y, d.hx, d.hy) < 46 * 46) continue outer;
+    for (const s of scenery) if (dist2(x, y, s.x, s.y) < 50 * 50) continue outer;
+    scenery.push({ x, y, kind: 'tree', elev: 0, size: rand(0.8, 1.2),
+      tint: pick(['#5e9450', '#6da55b', '#4f8747']) });
+  }
+
+  return {
+    cols, rows, nodes, edges, adjN, docks, scenery, start, reach,
+    edgesLow: edges, edgesHigh: []
+  };
+}
+
+/* mark a one-way highway circuit on the lowland; returns true-ish on success */
+function markFlow(nodes, edges, reach) {
+  const flowable = e => e.kind === 'canal' && !e.flowSpeed && reach.has(e.a.id) && reach.has(e.b.id);
+  const adj = new Map();
+  for (const e of edges) if (flowable(e)) {
+    if (!adj.has(e.a.id)) adj.set(e.a.id, []);
+    if (!adj.has(e.b.id)) adj.set(e.b.id, []);
+    adj.get(e.a.id).push({ to: e.b.id, e, sgn: 1 });
+    adj.get(e.b.id).push({ to: e.a.id, e, sgn: -1 });
+  }
+  if (adj.size < 6) return null;
+  const route = (from, to, banned) => {
+    const prev = new Map(); const seen = new Set([from]); const q = [from];
+    while (q.length) {
+      const u = q.shift();
+      if (u === to) break;
+      for (const step of adj.get(u) || []) {
+        if (banned.has(step.e.id) || seen.has(step.to)) continue;
+        seen.add(step.to); prev.set(step.to, { u, step }); q.push(step.to);
+      }
+    }
+    if (!prev.has(to)) return null;
+    const steps = []; let c = to;
+    while (c !== from) { const p = prev.get(c); steps.unshift(p.step); c = p.u; }
+    return steps;
+  };
+  /* seed: the longest simple cycle through a sampled edge, then GROW the ring by
+     repeatedly swapping one of its edges for a longer detour. Big loop, no dead ends. */
+  const cand = shuffle(edges.filter(flowable));
+  let best = null;
+  for (const e of cand.slice(0, 18)) {
+    const path = route(e.a.id, e.b.id, new Set([e.id]));
+    if (path && (!best || path.length + 1 > best.len)) best = { e, path, len: path.length + 1 };
+  }
+  if (!best || best.len < 6) return null;
+  let loop = best.path.concat([{ e: best.e, sgn: -1 }]);   // closing step travels b -> a
+  for (let grow = 0; grow < 8 && loop.length < 18; grow++) {
+    const i = Math.floor(Math.random() * loop.length);
+    const st = loop[i];
+    const u = st.sgn > 0 ? st.e.a.id : st.e.b.id;
+    const v = st.sgn > 0 ? st.e.b.id : st.e.a.id;
+    const bannedIds = new Set(loop.map(x => x.e.id));
+    const alt = route(u, v, bannedIds);
+    if (alt && alt.length > 1) loop.splice(i, 1, ...alt);
+  }
+  for (const st of loop) { st.e.flowSpeed = 92; st.e.flowDir = st.sgn; }
+  return loop.length;
+}
+
+/* can every reachable spot still reach every other WITHOUT fighting a current?
+   flow edges are one-way, still canals and stairs are two-way */
+function flowStrongOK(edges, reach, startId) {
+  const fwd = new Map(), rev = new Map();
+  for (const id of reach) { fwd.set(id, []); rev.set(id, []); }
+  const link = (u, v) => { fwd.get(u).push(v); rev.get(v).push(u); };
+  for (const e of edges) {
+    const u = e.a.id, v = e.b.id;
+    if (!reach.has(u) || !reach.has(v)) continue;
+    if (e.flowSpeed) { if (e.flowDir > 0) link(u, v); else link(v, u); }
+    else { link(u, v); link(v, u); }
+  }
+  const covers = adj => {
+    const seen = new Set([startId]); const q = [startId];
+    while (q.length) { const n = q.pop(); for (const m of adj.get(n)) if (!seen.has(m)) { seen.add(m); q.push(m); } }
+    return seen.size === reach.size;
+  };
+  return covers(fwd) && covers(rev);
+}
+
+/* ============================== shift state ========================== */
+let shift = 1;
+let money = 0;
+let parcels = [];          // { good, from, to, base, tip0, age, state: waiting|carried|done }
+let world_ = null;         // alias guard (unused)
+let paused = true;
+let started = false;
+let statEarned = 0, statTips = 0, statBestCombo = 0, statPlayTime = 0;
+let lastDelivery = -1e9, combo = 0;
+let selectedParcel = null; // map view selection
+let mapZoom = 1, mapPanX = 0, mapPanY = 0;   // pinch-zoom + drag on the expanded map
+const mapPointers = new Map();               // active pointers on the bigmap
+let mapPinchDist = 0, mapMoved = 0, mapPanStart = null;
+let hudDirty = true;
+
+const duck = {
+  x: 0, y: 0, vx: 0, vy: 0, elev: 0, elevF: 0,
+  heading: 0, paddling: false, tx: 0, ty: 0, anchorX: 0, anchorY: 0
+};
+const keys = new Set();
+const ripples = [];
+const floaters = [];
+let camX = 0, camY = 0;
+
+function pathDist(a, b) {
+  const dist = new Map([[a, 0]]);
+  const done = new Set();
+  while (true) {
+    let u = -1, best = Infinity;
+    for (const [id, d] of dist) if (!done.has(id) && d < best) { best = d; u = id; }
+    if (u === -1) return 900;
+    if (u === b) return best;
+    done.add(u);
+    for (const [v, w] of world.adjN.get(u)) {
+      const nd = best + w;
+      if (nd < (dist.get(v) ?? Infinity)) dist.set(v, nd);
+    }
+  }
+}
+
+function newShift(sameShift) {
+  world = generateWorld(shift);
+  parcels = [];
+  const sz = SIZES[mapSize];
+  // one unique job per dock (the resident sends their gift somewhere), capped by shift
+  const N = Math.min(world.docks.length, (mapSize === 'small' ? 6 : mapSize === 'large' ? 12 : 8) + shift);
+  const senders = shuffle(world.docks.slice()).slice(0, N);
+  let ci = 0;
+  for (const from of senders) {
+    let to = pick(world.docks);
+    let guard = 0;
+    while (to === from && guard++ < 20) to = pick(world.docks);
+    const d = pathDist(from.edge.a.id, to.edge.a.id) + 60;
+    const base = 4 + Math.round(d / 55);
+    parcels.push({
+      item: from.animal.sends, from, to,
+      sender: from.animal, receiver: to.animal, color: PAIR_COLORS[ci++ % PAIR_COLORS.length],
+      base, tip0: Math.max(3, Math.round(base * 1.1)), age: 0, state: 'waiting'
+    });
+  }
+  duck.x = world.start.x; duck.y = world.start.y;
+  duck.vx = duck.vy = 0; duck.elev = 0; duck.elevF = 0;
+  camX = projX(duck.x, duck.y); camY = projY(duck.x, duck.y);
+  ripples.length = 0; floaters.length = 0;
+  combo = 0; lastDelivery = -1e9;
+  if (!sameShift) { statEarned = 0; statTips = 0; statBestCombo = 0; statPlayTime = 0; }
+  selectedParcel = null;
+  hudDirty = true;
+  openMap();
+}
+
+const parcelValue = p => p.base + Math.round(p.tip0 * Math.exp(-p.age / 80));
+const parcelsLeft = () => parcels.filter(p => p.state !== 'done').length;
+
+/* ============================== audio ================================ */
+let AC = null;
+function beep(freq, dur = 0.08, when = 0, vol = 0.12, type = 'triangle') {
+  if (!AC) return;
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = freq;
+  const t0 = AC.currentTime + when;
+  g.gain.setValueAtTime(vol, t0);
+  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  o.connect(g).connect(AC.destination);
+  o.start(t0); o.stop(t0 + dur + 0.02);
+}
+const sfxPickup  = () => { beep(520, .07); beep(780, .09, .07); };
+const sfxDeliver = () => { beep(660, .07); beep(880, .07, .07); beep(1180, .12, .14, .14); };
+const sfxDone    = () => { [523, 659, 784, 1047].forEach((f, i) => beep(f, .14, i * .11, .13)); };
+
+/* ============================== input ================================ */
+/* Relative "virtual stick" steering: the spot where the finger lands becomes
+   the anchor, and the duck heads in the direction you drag FROM that anchor.
+   This lets a thumb rest low on the screen and steer with small movements,
+   instead of having to reach toward the screen edge you want to go. */
+cv.addEventListener('pointerdown', ev => {
+  cv.setPointerCapture(ev.pointerId);
+  duck.paddling = true;
+  duck.anchorX = ev.clientX; duck.anchorY = ev.clientY;
+  duck.tx = ev.clientX; duck.ty = ev.clientY;
+});
+cv.addEventListener('pointermove', ev => {
+  if (duck.paddling) { duck.tx = ev.clientX; duck.ty = ev.clientY; }
+});
+const stopPaddle = () => { duck.paddling = false; };
+cv.addEventListener('pointerup', stopPaddle);
+cv.addEventListener('pointercancel', stopPaddle);
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d'].includes(k)) { keys.add(k); e.preventDefault(); }
+  if (k === 'm') toggleMap();
+});
+window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+
+const intro = document.getElementById('intro');
+intro.addEventListener('pointerdown', () => {
+  started = true;
+  intro.style.display = 'none';
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  newShift();
+});
+
+/* map overlay */
+const mapview = document.getElementById('mapview');
+function openMap() {
+  paused = true;
+  selectedParcel = null;
+  mapZoom = 1; mapPanX = 0; mapPanY = 0;
+  mapPointers.clear(); mapPinchDist = 0;
+  document.getElementById('maptitle').textContent = `Shift ${shift} · ${parcelsLeft()} parcels to deliver`;
+  updateMapSub();
+  syncSizeButtons();
+  mapview.classList.add('open');
+}
+function closeMap() { mapview.classList.remove('open'); paused = false; }
+function toggleMap() { if (!started) return; mapview.classList.contains('open') ? closeMap() : openMap(); }
+document.getElementById('minimap').addEventListener('click', () => { if (started) openMap(); });
+document.getElementById('resume').addEventListener('click', closeMap);
+document.getElementById('regen').addEventListener('click', () => newShift(true));
+function syncSizeButtons() {
+  for (const key of Object.keys(SIZES)) {
+    const btn = document.getElementById('size-' + key);
+    if (btn) btn.classList.toggle('on', key === mapSize);
+  }
+}
+for (const key of Object.keys(SIZES)) {
+  const btn = document.getElementById('size-' + key);
+  if (btn) btn.addEventListener('click', () => { mapSize = key; syncSizeButtons(); newShift(true); });
+}
+/* expanded map: pinch to zoom, drag to pan, tap a critter to select */
+function mapMid() {
+  const pts = [...mapPointers.values()];
+  return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+}
+bigmap.addEventListener('pointerdown', ev => {
+  bigmap.setPointerCapture(ev.pointerId);
+  const r = bigmap.getBoundingClientRect();
+  mapPointers.set(ev.pointerId, { x: ev.clientX - r.left, y: ev.clientY - r.top });
+  mapMoved = 0;
+  if (mapPointers.size === 2) {
+    const p = [...mapPointers.values()];
+    mapPinchDist = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+  } else {
+    const pt = mapPointers.get(ev.pointerId);
+    mapPanStart = { x: pt.x, y: pt.y, panX: mapPanX, panY: mapPanY };
+  }
+});
+bigmap.addEventListener('pointermove', ev => {
+  if (!mapPointers.has(ev.pointerId)) return;
+  const r = bigmap.getBoundingClientRect();
+  const nx = ev.clientX - r.left, ny = ev.clientY - r.top;
+  const prev = mapPointers.get(ev.pointerId);
+  mapMoved += Math.abs(nx - prev.x) + Math.abs(ny - prev.y);
+  mapPointers.set(ev.pointerId, { x: nx, y: ny });
+  if (mapPointers.size === 2) {
+    const p = [...mapPointers.values()];
+    const dist = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+    if (mapPinchDist > 0) {
+      const mid = mapMid();
+      const before = mapZoom;
+      mapZoom = clamp(mapZoom * (dist / mapPinchDist), 1, 4);
+      // zoom toward the pinch midpoint
+      const k = mapZoom / before - 1;
+      mapPanX += (mapPanX - (mid.x - bigmap.width / DPR / 2)) * 0;   // keep simple
+      mapPanX -= (mid.x - bigmap.width / DPR / 2) * k;
+      mapPanY -= (mid.y - bigmap.height / DPR / 2) * k;
+      clampMapPan();
+    }
+    mapPinchDist = dist;
+  } else if (mapPanStart && mapZoom > 1.001) {
+    mapPanX = mapPanStart.panX + (nx - mapPanStart.x);
+    mapPanY = mapPanStart.panY + (ny - mapPanStart.y);
+    clampMapPan();
+  }
+});
+function mapPointerEnd(ev) {
+  if (!mapPointers.has(ev.pointerId)) return;
+  const wasTap = mapPointers.size === 1 && mapMoved < 8;
+  const pt = mapPointers.get(ev.pointerId);
+  mapPointers.delete(ev.pointerId);
+  if (mapPointers.size < 2) mapPinchDist = 0;
+  if (mapPointers.size === 0 && wasTap) mapTap(pt.x, pt.y);
+  if (mapPointers.size === 1) {
+    const rem = [...mapPointers.values()][0];
+    mapPanStart = { x: rem.x, y: rem.y, panX: mapPanX, panY: mapPanY };
+  }
+}
+bigmap.addEventListener('pointerup', mapPointerEnd);
+bigmap.addEventListener('pointercancel', mapPointerEnd);
+// double-tap resets zoom
+let lastTapT = 0;
+bigmap.addEventListener('pointerdown', () => {
+  const nowT = performance.now();
+  if (nowT - lastTapT < 300) { mapZoom = 1; mapPanX = mapPanY = 0; }
+  lastTapT = nowT;
+});
+
+/* summary */
+const summary = document.getElementById('summary');
+document.getElementById('nextshift').addEventListener('click', () => {
+  summary.classList.remove('open');
+  shift++;
+  newShift();
+});
+function finishShift() {
+  paused = true;
+  const mins = Math.floor(statPlayTime / 60), secs = Math.round(statPlayTime % 60);
+  document.getElementById('sumsub').textContent = `all ${parcels.length} parcels delivered`;
+  document.getElementById('sumstats').innerHTML =
+    `<div><span>Fares</span><span>🪙 ${statEarned - statTips}</span></div>` +
+    `<div><span>Tips kept</span><span>🪙 ${statTips}</span></div>` +
+    `<div><span>Best combo</span><span>${statBestCombo ? '✨ x' + (statBestCombo + 1) : '—'}</span></div>` +
+    `<div><span>Shift time</span><span>${mins}:${String(secs).padStart(2, '0')}</span></div>` +
+    `<div class="big"><span>Career total</span><span>🪙 ${money}</span></div>`;
+  summary.classList.add('open');
+  sfxDone();
+}
+
+/* ============================== update =============================== */
+function edgesFor() { return world.edges; }
+
+function nearestEdge(x, y) {
+  let best = null, bestC = null, bestD = Infinity;
+  for (const e of edgesFor()) {
+    const c = closestOnSeg(x, y, e.a.x, e.a.y, e.b.x, e.b.y);
+    if (c.d < bestD) { bestD = c.d; best = e; bestC = c; }
+  }
+  return { e: best, c: bestC, d: bestD };
+}
+
+function update(dt, now) {
+  statPlayTime += dt;
+  for (const p of parcels) if (p.state !== 'done') p.age += dt;
+
+  {
+    /* steering */
+    let ax = 0, ay = 0, thrust = false;
+    if (duck.paddling) {
+      // direction = drag vector from the anchor (where the finger first landed)
+      const sx = duck.tx - duck.anchorX, sy = duck.ty - duck.anchorY;
+      const dead = 10;          // small movements do nothing (steady rest)
+      const mag = Math.hypot(sx, sy);
+      if (mag > dead) {
+        const wd = unproj(sx, sy);
+        const m = Math.hypot(wd.x, wd.y) || 1;
+        ax = wd.x / m; ay = wd.y / m; thrust = true;
+      }
+    }
+    let kx = 0, ky = 0;
+    if (keys.has('arrowleft') || keys.has('a')) kx -= 1;
+    if (keys.has('arrowright') || keys.has('d')) kx += 1;
+    if (keys.has('arrowup') || keys.has('w')) ky -= 1;
+    if (keys.has('arrowdown') || keys.has('s')) ky += 1;
+    if (kx || ky) {
+      const wd = unproj(kx, ky);
+      const m = Math.hypot(wd.x, wd.y) || 1;
+      ax = wd.x / m; ay = wd.y / m; thrust = true;
+    }
+
+    const PADDLE = 265, MAXV = 265;
+    if (thrust) { duck.vx += ax * PADDLE * dt; duck.vy += ay * PADDLE * dt; }
+
+    /* current: only flow edges push — strong ride, weak resistance.
+       Paddling against the flow cuts its force so you can always escape a highway. */
+    const ne = nearestEdge(duck.x, duck.y);
+    if (ne.e && ne.e.flowSpeed && ne.d < CANAL_HW) {
+      const dx = (ne.e.b.x - ne.e.a.x) / ne.e.len, dy = (ne.e.b.y - ne.e.a.y) / ne.e.len;
+      const fade = 1 - (ne.d / CANAL_HW) * 0.7;
+      const opposing = thrust && (ax * dx + ay * dy) * ne.e.flowDir < 0;
+      const k = opposing ? 1.15 : 1.7;
+      // slack water near junctions: you can always cross a highway or turn off it
+      const dNode = Math.min(
+        Math.hypot(duck.x - ne.e.a.x, duck.y - ne.e.a.y),
+        Math.hypot(duck.x - ne.e.b.x, duck.y - ne.e.b.y));
+      const slack = 0.25 + 0.75 * clamp((dNode - 16) / 40, 0, 1);
+      duck.vx += dx * ne.e.flowDir * ne.e.flowSpeed * fade * slack * dt * k;
+      duck.vy += dy * ne.e.flowDir * ne.e.flowSpeed * fade * slack * dt * k;
+    }
+
+    const drag = thrust ? 2.2 : 0.55;
+    const f = Math.exp(-drag * dt);
+    duck.vx *= f; duck.vy *= f;
+    const sp = Math.hypot(duck.vx, duck.vy);
+    if (sp > MAXV) { duck.vx *= MAXV / sp; duck.vy *= MAXV / sp; }
+    duck.x += duck.vx * dt;
+    duck.y += duck.vy * dt;
+
+    /* stay in the water of this level */
+    const cl = nearestEdge(duck.x, duck.y);
+    const limit = CANAL_HW - 9;
+    if (cl.c && cl.d > limit) {
+      const nx = (duck.x - cl.c.x) / (cl.d || 1), ny = (duck.y - cl.c.y) / (cl.d || 1);
+      duck.x = cl.c.x + nx * limit;
+      duck.y = cl.c.y + ny * limit;
+      const dot = duck.vx * nx + duck.vy * ny;
+      if (dot > 0) { duck.vx -= nx * dot * 1.4; duck.vy -= ny * dot * 1.4; }
+    }
+
+    /* heading + wake */
+    if (sp > 6) {
+      const target = Math.atan2(projY(duck.vx, duck.vy), projX(duck.vx, duck.vy));
+      let d = target - duck.heading;
+      while (d > Math.PI) d -= TAU;
+      while (d < -Math.PI) d += TAU;
+      duck.heading += d * Math.min(1, dt * 8);
+    }
+    if (thrust && Math.random() < dt * 22) ripples.push({ x: duck.x, y: duck.y, elevF: duck.elevF, t: 0 });
+  }
+
+  for (let i = ripples.length - 1; i >= 0; i--) { ripples[i].t += dt; if (ripples[i].t > 1.1) ripples.splice(i, 1); }
+  for (let i = floaters.length - 1; i >= 0; i--) { floaters[i].t += dt; if (floaters[i].t > 1.6) floaters.splice(i, 1); }
+
+  /* pickups & deliveries */
+  const R = 40;
+  const carriedCount = parcels.filter(p => p.state === 'carried').length;
+  for (const p of parcels) {
+    if (p.state === 'waiting' && carriedCount < 3) {
+      if (dist2(duck.x, duck.y, p.from.x, p.from.y) < R * R) {
+        p.state = 'carried';
+        floaters.push({ x: duck.x, y: duck.y, elevF: 0, txt: p.item + ' aboard!', t: 0, col: '#2e342b' });
+        sfxPickup(); hudDirty = true;
+        break;
+      }
+    } else if (p.state === 'carried') {
+      if (dist2(duck.x, duck.y, p.to.x, p.to.y) < R * R) {
+        const tipPart = parcelValue(p) - p.base;
+        let pay = parcelValue(p);
+        if (now - lastDelivery < 12000) { combo++; pay += combo * 2; statBestCombo = Math.max(statBestCombo, combo); }
+        else combo = 0;
+        lastDelivery = now;
+        money += pay; statEarned += pay; statTips += tipPart + (combo ? combo * 2 : 0);
+        p.state = 'done';
+        floaters.push({ x: duck.x, y: duck.y, elevF: duck.elevF, txt: '+🪙' + pay + (combo ? ' ✨' : ''), t: 0, col: '#3f7d24' });
+        sfxDeliver(); hudDirty = true;
+        if (!parcelsLeft()) setTimeout(finishShift, 700);
+        break;
+      }
+    }
+  }
+
+  camX = lerp(camX, projX(duck.x, duck.y), Math.min(1, dt * 4));
+  camY = lerp(camY, projY(duck.x, duck.y), Math.min(1, dt * 4));
+}
+
+/* ============================== render =============================== */
+function screenOf(x, y, elevF = 0) {
+  return { x: projX(x, y) - camX + W / 2, y: projY(x, y) - elevF * ELEV_H - camY + H * 0.55 };
+}
+
+function canalPass(edgeList, elevOffset, t) {
+  ctx.save();
+  ctx.translate(W / 2 - camX, H * 0.55 - camY - elevOffset);
+  ctx.transform(1, 0.5, -1, 0.5, 0, 0);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+  ctx.strokeStyle = elevOffset ? '#cdbd93' : '#d9c79c';
+  ctx.lineWidth = (CANAL_HW + 8) * 2;
+  for (const e of edgeList) { ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke(); }
+  ctx.strokeStyle = '#b8a87e';
+  ctx.lineWidth = (CANAL_HW + 3) * 2;
+  for (const e of edgeList) { ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke(); }
+  ctx.strokeStyle = '#3e9e9b';
+  ctx.lineWidth = CANAL_HW * 2;
+  for (const e of edgeList) { ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke(); }
+  // highways: darker water + animated chevrons
+  ctx.strokeStyle = '#2c8380';
+  ctx.lineWidth = CANAL_HW * 2 - 6;
+  for (const e of edgeList) if (e.flowSpeed) { ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke(); }
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  for (const e of edgeList) if (e.flowSpeed) {
+    const dx = (e.b.x - e.a.x) / e.len, dy = (e.b.y - e.a.y) / e.len;
+    const px = -dy, py = dx;
+    const spacing = 52;
+    const phase = ((t * 66 * e.flowDir) % spacing + spacing) % spacing;
+    for (let d = phase; d < e.len; d += spacing) {
+      const cx0 = e.a.x + dx * d, cy0 = e.a.y + dy * d;
+      const s = e.flowDir;
+      ctx.beginPath();
+      ctx.moveTo(cx0 + dx * 9 * s, cy0 + dy * 9 * s);
+      ctx.lineTo(cx0 - dx * 4 * s + px * 8, cy0 - dy * 4 * s + py * 8);
+      ctx.lineTo(cx0 - dx * 4 * s - px * 8, cy0 - dy * 4 * s - py * 8);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  // dock pads for this level
+  for (const d of world.docks) {
+    ctx.save();
+    ctx.translate(d.padX, d.padY); ctx.rotate(d.ang);
+    ctx.fillStyle = '#a4703f'; ctx.fillRect(-20, -13, 40, 26);
+    ctx.fillStyle = '#c08a52'; ctx.fillRect(-20, -13, 40, 22);
+    ctx.strokeStyle = 'rgba(96,60,26,0.5)'; ctx.lineWidth = 1.5;
+    for (let i = -12; i <= 12; i += 8) { ctx.beginPath(); ctx.moveTo(i, -13); ctx.lineTo(i, 9); ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawDuck(t) {
+  const s = screenOf(duck.x, duck.y, duck.elevF);
+  const bob = Math.sin(t * 3.2) * 1.6;
+  const carried = parcels.filter(p => p.state === 'carried');
+  ctx.save();
+  ctx.translate(s.x, s.y + bob);
+  const flip = Math.cos(duck.heading) < 0 ? -1 : 1;
+  ctx.scale(flip, 1);
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath(); ctx.ellipse(0, 0, 15, 10, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-13, -2); ctx.quadraticCurveTo(-21, -8, -14, -9); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f3b73f';
+  ctx.beginPath(); ctx.ellipse(-2, 0, 8, 5.5, -0.25, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath(); ctx.arc(10, -12, 7.5, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#f08a24';
+  ctx.beginPath(); ctx.moveTo(16, -13); ctx.lineTo(24, -10.5); ctx.lineTo(16, -8.5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2e342b';
+  ctx.beginPath(); ctx.arc(11.5, -13.5, 1.6, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.font = '600 13px system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  carried.forEach((p, i) => ctx.fillText(p.item, s.x - 4, s.y + bob - 22 - i * 13));
+}
+
+function drawTree(o, t) {
+  const s = screenOf(o.x, o.y, o.elev);
+  const k = o.size;
+  ctx.fillStyle = 'rgba(46,52,43,0.15)';
+  ctx.beginPath(); ctx.ellipse(s.x, s.y + 2, 16 * k, 6 * k, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#8a6a44';
+  ctx.fillRect(s.x - 2 * k, s.y - 14 * k, 4 * k, 14 * k);
+  const sway = Math.sin(t * 1.2 + o.x) * 1.2;
+  ctx.fillStyle = o.tint;
+  ctx.beginPath(); ctx.arc(s.x + sway, s.y - 26 * k, 13 * k, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(s.x - 8 * k + sway, s.y - 18 * k, 9 * k, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(s.x + 8 * k + sway, s.y - 18 * k, 9 * k, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  ctx.beginPath(); ctx.arc(s.x - 4 * k + sway, s.y - 30 * k, 5 * k, 0, TAU); ctx.fill();
+}
+
+/* a dock: little hut on the bank with its resident critter waiting outside.
+   The critter bobs; whether it's actively sending/receiving is shown by markers. */
+const HUT_TINTS = ['#e8a87c', '#d98c8c', '#9fb8d1', '#e6c98a', '#c8b6e2', '#a9cf8f'];
+function drawDock(d, t) {
+  const post = screenOf(d.padX, d.padY, 0);
+  // mooring post + pennant
+  ctx.fillStyle = '#8a6a44';
+  ctx.fillRect(post.x - 2, post.y - 20, 4, 20);
+  ctx.fillStyle = '#c0392b';
+  ctx.beginPath();
+  ctx.moveTo(post.x + 2, post.y - 20);
+  ctx.lineTo(post.x + 13, post.y - 17 + Math.sin(t * 2 + d.id) * 1.4);
+  ctx.lineTo(post.x + 2, post.y - 13);
+  ctx.closePath(); ctx.fill();
+
+  // hut set back on the grass
+  const s = screenOf(d.hx, d.hy, 0);
+  const tint = HUT_TINTS[d.id % HUT_TINTS.length];
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.fillStyle = 'rgba(46,52,43,0.15)';
+  ctx.beginPath(); ctx.ellipse(0, 3, 22, 7, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = tint; ctx.fillRect(-15, -24, 30, 24);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(6, -24, 9, 24);
+  ctx.fillStyle = '#b0533c';
+  ctx.beginPath(); ctx.moveTo(-19, -24); ctx.lineTo(0, -39); ctx.lineTo(19, -24); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6b4a2b'; ctx.fillRect(-5, -11, 9, 11);
+  ctx.fillStyle = '#fff3c9'; ctx.fillRect(-12, -19, 6, 6);
+  ctx.restore();
+
+  // resident critter standing by the water's edge, between hut and post
+  const cx = (post.x + s.x) / 2, cy = (post.y + s.y) / 2 - 2 + Math.sin(t * 3 + d.id) * 1.5;
+  ctx.font = '20px "Noto Color Emoji", system-ui, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(d.animal.who, cx, cy);
+}
+
+function render(now) {
+  const t = now / 1000;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  // lowland meadow
+  ctx.fillStyle = '#a3c177';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let i = 0; i < 5; i++) {
+    const gx = ((i * 733 - camX * 0.4) % (W + 400) + W + 400) % (W + 400) - 200;
+    const gy = ((i * 449 - camY * 0.4) % (H + 400) + H + 400) % (H + 400) - 200;
+    ctx.beginPath(); ctx.ellipse(gx, gy, 180, 90, 0, 0, TAU); ctx.fill();
+  }
+
+  // 1. canals
+  canalPass(world.edges, 0, t);
+  waterBits(0, t);
+
+  // 2. depth-sorted entities: trees, dock huts + critters, the duck
+  const ents = [];
+  for (const s of world.scenery) ents.push({ key: s.x + s.y, kind: 'tree', o: s });
+  for (const d of world.docks) ents.push({ key: d.hx + d.hy, kind: 'dock', o: d });
+  ents.push({ key: duck.x + duck.y + 40, kind: 'duck' });
+  ents.sort((a, b) => a.key - b.key);
+  for (const en of ents) {
+    if (en.kind === 'tree') drawTree(en.o, t);
+    else if (en.kind === 'dock') drawDock(en.o, t);
+    else drawDuck(t);
+  }
+
+  // 6. markers, floaters, arrows
+  drawMarkers(t);
+  for (const fl of floaters) {
+    const s = screenOf(fl.x, fl.y, fl.elevF);
+    ctx.globalAlpha = 1 - fl.t / 1.6;
+    ctx.font = '800 17px ui-rounded, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = 'rgba(255,248,231,0.9)'; ctx.lineWidth = 4;
+    ctx.strokeText(fl.txt, s.x, s.y - 30 - fl.t * 34);
+    ctx.fillStyle = fl.col;
+    ctx.fillText(fl.txt, s.x, s.y - 30 - fl.t * 34);
+    ctx.globalAlpha = 1;
+  }
+  drawEdgeArrows(now);
+}
+
+/* ripples + duck shadow — per level, drawn as squashed ellipses */
+function waterBits(level, t) {
+  for (const r of ripples) {
+    const s = screenOf(r.x, r.y, 0);
+    ctx.strokeStyle = `rgba(255,255,255,${0.35 * (1 - r.t / 1.1)})`;
+    ctx.lineWidth = 2;
+    const rr = 6 + r.t * 26;
+    ctx.beginPath(); ctx.ellipse(s.x, s.y, rr, rr / 2, 0, 0, TAU); ctx.stroke();
+  }
+  {
+    const s = screenOf(duck.x, duck.y, 0);
+    ctx.fillStyle = 'rgba(20,60,58,0.25)';
+    ctx.beginPath(); ctx.ellipse(s.x + 2, s.y + 3, 12, 6, 0, 0, TAU); ctx.fill();
+  }
+}
+
+function drawMarkers(t) {
+  // group waiting parcels by dock
+  const byDock = new Map();
+  for (const p of parcels) {
+    if (p.state === 'waiting') {
+      if (!byDock.has(p.from)) byDock.set(p.from, []);
+      byDock.get(p.from).push(p);
+    } else if (p.state === 'carried') {
+      if (!byDock.has(p.to)) byDock.set(p.to, []);
+      byDock.get(p.to).push(p);
+    }
+  }
+  const full = parcels.filter(p => p.state === 'carried').length >= 3;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const [dock, list] of byDock) {
+    const carriedHere = list.some(p => p.state === 'carried');
+    // float the bubble above the critter (who stands by the hut), not the water
+    const s = screenOf(dock.hx, dock.hy, 0);
+    const bob = Math.sin(t * 3 + dock.hx) * 2.5;
+    // a drop-off shows the receiver waiting for their gift; a pickup shows the gift on offer
+    const label = carriedHere
+      ? list.filter(p => p.state === 'carried').slice(0, 3).map(p => p.item).join('') + '📥'
+      : list.slice(0, 3).map(p => p.item).join('') + (list.length > 3 ? '…' : '');
+    ctx.font = '600 15px "Noto Color Emoji", ui-rounded, system-ui, sans-serif';
+    const wpx = ctx.measureText(label).width + 16;
+    const y0 = s.y - 60 + bob;
+    ctx.globalAlpha = (!carriedHere && full) ? 0.5 : 1;
+    ctx.fillStyle = carriedHere ? 'rgba(198,236,168,0.97)' : 'rgba(255,248,231,0.96)';
+    roundRect(ctx, s.x - wpx / 2, y0, wpx, 24, 11); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(s.x - 5, y0 + 24); ctx.lineTo(s.x + 5, y0 + 24); ctx.lineTo(s.x, y0 + 31);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2e342b';
+    ctx.fillText(label, s.x, y0 + 13);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawEdgeArrows(now) {
+  const targets = [];
+  const carried = parcels.filter(p => p.state === 'carried');
+  for (const p of carried) targets.push({ x: p.to.x, y: p.to.y, label: p.receiver.who + p.item + ' 🪙' + parcelValue(p), col: '#dbf4c4' });
+  if (!carried.length) {
+    let bp = null, bd = Infinity;
+    for (const p of parcels) if (p.state === 'waiting') {
+      const d = dist2(duck.x, duck.y, p.from.x, p.from.y);
+      if (d < bd) { bd = d; bp = p; }
+    }
+    if (bp) targets.push({ x: bp.from.x, y: bp.from.y, label: bp.item + ' 🪙' + parcelValue(bp), col: '#fff8e7' });
+  }
+  const m = 26;
+  for (const tg of targets) {
+    const s = screenOf(tg.x, tg.y, 0);
+    if (s.x > m && s.x < W - m && s.y > m && s.y < H - m) continue;
+    const cx0 = W / 2, cy0 = H * 0.55;
+    const dx = s.x - cx0, dy = s.y - cy0;
+    const scale = Math.min(
+      Math.abs((dx > 0 ? W - m - cx0 : m - cx0) / (dx || 1e-6)),
+      Math.abs((dy > 0 ? H - m - 24 - cy0 : m + 44 - cy0) / (dy || 1e-6))
+    );
+    const px = cx0 + dx * scale, py = cy0 + dy * scale;
+    const ang = Math.atan2(dy, dx);
+    ctx.font = '700 12px ui-rounded, system-ui, sans-serif';
+    const wpx = ctx.measureText(tg.label).width + 16;
+    ctx.fillStyle = tg.col;
+    roundRect(ctx, px - wpx / 2, py - 12, wpx, 24, 12); ctx.fill();
+    ctx.fillStyle = '#2e342b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(tg.label, px, py + 1);
+    ctx.save();
+    ctx.translate(px + Math.cos(ang) * (wpx / 2 + 8), py + Math.sin(ang) * 14);
+    ctx.rotate(ang);
+    ctx.fillStyle = tg.col;
+    ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -5); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+}
+
+/* ============================== planning map ========================= */
+let mapMarks = [];   // hit targets rebuilt each frame the map is open
+function mapProj() {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const n of world.nodes) {
+    const px = projX(n.x, n.y), py = projY(n.x, n.y);
+    x0 = Math.min(x0, px); x1 = Math.max(x1, px);
+    y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+  }
+  const w = bigmap.width / DPR, h = bigmap.height / DPR;
+  const pad = 40;   // room for dock pins + badges near the edges
+  const base = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0));
+  const sc = base * mapZoom;
+  // center of the fitted map, then apply pan (in screen px)
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const ox = w / 2 - cx * sc + mapPanX;
+  const oy = h / 2 - cy * sc + mapPanY;
+  return (x, y) => ({ x: projX(x, y) * sc + ox, y: projY(x, y) * sc + oy, sc, base });
+}
+function clampMapPan() {
+  // keep the map from being dragged entirely off-screen
+  const w = bigmap.width / DPR, h = bigmap.height / DPR;
+  const lim = Math.max(w, h) * (mapZoom) * 0.6 + 40;
+  mapPanX = clamp(mapPanX, -lim, lim);
+  mapPanY = clamp(mapPanY, -lim, lim);
+}
+
+function renderMap(now) {
+  const t = now / 1000;
+  const w = bigmap.width / DPR, h = bigmap.height / DPR;
+  bctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  bctx.clearRect(0, 0, w, h);
+  const P = mapProj();
+  const sc = P(0, 0).sc;
+  mapMarks = [];
+
+  // canals
+  bctx.lineCap = 'round';
+  const strokeEdge = (e, color, width) => {
+    bctx.strokeStyle = color; bctx.lineWidth = width;
+    const a = P(e.a.x, e.a.y), b = P(e.b.x, e.b.y);
+    bctx.beginPath(); bctx.moveTo(a.x, a.y); bctx.lineTo(b.x, b.y); bctx.stroke();
+  };
+  for (const e of world.edges) strokeEdge(e, '#3e9e9b', (e.flowSpeed ? 8 : 5.5) * sc + 2);
+  for (const e of world.edges) if (e.flowSpeed) strokeEdge(e, '#26807d', 5.5 * sc + 1);
+  // flow chevrons
+  bctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (const e of world.edges) if (e.flowSpeed) {
+    const a = P(e.a.x, e.a.y), b = P(e.b.x, e.b.y);
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    const dx = (b.x - a.x) / L, dy = (b.y - a.y) / L;
+    const spacing = 26;
+    const phase = ((t * 26 * e.flowDir) % spacing + spacing) % spacing;
+    for (let d = phase; d < L; d += spacing) {
+      const cx0 = a.x + dx * d, cy0 = a.y + dy * d, s = e.flowDir;
+      bctx.beginPath();
+      bctx.moveTo(cx0 + dx * 4.5 * s, cy0 + dy * 4.5 * s);
+      bctx.lineTo(cx0 - dx * 2 * s - dy * 3.5, cy0 - dy * 2 * s + dx * 3.5);
+      bctx.lineTo(cx0 - dx * 2 * s + dy * 3.5, cy0 - dy * 2 * s - dx * 3.5);
+      bctx.closePath(); bctx.fill();
+    }
+  }
+
+  // active jobs, grouped so each dock knows what it's sending and receiving
+  const active = parcels.filter(p => p.state !== 'done');
+  const arc = (ax, ay, bx, by, col, wid, dash) => {
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    const nx = -(by - ay), ny = (bx - ax);
+    const nl = Math.hypot(nx, ny) || 1;
+    const bow = Math.min(40, Math.hypot(bx - ax, by - ay) * 0.18);
+    const cx = mx + nx / nl * bow, cy = my + ny / nl * bow;
+    bctx.strokeStyle = col; bctx.lineWidth = wid;
+    if (dash) { bctx.setLineDash(dash); bctx.lineDashOffset = -t * 16; }
+    bctx.beginPath(); bctx.moveTo(ax, ay); bctx.quadraticCurveTo(cx, cy, bx, by); bctx.stroke();
+    bctx.setLineDash([]);
+    return { cx, cy };
+  };
+
+  // dock pins: the resident critter's face, ringed in ITS OWN job's color.
+  // A sender also wears a small badge showing WHO they're sending to (the
+  // recipient's face), tinted the same color — so each critter has at most one badge.
+  const sel = selectedParcel && selectedParcel.state !== 'done' ? selectedParcel : null;
+  const R = 12 * mapZoom;                     // pin radius scales gently with zoom
+  const badgeR = 8 * mapZoom;
+  for (const d of world.docks) {
+    const p = P(d.hx, d.hy);
+    const myJob = active.find(j => j.from === d && j.state !== 'done');
+    const involvesSel = sel && (myJob === sel || sel.to === d);
+    const dim = sel && !involvesSel;
+    bctx.globalAlpha = dim ? 0.35 : 1;
+    // colored ring = this critter is sending; grey ring = only receiving
+    bctx.fillStyle = '#fff8e7';
+    bctx.strokeStyle = myJob ? myJob.color : 'rgba(46,52,43,0.3)';
+    bctx.lineWidth = (myJob ? 3 : 1.5) * Math.max(1, mapZoom * 0.8);
+    bctx.beginPath(); bctx.arc(p.x, p.y, R, 0, TAU); bctx.fill(); bctx.stroke();
+    bctx.font = `${Math.round(15 * mapZoom)}px "Noto Color Emoji", system-ui, sans-serif`;
+    bctx.textAlign = 'center'; bctx.textBaseline = 'middle';
+    bctx.fillText(d.animal.who, p.x, p.y + 1);
+
+    // recipient badge on the upper-right of the sender's pin
+    if (myJob) {
+      const bx = p.x + R * 0.82, by = p.y - R * 0.82;
+      bctx.fillStyle = myJob.color;
+      bctx.beginPath(); bctx.arc(bx, by, badgeR, 0, TAU); bctx.fill();
+      bctx.fillStyle = '#fff'; bctx.beginPath(); bctx.arc(bx, by, badgeR - 1.5, 0, TAU); bctx.fill();
+      bctx.font = `${Math.round(10 * mapZoom)}px "Noto Color Emoji", system-ui, sans-serif`;
+      bctx.fillText(myJob.receiver.who, bx, by + 0.5);
+    }
+    bctx.globalAlpha = 1;
+    mapMarks.push({ x: p.x, y: p.y, r: R + 6, dock: d });
+  }
+
+  // only the SELECTED job draws a route line, for precise planning
+  if (sel) {
+    const a = sel.state === 'carried' ? P(duck.x, duck.y) : P(sel.from.x, sel.from.y);
+    const b = P(sel.to.x, sel.to.y);
+    arc(a.x, a.y, b.x, b.y, sel.color, 3.5, [7, 5]);
+    // receiver highlight ring in the pair color
+    bctx.strokeStyle = sel.color; bctx.lineWidth = 3;
+    bctx.beginPath(); bctx.arc(b.x, b.y, (R + 4), 0, TAU); bctx.stroke();
+  }
+
+  // duck
+  const dp = P(duck.x, duck.y);
+  const dr = 5 * Math.max(1, mapZoom * 0.9);
+  bctx.fillStyle = '#fff'; bctx.strokeStyle = '#2e342b'; bctx.lineWidth = 1.5;
+  bctx.beginPath(); bctx.arc(dp.x, dp.y, dr, 0, TAU); bctx.fill(); bctx.stroke();
+  bctx.font = `${Math.round(13 * mapZoom)}px "Noto Color Emoji", system-ui, sans-serif`; bctx.textAlign = 'center'; bctx.textBaseline = 'middle';
+  bctx.fillText('🦆', dp.x, dp.y - dr - 8);
+}
+
+/* live corner minimap — same world, tiny; tap to open the full planner */
+function miniProj() {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const n of world.nodes) {
+    const px = projX(n.x, n.y), py = projY(n.x, n.y);
+    x0 = Math.min(x0, px); x1 = Math.max(x1, px);
+    y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+  }
+  const w = minicv.width / DPR, h = minicv.height / DPR;
+  const pad = 12;
+  const sc = Math.min((w - pad * 2) / (x1 - x0), (h - pad * 2) / (y1 - y0));
+  const ox = (w - (x1 - x0) * sc) / 2 - x0 * sc;
+  const oy = (h - (y1 - y0) * sc) / 2 - y0 * sc;
+  return (x, y) => ({ x: projX(x, y) * sc + ox, y: projY(x, y) * sc + oy, sc });
+}
+
+function renderMini(now) {
+  const t = now / 1000;
+  const w = minicv.width / DPR, h = minicv.height / DPR;
+  mctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  mctx.clearRect(0, 0, w, h);
+  const P = miniProj();
+  const sc = P(0, 0).sc;
+  mctx.lineCap = 'round';
+  // canals
+  for (const e of world.edges) {
+    mctx.strokeStyle = e.flowSpeed ? '#2c8380' : '#3e9e9b';
+    mctx.lineWidth = (e.flowSpeed ? 4.5 : 3.2) * sc + 1.4;
+    const a = P(e.a.x, e.a.y), b = P(e.b.x, e.b.y);
+    mctx.beginPath(); mctx.moveTo(a.x, a.y); mctx.lineTo(b.x, b.y); mctx.stroke();
+  }
+  // a few moving chevrons so the current reads as alive
+  mctx.fillStyle = 'rgba(255,255,255,0.8)';
+  for (const e of world.edges) if (e.flowSpeed) {
+    const a = P(e.a.x, e.a.y), b = P(e.b.x, e.b.y);
+    const L = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const dx = (b.x - a.x) / L, dy = (b.y - a.y) / L, s = e.flowDir;
+    const spacing = 18;
+    const phase = ((t * 20 * s) % spacing + spacing) % spacing;
+    for (let d = phase; d < L; d += spacing) {
+      const cx = a.x + dx * d, cy = a.y + dy * d;
+      mctx.beginPath();
+      mctx.moveTo(cx + dx * 3 * s, cy + dy * 3 * s);
+      mctx.lineTo(cx - dx * 1.5 * s - dy * 2.4, cy - dy * 1.5 * s + dx * 2.4);
+      mctx.lineTo(cx - dx * 1.5 * s + dy * 2.4, cy - dy * 1.5 * s - dx * 2.4);
+      mctx.closePath(); mctx.fill();
+    }
+  }
+  // dock dots: sender jobs colored, pure-receiver docks pale
+  const active = parcels.filter(p => p.state !== 'done');
+  for (const d of world.docks) {
+    const p = P(d.hx, d.hy);
+    const myJob = active.find(j => j.from === d && j.state !== 'done');
+    mctx.fillStyle = myJob ? myJob.color : 'rgba(255,248,231,0.85)';
+    mctx.strokeStyle = 'rgba(46,52,43,0.35)'; mctx.lineWidth = 1;
+    mctx.beginPath(); mctx.arc(p.x, p.y, myJob ? 3.4 : 2.4, 0, TAU); mctx.fill(); mctx.stroke();
+  }
+  // duck
+  const dp = P(duck.x, duck.y);
+  mctx.fillStyle = '#ffd166'; mctx.strokeStyle = '#2e342b'; mctx.lineWidth = 1.4;
+  mctx.beginPath(); mctx.arc(dp.x, dp.y, 3.6, 0, TAU); mctx.fill(); mctx.stroke();
+}
+
+function mapTap(x, y) {
+  let best = null, bd = Infinity;
+  for (const m of mapMarks) {
+    const rr = (m.r || 22);
+    const d = dist2(x, y, m.x, m.y);
+    if (d < rr * rr && d < bd) { bd = d; best = m; }
+  }
+  if (!best) { selectedParcel = null; updateMapSub(); return; }
+  // prefer a job this dock is sending; else one it's receiving
+  const sending = parcels.find(p => p.from === best.dock && p.state === 'waiting');
+  const receiving = parcels.find(p => p.to === best.dock && p.state !== 'done');
+  const job = sending || receiving || null;
+  selectedParcel = (selectedParcel === job) ? null : job;
+  updateMapSub();
+}
+
+function updateMapSub() {
+  const sub = document.getElementById('mapsub');
+  if (!sub) return;
+  const p = selectedParcel;
+  if (p && p.state !== 'done') {
+    sub.innerHTML = `${p.sender.who} ${p.sender.name} sends ${p.item} to ${p.receiver.who} ${p.receiver.name} · 🪙${parcelValue(p)}`;
+  } else {
+    sub.textContent = 'tap a critter to see who they’re sending to';
+  }
+}
+
+/* ============================== HUD ================================== */
+const moneyEl = document.getElementById('moneyval');
+const pkgEl = document.getElementById('pkgval');
+function renderHUD() {
+  if (!hudDirty) return;
+  hudDirty = false;
+  moneyEl.textContent = money;
+  pkgEl.textContent = parcelsLeft();
+}
+
+/* ============================== main loop ============================ */
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  if (started && !paused) update(dt, now);
+  if (started) render(now);
+  const mapOpen = mapview.classList.contains('open');
+  if (mapOpen && started) renderMap(now);
+  const mm = document.getElementById('minimap');
+  if (started && !mapOpen) { mm.style.display = 'block'; renderMini(now); }
+  else mm.style.display = 'none';
+  renderHUD();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
