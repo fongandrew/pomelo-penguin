@@ -1,0 +1,139 @@
+import { expect, test } from '@playwright/test';
+
+/**
+ * Gameplay smoke: drive a full shift through the window.__game debug hook
+ * (teleport + deterministic ticks — no real-time steering), exercising the
+ * planning map, pickups/deliveries, the shift summary, and the touch
+ * virtual-stick state.
+ */
+
+/** @param {import('@playwright/test').Page} page */
+async function boot(page) {
+	/** @type {string[]} */
+	const consoleErrors = [];
+	page.on('console', (msg) => {
+		if (msg.type() === 'error') consoleErrors.push(msg.text());
+	});
+	page.on('pageerror', (err) => consoleErrors.push(`pageerror: ${err.message}`));
+	await page.goto('/duck-boat/');
+	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
+	return consoleErrors;
+}
+
+test('clocking in opens the planning map, sailing closes it', async ({ page }) => {
+	const consoleErrors = await boot(page);
+
+	// tap the intro to clock in → planning map opens, simulation paused
+	await page.locator('#intro').click();
+	await expect(page.locator('#mapview')).toBeVisible();
+	await expect(page.locator('#maptitle')).toContainText('Shift 1');
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.paused())).toBe(true);
+
+	// "Sail" resumes; the corner minimap replaces the big map
+	await page.locator('#resume').click();
+	await expect(page.locator('#mapview')).toBeHidden();
+	await expect(page.locator('#minimap')).toBeVisible();
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.paused())).toBe(
+		false,
+	);
+
+	// the M key reopens it
+	await page.keyboard.press('m');
+	await expect(page.locator('#mapview')).toBeVisible();
+
+	expect(consoleErrors).toEqual([]);
+});
+
+test('delivers every parcel and completes the shift', async ({ page }) => {
+	const consoleErrors = await boot(page);
+
+	await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		g.debug.begin();
+		g.debug.closeMap();
+	});
+
+	const before = await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		return { left: g.debug.parcelsLeft(), money: g.debug.money() };
+	});
+	expect(before.left).toBeGreaterThan(0);
+	expect(before.money).toBe(0);
+
+	// pick up one parcel, watch the carried count move
+	await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		const j = g.debug.jobs().find((/** @type {any} */ x) => x.state === 'waiting');
+		g.debug.teleport(j.from.x, j.from.y);
+		g.debug.tick();
+	});
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.carriedCount())).toBe(
+		1,
+	);
+
+	// ferry everything (one at a time keeps it under the 3-parcel limit)
+	const after = await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		for (const j of g.debug.jobs()) {
+			if (j.state === 'done') continue;
+			g.debug.teleport(j.from.x, j.from.y);
+			g.debug.tick();
+			g.debug.teleport(j.to.x, j.to.y);
+			g.debug.tick();
+		}
+		return { left: g.debug.parcelsLeft(), money: g.debug.money() };
+	});
+	expect(after.left).toBe(0);
+	expect(after.money).toBeGreaterThan(0);
+
+	// the summary card appears (700ms grace) and rolls the next shift
+	await expect(page.locator('#summary')).toBeVisible();
+	await expect(page.locator('#sumstats')).toContainText('Career total');
+	await page.locator('#nextshift').click();
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.shift())).toBe(2);
+	await expect(page.locator('#mapview')).toBeVisible();
+
+	expect(consoleErrors).toEqual([]);
+});
+
+test('map size buttons re-roll the shift at the new size', async ({ page }) => {
+	const consoleErrors = await boot(page);
+	await page.locator('#intro').click();
+
+	await page.locator('#size-small').click();
+	await expect(page.locator('#size-small')).toHaveClass(/on/);
+	const jobs = await page.evaluate(() => /** @type {any} */ (window).__game.debug.jobs());
+	// small worlds cap at baseJobs 6 + shift 1
+	expect(jobs.length).toBeLessThanOrEqual(7);
+
+	expect(consoleErrors).toEqual([]);
+});
+
+test('holding a pointer paddles and shows the virtual stick', async ({ page }) => {
+	const consoleErrors = await boot(page);
+	await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		g.debug.begin();
+		g.debug.closeMap();
+	});
+
+	await page.mouse.move(300, 400);
+	await page.mouse.down();
+	await page.mouse.move(360, 380, { steps: 4 });
+	const mid = await page.evaluate(() => {
+		const d = /** @type {any} */ (window).__game.state.duck;
+		return { paddling: d.paddling, ax: d.anchorX, ay: d.anchorY, tx: d.tx, ty: d.ty };
+	});
+	expect(mid.paddling).toBe(true);
+	expect(mid.ax).toBe(300);
+	expect(mid.ay).toBe(400);
+	expect(mid.tx).toBe(360);
+	expect(mid.ty).toBe(380);
+
+	await page.mouse.up();
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.state.duck.paddling)).toBe(
+		false,
+	);
+
+	expect(consoleErrors).toEqual([]);
+});
