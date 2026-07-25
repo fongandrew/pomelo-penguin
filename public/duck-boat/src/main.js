@@ -54,8 +54,10 @@ export function start() {
 		els.bigmap.height = mh * dpr;
 		els.bigmap.style.width = mw + 'px';
 		els.bigmap.style.height = mh + 'px';
-		const miniW = MINI,
-			miniH = Math.round(MINI * 0.82);
+		// narrow phones give the minimap less of the top row so the HUD chip,
+		// which shares it, keeps its readable size
+		const miniW = Math.min(MINI, Math.round(w * 0.3)),
+			miniH = Math.round(miniW * 0.82);
 		els.minicanvas.width = miniW * dpr;
 		els.minicanvas.height = miniH * dpr;
 		els.minicanvas.style.width = miniW + 'px';

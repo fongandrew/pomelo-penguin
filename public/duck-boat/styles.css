@@ -44,23 +44,20 @@ canvas#game {
 #hud {
 	top: 12px;
 	left: 12px;
-	font-size: 17px;
-	/* letter-spaced emoji create soft break opportunities; the chip is a
-	   single-line readout */
+	/* The chip is a single-line readout that has to share the top row with the
+	   corner minimap, so it scales down on narrow phones (the minimap shrinks
+	   with the viewport too — see resize() in main.js). */
+	font-size: clamp(13px, 4.1vw, 17px);
+	padding: 8px clamp(9px, 2.8vw, 14px);
 	white-space: nowrap;
 }
 #hud .sep {
 	opacity: 0.35;
-	margin: 0 9px;
+	margin: 0 clamp(4px, 1.7vw, 9px);
 }
 #carried {
-	/* the hold is a count on its own second-row chip, not a list inside #hud:
-	   there's no carry limit, so a list would grow along the top of the screen
-	   and slide under the corner minimap on a narrow phone */
-	top: 52px;
-	left: 12px;
-	font-size: 16px;
-	padding: 6px 12px;
+	/* the hold is a 🎒 count, never a list of item icons — with no carry limit
+	   a list would grow along the top and slide under the minimap */
 	white-space: nowrap;
 }
 #resume:focus-visible,

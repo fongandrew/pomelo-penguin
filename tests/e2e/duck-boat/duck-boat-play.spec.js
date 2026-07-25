@@ -90,12 +90,23 @@ test('delivers every parcel and completes the shift', async ({ page }) => {
 	await expect(page.locator('#carried')).toBeVisible();
 	await expect(page.locator('#carriedval')).toHaveText('1');
 
-	// no carry limit: keep loading up without delivering anything
+	// no carry limit: keep loading up without delivering anything. Each hop
+	// skips pickup docks that double as a destination for something already
+	// aboard, so the run can't drop a parcel off by accident.
 	const loaded = await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
-		for (const j of g.debug.jobs()) {
-			if (j.state !== 'waiting' || g.debug.carriedCount() >= 5) continue;
-			g.debug.teleport(j.from.x, j.from.y);
+		/** @type {(a: any, b: any) => boolean} */
+		const clear = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) > 90;
+		for (let guard = 0; guard < 30 && g.debug.carriedCount() < 5; guard++) {
+			const jobs = g.debug.jobs();
+			const aboard = jobs.filter((/** @type {any} */ j) => j.state === 'carried');
+			const next = jobs.find(
+				(/** @type {any} */ j) =>
+					j.state === 'waiting' &&
+					aboard.every((/** @type {any} */ c) => clear(c.to, j.from)),
+			);
+			if (!next) break;
+			g.debug.teleport(next.from.x, next.from.y);
 			g.debug.tick();
 		}
 		return g.debug.carriedCount();

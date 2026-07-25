@@ -8,7 +8,7 @@ export const G = 150;
 /** Canal half-width in world units. */
 export const CANAL_HW = 26;
 
-/** Corner minimap width in CSS px. */
+/** Corner minimap width in CSS px (an upper bound — it shrinks on narrow viewports). */
 export const MINI = 118;
 
 /**
