@@ -243,9 +243,8 @@ export function update(state, dt, now, audio) {
 
 	/* pickups & deliveries */
 	const R = 40;
-	const carriedCount = state.parcels.filter((p) => p.state === 'carried').length;
 	for (const p of state.parcels) {
-		if (p.state === 'waiting' && carriedCount < 3) {
+		if (p.state === 'waiting') {
 			if (dist2(duck.x, duck.y, p.from.x, p.from.y) < R * R) {
 				p.state = 'carried';
 				state.floaters.push({

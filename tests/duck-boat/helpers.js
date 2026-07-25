@@ -37,7 +37,7 @@ export function fakeEls() {
 			minimap: fakeEl(),
 			moneyval: fakeEl(),
 			pkgval: fakeEl(),
-			carriedsep: fakeEl(),
+			carried: fakeEl(),
 			carriedval: fakeEl(),
 			mapview: fakeEl(),
 			maptitle: fakeEl(),

@@ -53,12 +53,15 @@ canvas#game {
 	opacity: 0.35;
 	margin: 0 9px;
 }
-#carriedval {
-	/* emoji glyphs fill their whole advance, so the letter-space IS the gap —
-	   match the ~10px rhythm of the other chip items; the negative margin
-	   cancels the trailing letter-space before the chip padding */
-	letter-spacing: 0.55em;
-	margin-right: -0.55em;
+#carried {
+	/* the hold is a count on its own second-row chip, not a list inside #hud:
+	   there's no carry limit, so a list would grow along the top of the screen
+	   and slide under the corner minimap on a narrow phone */
+	top: 52px;
+	left: 12px;
+	font-size: 16px;
+	padding: 6px 12px;
+	white-space: nowrap;
 }
 #resume:focus-visible,
 #nextshift:focus-visible {

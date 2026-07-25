@@ -41,6 +41,22 @@ test('clocking in opens the planning map, sailing closes it', async ({ page }) =
 	await page.keyboard.press('m');
 	await expect(page.locator('#mapview')).toBeVisible();
 
+	// the map itself keeps its taps...
+	await page.locator('#bigmap').click();
+	await expect(page.locator('#mapview')).toBeVisible();
+	// ...and so do the size buttons
+	await page.locator('#size-medium').click();
+	await expect(page.locator('#mapview')).toBeVisible();
+	// but tapping outside it — backdrop or the title chip — sails
+	await page.locator('#maptitle').click();
+	await expect(page.locator('#mapview')).toBeHidden();
+	await page.keyboard.press('m');
+	await page.locator('#mapview').click({ position: { x: 4, y: 4 } });
+	await expect(page.locator('#mapview')).toBeHidden();
+	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.paused())).toBe(
+		false,
+	);
+
 	expect(consoleErrors).toEqual([]);
 });
 
@@ -70,10 +86,24 @@ test('delivers every parcel and completes the shift', async ({ page }) => {
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.debug.carriedCount())).toBe(
 		1,
 	);
-	// the carried item shows in the HUD chip (not floating over the duck)
-	await expect(page.locator('#carriedval')).not.toBeEmpty();
+	// the hold shows as a 🎒 count in the HUD chip (not floating over the duck)
+	await expect(page.locator('#carried')).toBeVisible();
+	await expect(page.locator('#carriedval')).toHaveText('1');
 
-	// ferry everything (one at a time keeps it under the 3-parcel limit)
+	// no carry limit: keep loading up without delivering anything
+	const loaded = await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		for (const j of g.debug.jobs()) {
+			if (j.state !== 'waiting' || g.debug.carriedCount() >= 5) continue;
+			g.debug.teleport(j.from.x, j.from.y);
+			g.debug.tick();
+		}
+		return g.debug.carriedCount();
+	});
+	expect(loaded).toBeGreaterThan(3); // more than the old 3-parcel cap
+	await expect(page.locator('#carriedval')).toHaveText(String(loaded));
+
+	// ferry everything
 	const after = await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
 		for (const j of g.debug.jobs()) {

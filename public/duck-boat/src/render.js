@@ -301,7 +301,6 @@ function drawMarkers(ctx, state, t) {
 			/** @type {Parcel[]} */ (byDock.get(p.to)).push(p);
 		}
 	}
-	const full = state.parcels.filter((p) => p.state === 'carried').length >= 3;
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 	for (const [dock, list] of byDock) {
@@ -310,20 +309,17 @@ function drawMarkers(ctx, state, t) {
 		const s = screenOf(state, dock.hx, dock.hy);
 		const bob = Math.sin(t * 3 + dock.hx) * 2.5;
 		// a drop-off shows the receiver waiting for their gift; a pickup shows the gift on offer
-		const label = carriedHere
-			? list
-					.filter((p) => p.state === 'carried')
-					.slice(0, 3)
-					.map((p) => p.item)
-					.join('') + '📥'
-			: list
-					.slice(0, 3)
-					.map((p) => p.item)
-					.join('') + (list.length > 3 ? '…' : '');
+		const items = carriedHere ? list.filter((p) => p.state === 'carried') : list;
+		const label =
+			items
+				.slice(0, 3)
+				.map((p) => p.item)
+				.join('') +
+			(items.length > 3 ? '…' : '') +
+			(carriedHere ? '📥' : '');
 		ctx.font = '600 15px "Noto Color Emoji", ui-rounded, system-ui, sans-serif';
 		const wpx = ctx.measureText(label).width + 16;
 		const y0 = s.y - 60 + bob;
-		ctx.globalAlpha = !carriedHere && full ? 0.5 : 1;
 		ctx.fillStyle = carriedHere ? 'rgba(198,236,168,0.97)' : 'rgba(255,248,231,0.96)';
 		roundRect(ctx, s.x - wpx / 2, y0, wpx, 24, 11);
 		ctx.fill();
@@ -335,7 +331,6 @@ function drawMarkers(ctx, state, t) {
 		ctx.fill();
 		ctx.fillStyle = '#2e342b';
 		ctx.fillText(label, s.x, y0 + 13);
-		ctx.globalAlpha = 1;
 	}
 }
 

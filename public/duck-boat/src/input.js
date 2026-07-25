@@ -78,6 +78,15 @@ export function attachInput(state, audio) {
 		if (state.started) toggleMap(state);
 	});
 	on(els.resume, 'click', () => closeMap(state));
+	/* Tapping outside the map sails, same as the ▶ Sail button. On a small
+	   phone the dimmed border is a thin target, so the title/legend chips —
+	   which do nothing else — dismiss as well; only the map itself and the
+	   real controls keep their taps. (A drag off the canvas retargets its
+	   click to #bigmap, so panning never closes the map.) */
+	on(els.mapview, 'click', (/** @type {MouseEvent} */ ev) => {
+		const t = /** @type {Element | null} */ (ev.target);
+		if (!t?.closest('#bigmap, #sizerow, button')) closeMap(state);
+	});
 	on(els.regen, 'click', () => newShift(state, true));
 	for (const key of /** @type {import('./constants.js').MapSize[]} */ (Object.keys(SIZES))) {
 		const btn = document.getElementById('size-' + key);

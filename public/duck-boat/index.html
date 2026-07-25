@@ -21,11 +21,9 @@
 	<body>
 		<canvas id="game"></canvas>
 		<div class="chip" id="hud">
-			🪙 <span id="moneyval">0</span><span class="sep">·</span>📦
-			<span id="pkgval">0</span><span class="sep" id="carriedsep" style="display: none"
-				>·</span
-			><span id="carriedval"></span>
+			🪙 <span id="moneyval">0</span><span class="sep">·</span>📦 <span id="pkgval">0</span>
 		</div>
+		<div class="chip" id="carried" style="display: none">🎒 <span id="carriedval">0</span></div>
 		<div id="minimap">
 			<canvas id="minicanvas"></canvas><span id="minihint">tap to expand</span>
 		</div>
@@ -68,8 +66,8 @@
 				<p><b>Hold</b> anywhere to paddle toward your finger. Release to glide.</p>
 				<p>
 					Every critter on the canal wants to send a little gift to a friend.
-					Ferry each one to finish your shift — carry up to <b>three</b> at once, and
-					hurry, since tips shrink while they wait.
+					Ferry each one to finish your shift — load up your 🎒 with as
+					<b>many as you like</b>, and hurry, since tips shrink while they wait.
 				</p>
 				<p>
 					Ride the ▸▸ <b>currents</b> like highways to get around fast. Open the 🗺️ map

@@ -95,16 +95,16 @@ describe('pickups and deliveries', () => {
 		expect(state.hudDirty).toBe(true);
 	});
 
-	it('carries at most three parcels', () => {
+	it('has no carry limit — the hold takes every parcel at the dock', () => {
 		const state = blankState();
 		state.world = tinyWorld();
 		state.parcels = [job(state.world), job(state.world), job(state.world), job(state.world)];
 		state.duck.x = 50;
 		state.duck.y = 9;
+		// one pickup per step (the loop breaks after each), so four steps for four parcels
 		for (let i = 0; i < 4; i++) update(state, 0.016, 1000 + i, silentAudio());
-		const carried = state.parcels.filter((p) => p.state === 'carried').length;
-		expect(carried).toBe(3);
-		expect(state.parcels.filter((p) => p.state === 'waiting').length).toBe(1);
+		expect(state.parcels.filter((p) => p.state === 'carried').length).toBe(4);
+		expect(state.parcels.filter((p) => p.state === 'waiting').length).toBe(0);
 	});
 
 	it('pays base + tip on delivery and combos quick follow-ups', () => {

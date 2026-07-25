@@ -33,7 +33,7 @@ export function findEls() {
 		minimap: get('minimap'),
 		moneyval: get('moneyval'),
 		pkgval: get('pkgval'),
-		carriedsep: get('carriedsep'),
+		carried: get('carried'),
 		carriedval: get('carriedval'),
 		mapview: get('mapview'),
 		maptitle: get('maptitle'),
@@ -121,8 +121,9 @@ export function showSummary(state) {
 }
 
 /**
- * Sync the money/parcel HUD chips (cheap dirty-flag gate). Carried parcels
- * show as their item icons (the carry limit is 3, so never more than three).
+ * Sync the money/parcel HUD chips (cheap dirty-flag gate). The hold is a
+ * single 🎒 count rather than one icon per parcel — there's no carry limit, so
+ * a list would grow without bound and run under the corner minimap on a phone.
  *
  * @param {State} state
  */
@@ -131,10 +132,7 @@ export function renderHUD(state) {
 	state.hudDirty = false;
 	state.els.moneyval.textContent = String(state.money);
 	state.els.pkgval.textContent = String(parcelsLeft(state));
-	const carried = state.parcels.filter((p) => p.state === 'carried');
-	state.els.carriedval.textContent = carried
-		.slice(0, 3)
-		.map((p) => p.item)
-		.join('');
-	state.els.carriedsep.style.display = carried.length ? '' : 'none';
+	const carried = state.parcels.filter((p) => p.state === 'carried').length;
+	state.els.carriedval.textContent = String(carried);
+	state.els.carried.style.display = carried ? '' : 'none';
 }
