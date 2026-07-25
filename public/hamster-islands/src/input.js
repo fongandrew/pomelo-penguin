@@ -7,7 +7,7 @@
  * on the state.
  */
 
-import { AIM_MAX_DRAG, AIM_MIN_DRAG, H, W, WATER_Y, ZOOM_MAX, ZOOM_MIN } from './constants.js';
+import { AIM_MAX_DRAG, AIM_MIN_DRAG, WATER_Y, ZOOM_MAX, ZOOM_MIN } from './constants.js';
 import {
 	clampCamX,
 	clampCamY,
@@ -34,6 +34,9 @@ import { matter } from './matter.js';
  * @property {HTMLElement | null} jright
  * @property {HTMLElement | null} restartBtn
  * @property {HTMLElement | null} mapBtn
+ * @property {HTMLElement | null} helpBtn
+ * @property {HTMLElement | null} helpCloseBtn
+ * @property {HTMLElement | null} hint
  * @property {HTMLElement | null} nextBtn
  * @property {HTMLElement | null} againBtn
  * @property {HTMLElement | null} oceansBtn
@@ -51,8 +54,8 @@ export function toWorld(state, canvas, cx, cy) {
 	const r = canvas.getBoundingClientRect();
 	const { cam } = state;
 	return {
-		x: ((cx - r.left) / r.width) * (W / cam.z) + cam.x,
-		y: ((cy - r.top) / r.height) * (H / cam.z) + cam.y,
+		x: ((cx - r.left) / r.width) * (state.view.w / cam.z) + cam.x,
+		y: ((cy - r.top) / r.height) * (state.view.h / cam.z) + cam.y,
 	};
 }
 
@@ -253,8 +256,8 @@ export function attachInput(deps) {
 		const z = pinch.z * (pinDist(a, b) / pinch.d);
 		const cam = state.cam;
 		cam.z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
-		cam.x = clampCamX(state, pinch.wx - ((m.x - r.left) / r.width) * (W / cam.z));
-		cam.y = clampCamY(state, pinch.wy - ((m.y - r.top) / r.height) * (H / cam.z));
+		cam.x = clampCamX(state, pinch.wx - ((m.x - r.left) / r.width) * (state.view.w / cam.z));
+		cam.y = clampCamY(state, pinch.wy - ((m.y - r.top) / r.height) * (state.view.h / cam.z));
 	}
 
 	/** @param {PointerEvent} e */
@@ -330,8 +333,8 @@ export function attachInput(deps) {
 			e.preventDefault();
 			const r = canvas.getBoundingClientRect();
 			const cam = state.cam;
-			const dx = ((e.clientX - state.pan.lastX) / r.width) * (W / cam.z);
-			const dy = ((e.clientY - state.pan.lastY) / r.height) * (H / cam.z);
+			const dx = ((e.clientX - state.pan.lastX) / r.width) * (state.view.w / cam.z);
+			const dy = ((e.clientY - state.pan.lastY) / r.height) * (state.view.h / cam.z);
 			cam.x = clampCamX(state, cam.x - dx);
 			cam.y = clampCamY(state, cam.y - dy);
 			state.pan.lastX = e.clientX;
@@ -363,14 +366,15 @@ export function attachInput(deps) {
 		if (act === 'charge' || act === 'aim') {
 			endCharge(state, effects);
 		} else if (act === 'tray') {
-			// A tap (no drag) drops the item at the center of the view.
+			// A tap (no drag) drops the item at the center of the view, always
+			// clear of the water so a tall (portrait) view can't dunk it.
 			if (trayMoved < 8 && trayKind && (state.inv[trayKind] ?? 0) > 0 && state.engine) {
 				const cam = state.cam;
 				spawnItem(
 					state.engine.world,
 					trayKind,
-					cam.x + (W / cam.z) * 0.5,
-					cam.y + (H / cam.z) * 0.32,
+					cam.x + (state.view.w / cam.z) * 0.5,
+					Math.min(cam.y + (state.view.h / cam.z) * 0.32, WATER_Y - 70),
 				);
 				state.inv[trayKind] = (state.inv[trayKind] ?? 0) - 1;
 				effects.updateTray(state);
@@ -411,8 +415,14 @@ export function attachInput(deps) {
 			const z = cam.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12);
 			cam.z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
 			cam.follow = false;
-			cam.x = clampCamX(state, w.x - ((e.clientX - r.left) / r.width) * (W / cam.z));
-			cam.y = clampCamY(state, w.y - ((e.clientY - r.top) / r.height) * (H / cam.z));
+			cam.x = clampCamX(
+				state,
+				w.x - ((e.clientX - r.left) / r.width) * (state.view.w / cam.z),
+			);
+			cam.y = clampCamY(
+				state,
+				w.y - ((e.clientY - r.top) / r.height) * (state.view.h / cam.z),
+			);
 			return;
 		}
 		const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -470,6 +480,12 @@ export function attachInput(deps) {
 		effects.showLevelSelect((i) => selectLevel(state, effects, i));
 	};
 	const onNext = () => selectLevel(state, effects, state.levelIndex + 1);
+	const onHelp = () => {
+		effects.hideHint();
+		effects.toggleHelp();
+	};
+	const onHelpClose = () => effects.hideHelp();
+	const onHintTap = () => effects.hideHint();
 	const onAgain = () => restartLevel(state, effects);
 
 	canvas.addEventListener('pointerdown', canvasDown);
@@ -487,6 +503,9 @@ export function attachInput(deps) {
 	deps.nextBtn?.addEventListener('click', onNext);
 	deps.againBtn?.addEventListener('click', onAgain);
 	deps.oceansBtn?.addEventListener('click', onMap);
+	deps.helpBtn?.addEventListener('click', onHelp);
+	deps.helpCloseBtn?.addEventListener('click', onHelpClose);
+	deps.hint?.addEventListener('click', onHintTap);
 
 	return () => {
 		canvas.removeEventListener('pointerdown', canvasDown);
@@ -504,5 +523,8 @@ export function attachInput(deps) {
 		deps.nextBtn?.removeEventListener('click', onNext);
 		deps.againBtn?.removeEventListener('click', onAgain);
 		deps.oceansBtn?.removeEventListener('click', onMap);
+		deps.helpBtn?.removeEventListener('click', onHelp);
+		deps.helpCloseBtn?.removeEventListener('click', onHelpClose);
+		deps.hint?.removeEventListener('click', onHintTap);
 	};
 }

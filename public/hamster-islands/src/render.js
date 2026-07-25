@@ -5,7 +5,7 @@
  * lift the sea, the rafts, and the shimmer line consistently.
  */
 
-import { H, W, WATER_Y } from './constants.js';
+import { H, WATER_Y } from './constants.js';
 import { matter } from './matter.js';
 import { waterYAt } from './physics.js';
 import { predict } from './predict.js';
@@ -25,11 +25,14 @@ export function draw(ctx, state) {
 	const cam = state.cam;
 	const level = state.level;
 	const t = state.timeMs;
-	const sx = (ctx.canvas.width / W) * cam.z;
-	const sy = (ctx.canvas.height / H) * cam.z;
+	const view = state.view;
+	const sx = (ctx.canvas.width / view.w) * cam.z;
+	const sy = (ctx.canvas.height / view.h) * cam.z;
 	ctx.setTransform(sx, 0, 0, sy, -cam.x * sx, -cam.y * sy);
-	const vw = W / cam.z;
-	const vh = H / cam.z;
+	const vw = view.w / cam.z;
+	const vh = view.h / cam.z;
+	// Sea/underwater fills must reach the bottom of whatever the view exposes.
+	const seaBottom = Math.max(H, cam.y + vh) + 10;
 	ctx.clearRect(cam.x - 2, cam.y - 2, vw + 4, vh + 4);
 
 	// Sky + sun.
@@ -43,7 +46,7 @@ export function draw(ctx, state) {
 	ctx.arc(cam.x + vw * 0.84, cam.y + vh * 0.14, 42 / cam.z, 0, TAU);
 	ctx.fill();
 
-	drawSea(ctx, state, cam.x - 10, cam.x + vw + 10);
+	drawSea(ctx, state, cam.x - 10, cam.x + vw + 10, seaBottom);
 
 	// Ambient: fish silhouettes under water / snow above it.
 	if (level.theme.ambient === 'snow') {
@@ -92,7 +95,7 @@ export function draw(ctx, state) {
 	drawCrabs(ctx, state);
 
 	// Submersion tint + surface shimmer, both following the wave surface.
-	drawWaterOverlay(ctx, state, cam.x - 10, cam.x + vw + 10);
+	drawWaterOverlay(ctx, state, cam.x - 10, cam.x + vw + 10, seaBottom);
 
 	drawFish(ctx, state);
 	drawPreview(ctx, state);
@@ -121,8 +124,9 @@ export function draw(ctx, state) {
  * @param {State} state
  * @param {number} x0
  * @param {number} x1
+ * @param {number} yb Bottom of the fill — the deepest point the view can show.
  */
-function drawSea(ctx, state, x0, x1) {
+function drawSea(ctx, state, x0, x1, yb) {
 	const { level, timeMs } = state;
 	const sg = ctx.createLinearGradient(0, WATER_Y - (level.waves?.height ?? 0), 0, H);
 	sg.addColorStop(0, level.theme.seaTop);
@@ -131,8 +135,8 @@ function drawSea(ctx, state, x0, x1) {
 	ctx.beginPath();
 	ctx.moveTo(x0, waterYAt(level, timeMs, x0));
 	for (let x = x0; x <= x1; x += 20) ctx.lineTo(x, waterYAt(level, timeMs, x));
-	ctx.lineTo(x1, H + 10);
-	ctx.lineTo(x0, H + 10);
+	ctx.lineTo(x1, yb);
+	ctx.lineTo(x0, yb);
 	ctx.closePath();
 	ctx.fill();
 }
@@ -144,15 +148,16 @@ function drawSea(ctx, state, x0, x1) {
  * @param {State} state
  * @param {number} x0
  * @param {number} x1
+ * @param {number} yb Bottom of the fill — the deepest point the view can show.
  */
-function drawWaterOverlay(ctx, state, x0, x1) {
+function drawWaterOverlay(ctx, state, x0, x1, yb) {
 	const { level, timeMs } = state;
 	ctx.fillStyle = 'rgba(70,170,205,.34)';
 	ctx.beginPath();
 	ctx.moveTo(x0, waterYAt(level, timeMs, x0));
 	for (let x = x0; x <= x1; x += 20) ctx.lineTo(x, waterYAt(level, timeMs, x));
-	ctx.lineTo(x1, H + 10);
-	ctx.lineTo(x0, H + 10);
+	ctx.lineTo(x1, yb);
+	ctx.lineTo(x0, yb);
 	ctx.closePath();
 	ctx.fill();
 

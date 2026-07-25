@@ -22,17 +22,17 @@
 		<div class="topbar">
 			<div class="title">Hamster Islands <small id="level-label">CHOOSE AN OCEAN</small></div>
 			<div class="topbtns">
+				<button class="btn icon" id="help-btn" aria-label="How to play">?</button>
 				<button class="btn" id="map-btn">Oceans</button>
 				<button class="btn" id="restart-btn">Restart</button>
 			</div>
 		</div>
 		<div class="stage">
 			<canvas id="game"></canvas>
-			<div class="hint" id="hint">
-				Tap an item to drop it in, then drag it into place · grab the hamster and drag to aim
-				a hop (or hold ‹ ›) · scroll or drag the water to look around · pinch or ctrl+scroll
-				to zoom · drag a placed item off-screen to take it back
-			</div>
+			<button class="hint gone" id="hint" type="button" aria-label="Hide this tip">
+				<span>Tap an item to drop it in · drag the hamster to aim a hop</span>
+				<span class="x" aria-hidden="true">✕</span>
+			</button>
 			<div class="toast" id="toast"></div>
 		</div>
 		<div class="bottombar">
@@ -50,6 +50,21 @@
 				<h2>🐹 Hamster Islands</h2>
 				<p>Help the hamster cross all five oceans, island by island!</p>
 				<div class="level-cards" id="level-cards"></div>
+			</div>
+		</div>
+
+		<div class="overlay" id="help-screen">
+			<div class="card">
+				<h2>How to play</h2>
+				<ul class="help-list">
+					<li><b>Build</b> — tap an item to drop it in, then drag it into place.</li>
+					<li><b>Hop</b> — grab the hamster and drag to aim, or hold ‹ ›.</li>
+					<li><b>Look around</b> — drag the water; pinch or ctrl+scroll to zoom.</li>
+					<li><b>Take it back</b> — drag a placed item off the screen.</li>
+				</ul>
+				<div class="cardbtns">
+					<button class="btn big" id="help-close">Got it</button>
+				</div>
 			</div>
 		</div>
 

@@ -21,6 +21,7 @@ import { LEVELS } from './levels.js';
  * @property {HTMLElement | null} toast
  * @property {HTMLElement | null} selectScreen
  * @property {HTMLElement | null} levelCards
+ * @property {HTMLElement | null} helpScreen
  * @property {HTMLElement | null} endScreen
  * @property {HTMLElement | null} endTitle
  * @property {HTMLElement | null} endSub
@@ -37,6 +38,7 @@ export function findUIElements() {
 		toast: $('toast'),
 		selectScreen: $('select-screen'),
 		levelCards: $('level-cards'),
+		helpScreen: $('help-screen'),
 		endScreen: $('end-screen'),
 		endTitle: $('end-title'),
 		endSub: $('end-sub'),
@@ -53,6 +55,8 @@ export function findUIElements() {
  * @property {(msg: string, ms?: number) => void} toast
  * @property {() => void} showHint
  * @property {() => void} hideHint
+ * @property {() => void} toggleHelp
+ * @property {() => void} hideHelp
  * @property {(btn: HTMLElement, c: number, cancel: boolean) => void} setChargeFill
  * @property {(onPick: (index: number) => void) => void} showLevelSelect
  * @property {(state: State) => void} showEndCard
@@ -75,6 +79,8 @@ export function createEffects(el) {
 	let toastTimer = null;
 	/** @type {ReturnType<typeof setTimeout> | null} */
 	let endTimer = null;
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let hintTimer = null;
 
 	/** @param {State} state */
 	function updateTray(state) {
@@ -118,10 +124,22 @@ export function createEffects(el) {
 			toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 		},
 		showHint() {
-			if (el.hint) el.hint.style.opacity = '1';
+			el.hint?.classList.remove('gone');
+			if (hintTimer) clearTimeout(hintTimer);
+			// One short nudge, then out of the way — the ? button brings back the
+			// full instructions whenever they're wanted.
+			hintTimer = setTimeout(() => el.hint?.classList.add('gone'), 9000);
 		},
 		hideHint() {
-			if (el.hint) el.hint.style.opacity = '0';
+			if (hintTimer) clearTimeout(hintTimer);
+			hintTimer = null;
+			el.hint?.classList.add('gone');
+		},
+		toggleHelp() {
+			el.helpScreen?.classList.toggle('show');
+		},
+		hideHelp() {
+			el.helpScreen?.classList.remove('show');
 		},
 		setChargeFill(btn, c, cancel) {
 			const fill = /** @type {HTMLElement | null} */ (btn.querySelector('.fill'));
@@ -144,6 +162,7 @@ export function createEffects(el) {
 			if (endTimer) clearTimeout(endTimer);
 			endTimer = null;
 			el.endScreen?.classList.remove('show');
+			el.helpScreen?.classList.remove('show');
 			el.selectScreen?.classList.add('show');
 		},
 		showEndCard(state) {
@@ -160,6 +179,7 @@ export function createEffects(el) {
 			endTimer = null;
 			el.selectScreen?.classList.remove('show');
 			el.endScreen?.classList.remove('show');
+			el.helpScreen?.classList.remove('show');
 		},
 		play(name) {
 			audio.play(name);

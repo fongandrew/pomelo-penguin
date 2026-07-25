@@ -29,6 +29,8 @@ export function stubEffects(overrides = {}) {
 		toast: vi.fn(),
 		showHint: vi.fn(),
 		hideHint: vi.fn(),
+		toggleHelp: vi.fn(),
+		hideHelp: vi.fn(),
 		setChargeFill: vi.fn(),
 		showLevelSelect: vi.fn(),
 		showEndCard: vi.fn(),

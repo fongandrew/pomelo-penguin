@@ -5,7 +5,7 @@
  * the hamster back on the last island he reached.
  */
 
-import { CHARGE_TIME, DROWN_DEPTH, INVULN_MS, JUMP_VX, JUMP_VY, W, WATER_Y } from './constants.js';
+import { CHARGE_TIME, DROWN_DEPTH, H, INVULN_MS, JUMP_VX, JUMP_VY, WATER_Y } from './constants.js';
 import {
 	applyCurrent,
 	applyWaveWash,
@@ -18,6 +18,7 @@ import {
 import { LEVELS } from './levels.js';
 import { matter } from './matter.js';
 import { applyBuoyancy, calibrateGravity, updateGround, waterYAt } from './physics.js';
+import { pinnedCamY } from './state.js';
 import { buildWorld, islandPerch } from './world.js';
 
 /** @typedef {import('./state.js').State} State */
@@ -44,7 +45,7 @@ export function grounded(state) {
  * @param {number} x
  */
 export function clampCamX(state, x) {
-	return Math.max(0, Math.min(state.level.worldW - W / state.cam.z, x));
+	return Math.max(0, Math.min(state.level.worldW - state.view.w / state.cam.z, x));
 }
 
 /**
@@ -52,7 +53,9 @@ export function clampCamX(state, x) {
  * @param {number} y
  */
 export function clampCamY(state, y) {
-	return Math.max(0, Math.min(600 - 600 / state.cam.z, y));
+	const pinned = pinnedCamY(state);
+	if (pinned !== null) return pinned;
+	return Math.max(0, Math.min(H - state.view.h / state.cam.z, y));
 }
 
 /**
@@ -239,10 +242,10 @@ export function update(state, dt, now, effects) {
 	// Camera follow.
 	const cam = state.cam;
 	if (cam.follow) {
-		const tgt = clampCamX(state, ham.position.x - (W / cam.z) * 0.42);
+		const tgt = clampCamX(state, ham.position.x - (state.view.w / cam.z) * 0.42);
 		cam.x += (tgt - cam.x) * Math.min(1, dt / 140);
 		if (cam.z > 1.02) {
-			const tgy = clampCamY(state, ham.position.y - (600 / cam.z) * 0.55);
+			const tgy = clampCamY(state, ham.position.y - (state.view.h / cam.z) * 0.55);
 			cam.y += (tgy - cam.y) * Math.min(1, dt / 140);
 		}
 	}

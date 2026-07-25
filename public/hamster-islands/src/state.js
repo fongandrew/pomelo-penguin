@@ -6,6 +6,7 @@
  * side effects go through the `Effects` object from ui.js.
  */
 
+import { H, W } from './constants.js';
 import { LEVELS } from './levels.js';
 
 /** @typedef {import('./matter.js').GameBody} GameBody */
@@ -97,6 +98,9 @@ import { LEVELS } from './levels.js';
  * @property {import('matter-js').Engine | null} engine
  * @property {GameBody | null} ham
  * @property {Cam} cam
+ * @property {{ w: number, h: number }} view Visible world window in world units at zoom 1. The
+ *   canvas fills its box and `resize()` widens/heightens this instead of letterboxing, so the
+ *   world scale stays "fit W×H" while odd viewports simply see more world. Never smaller than W×H.
  * @property {number} checkpoint Island index the hamster respawns on.
  * @property {number} invuln Ms of post-respawn hazard immunity left.
  * @property {Partial<Record<ItemKind, number>>} inv Tray counts.
@@ -122,6 +126,19 @@ import { LEVELS } from './levels.js';
  */
 
 /**
+ * Camera Y for a view with no vertical scroll room: a view taller than the
+ * world can't pan, so the world band is centred and the extra pixels split
+ * between sky and sea. Null when the view is short enough to scroll.
+ *
+ * @param {State} state
+ * @returns {number | null}
+ */
+export function pinnedCamY(state) {
+	const vh = state.view.h / state.cam.z;
+	return vh >= H ? (H - vh) / 2 : null;
+}
+
+/**
  * Fresh state for a given level index. World bodies are NOT built here —
  * call `buildWorld(state)` (world.js) after, so tests can inspect the plain
  * state without Matter.
@@ -138,6 +155,7 @@ export function createInitialState(levelIndex = 0) {
 		engine: null,
 		ham: null,
 		cam: { x: 0, y: 0, z: 1, follow: true },
+		view: { w: W, h: H },
 		checkpoint: 0,
 		invuln: 0,
 		inv: {},

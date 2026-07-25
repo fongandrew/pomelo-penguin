@@ -10,6 +10,7 @@ import {
 } from '../../public/hamster-islands/src/constants.js';
 import {
 	clampCamX,
+	clampCamY,
 	doJump,
 	endCharge,
 	fallbackIsland,
@@ -192,6 +193,22 @@ describe('camera clamp', () => {
 		const { state } = makeWorld(0);
 		expect(clampCamX(state, -500)).toBe(0);
 		expect(clampCamX(state, 1e9)).toBe(state.level.worldW - 1100);
+	});
+
+	it('follows the view window, not the fixed logical size', () => {
+		const { state } = makeWorld(0);
+		// A landscape phone widens the view: the right edge stops sooner so the
+		// camera can never show past the end of the world.
+		state.view = { w: 1600, h: 600 };
+		expect(clampCamX(state, 1e9)).toBe(state.level.worldW - 1600);
+		// A view taller than the world has no scroll room: it centres the band.
+		state.view = { w: 1100, h: 900 };
+		expect(clampCamY(state, 1e9)).toBe(-150);
+		expect(clampCamY(state, -50)).toBe(-150);
+		// A shorter view still scrolls within the world.
+		state.view = { w: 1100, h: 500 };
+		expect(clampCamY(state, 1e9)).toBe(100);
+		expect(clampCamY(state, -50)).toBe(0);
 	});
 });
 

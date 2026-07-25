@@ -7,6 +7,7 @@
 
 import { ISLAND_TOP_Y, WATER_Y } from './constants.js';
 import { matter } from './matter.js';
+import { pinnedCamY } from './state.js';
 
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./matter.js').GameBody} GameBody */
@@ -172,6 +173,7 @@ export function buildWorld(state) {
 	state.drag = null;
 	state.pan = null;
 	state.cam = { x: 0, y: 0, z: 1, follow: true };
+	state.cam.y = pinnedCamY(state) ?? 0;
 	state.particles = [];
 	state.sparkles = [];
 	makeAmbient(state);

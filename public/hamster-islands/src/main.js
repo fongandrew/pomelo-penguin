@@ -5,7 +5,7 @@
  */
 
 import { H, ISLAND_TOP_Y, W } from './constants.js';
-import { doJump, restartLevel, selectLevel, update } from './game.js';
+import { clampCamX, clampCamY, doJump, restartLevel, selectLevel, update } from './game.js';
 import { attachInput } from './input.js';
 import { spawnItem } from './items.js';
 import { LEVELS } from './levels.js';
@@ -36,21 +36,27 @@ export function start() {
 	const state = createInitialState(0);
 	const effects = createEffects(findUIElements());
 
+	/**
+	 * The canvas always fills the stage — no letterbox gutters. The world scale
+	 * stays "fit W×H" (so the hamster is the same size as it ever was), and any
+	 * leftover box simply reveals more world: extra canal on a wide landscape
+	 * phone, extra sea below on a tall one.
+	 */
 	function resize() {
 		const dpr = Math.min(window.devicePixelRatio || 1, 2);
 		const stage = gameCanvas.parentElement;
-		const aw = (stage ? stage.clientWidth : window.innerWidth) - 16;
-		const ah = (stage ? stage.clientHeight : window.innerHeight) - 8;
-		let dw = aw;
-		let dh = (aw * H) / W;
-		if (dh > ah) {
-			dh = ah;
-			dw = (ah * W) / H;
-		}
-		gameCanvas.style.width = `${dw}px`;
-		gameCanvas.style.height = `${dh}px`;
-		gameCanvas.width = Math.round(dw * dpr);
-		gameCanvas.height = Math.round(dh * dpr);
+		const cw = Math.max(1, stage ? stage.clientWidth : window.innerWidth);
+		const ch = Math.max(1, stage ? stage.clientHeight : window.innerHeight);
+		const scale = Math.min(cw / W, ch / H);
+		state.view.w = cw / scale;
+		state.view.h = ch / scale;
+		gameCanvas.style.width = `${cw}px`;
+		gameCanvas.style.height = `${ch}px`;
+		gameCanvas.width = Math.round(cw * dpr);
+		gameCanvas.height = Math.round(ch * dpr);
+		// A wider view can push the camera past the world edge.
+		state.cam.x = clampCamX(state, state.cam.x);
+		state.cam.y = clampCamY(state, state.cam.y);
 	}
 	resize();
 	window.addEventListener('resize', resize);
@@ -69,6 +75,9 @@ export function start() {
 		jright: document.getElementById('jright'),
 		restartBtn: document.getElementById('restart-btn'),
 		mapBtn: document.getElementById('map-btn'),
+		helpBtn: document.getElementById('help-btn'),
+		helpCloseBtn: document.getElementById('help-close'),
+		hint: document.getElementById('hint'),
 		nextBtn: document.getElementById('next-btn'),
 		againBtn: document.getElementById('again-btn'),
 		oceansBtn: document.getElementById('oceans-btn'),
