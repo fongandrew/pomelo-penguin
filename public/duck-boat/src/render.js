@@ -280,6 +280,63 @@ function waterBits(ctx, state) {
 	}
 }
 
+const BUBBLE_FONT = '600 15px "Noto Color Emoji", ui-rounded, system-ui, sans-serif';
+
+/**
+ * A pickup bubble: the gift this critter is mailing, an arrow, then the
+ * critter it's addressed to. The item is flavor; the recipient is the half
+ * you actually steer by, so it's drawn as the critter itself rather than
+ * named.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Parcel} job
+ * @param {number} cx Bubble center x.
+ * @param {number} bottom Bubble bottom y.
+ * @param {boolean} tail Draw the little pointer down at the critter.
+ * @returns {number} Height drawn, so bubbles can stack upward.
+ */
+function drawJobBubble(ctx, job, cx, bottom, tail) {
+	const iconR = 9,
+		pad = 8,
+		gap = 4,
+		h = 26;
+	ctx.font = BUBBLE_FONT;
+	const itemW = ctx.measureText(job.item).width;
+	const arrowW = ctx.measureText('→').width;
+	const w = pad * 2 + itemW + gap + arrowW + gap + iconR * 2;
+	const x = cx - w / 2,
+		y = bottom - h;
+	ctx.fillStyle = 'rgba(255,248,231,0.96)';
+	roundRect(ctx, x, y, w, h, 12);
+	ctx.fill();
+	if (tail) {
+		ctx.beginPath();
+		ctx.moveTo(cx - 5, bottom - 1);
+		ctx.lineTo(cx + 5, bottom - 1);
+		ctx.lineTo(cx, bottom + 6);
+		ctx.closePath();
+		ctx.fill();
+	}
+	const my = y + h / 2;
+	ctx.textAlign = 'left';
+	ctx.textBaseline = 'middle';
+	ctx.fillStyle = '#2e342b';
+	ctx.fillText(job.item, x + pad, my);
+	ctx.fillStyle = 'rgba(46,52,43,0.5)';
+	ctx.fillText('→', x + pad + itemW + gap, my);
+	const icx = x + pad + itemW + gap + arrowW + gap + iconR;
+	ctx.fillStyle = job.color;
+	ctx.beginPath();
+	ctx.arc(icx, my, iconR, 0, TAU);
+	ctx.fill();
+	ctx.fillStyle = '#fff';
+	ctx.beginPath();
+	ctx.arc(icx, my, iconR - 1.5, 0, TAU);
+	ctx.fill();
+	drawCritter(ctx, job.receiver.id, icx, my + iconR * 0.62, iconR / 15.5, 1, false);
+	return h;
+}
+
 /**
  * Speech-bubble markers over docks with waiting pickups or expected
  * deliveries.
@@ -301,36 +358,45 @@ function drawMarkers(ctx, state, t) {
 			/** @type {Parcel[]} */ (byDock.get(p.to)).push(p);
 		}
 	}
-	ctx.textAlign = 'center';
-	ctx.textBaseline = 'middle';
 	for (const [dock, list] of byDock) {
-		const carriedHere = list.some((p) => p.state === 'carried');
+		const carried = list.filter((p) => p.state === 'carried');
 		// float the bubble above the critter (who stands by the hut), not the water
 		const s = screenOf(state, dock.hx, dock.hy);
 		const bob = Math.sin(t * 3 + dock.hx) * 2.5;
-		// a drop-off shows the receiver waiting for their gift; a pickup shows the gift on offer
-		const items = carriedHere ? list.filter((p) => p.state === 'carried') : list;
-		const label =
-			items
-				.slice(0, 3)
-				.map((p) => p.item)
-				.join('') +
-			(items.length > 3 ? '…' : '') +
-			(carriedHere ? '📥' : '');
-		ctx.font = '600 15px "Noto Color Emoji", ui-rounded, system-ui, sans-serif';
-		const wpx = ctx.measureText(label).width + 16;
-		const y0 = s.y - 60 + bob;
-		ctx.fillStyle = carriedHere ? 'rgba(198,236,168,0.97)' : 'rgba(255,248,231,0.96)';
-		roundRect(ctx, s.x - wpx / 2, y0, wpx, 24, 11);
-		ctx.fill();
-		ctx.beginPath();
-		ctx.moveTo(s.x - 5, y0 + 24);
-		ctx.lineTo(s.x + 5, y0 + 24);
-		ctx.lineTo(s.x, y0 + 31);
-		ctx.closePath();
-		ctx.fill();
-		ctx.fillStyle = '#2e342b';
-		ctx.fillText(label, s.x, y0 + 13);
+		let bottom = s.y - 34 + bob;
+		if (carried.length) {
+			// a drop-off: this critter is the recipient, so just show what they're
+			// waiting on
+			const label =
+				carried
+					.slice(0, 3)
+					.map((p) => p.item)
+					.join('') +
+				(carried.length > 3 ? '…' : '') +
+				'📥';
+			ctx.font = BUBBLE_FONT;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			const wpx = ctx.measureText(label).width + 16;
+			const y0 = bottom - 24;
+			ctx.fillStyle = 'rgba(198,236,168,0.97)';
+			roundRect(ctx, s.x - wpx / 2, y0, wpx, 24, 11);
+			ctx.fill();
+			ctx.beginPath();
+			ctx.moveTo(s.x - 5, bottom);
+			ctx.lineTo(s.x + 5, bottom);
+			ctx.lineTo(s.x, bottom + 7);
+			ctx.closePath();
+			ctx.fill();
+			ctx.fillStyle = '#2e342b';
+			ctx.fillText(label, s.x, y0 + 13);
+			bottom = y0 - 3;
+		}
+		// a pickup: the gift on offer and who it's addressed to, one bubble per
+		// parcel (a busy critter can be mailing two)
+		for (const [i, job] of list.filter((p) => p.state === 'waiting').entries()) {
+			bottom -= drawJobBubble(ctx, job, s.x, bottom, i === 0 && !carried.length) + 3;
+		}
 	}
 }
 
