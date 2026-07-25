@@ -37,6 +37,7 @@ import { matter } from './matter.js';
  * @property {HTMLElement | null} helpBtn
  * @property {HTMLElement | null} helpCloseBtn
  * @property {HTMLElement | null} hint
+ * @property {HTMLElement | null} returnZone Bottom bar — dropping an item on it puts it back.
  * @property {HTMLElement | null} nextBtn
  * @property {HTMLElement | null} againBtn
  * @property {HTMLElement | null} oceansBtn
@@ -104,6 +105,21 @@ export function attachInput(deps) {
 	 */
 	function inCanvas(cx, cy) {
 		const r = canvas.getBoundingClientRect();
+		return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+	}
+
+	/**
+	 * Where a dragged item goes back in the backpack: off the canvas entirely,
+	 * or onto the controls floating over the water at the bottom.
+	 *
+	 * @param {number} cx
+	 * @param {number} cy
+	 */
+	function inReturnZone(cx, cy) {
+		if (!inCanvas(cx, cy)) return true;
+		const bar = deps.returnZone;
+		if (!bar) return false;
+		const r = bar.getBoundingClientRect();
 		return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
 	}
 
@@ -325,7 +341,7 @@ export function attachInput(deps) {
 			const w = toWorld(state, canvas, e.clientX, e.clientY);
 			d.tx = w.x - d.dx;
 			d.ty = w.y - d.dy;
-			d.offscreen = !inCanvas(e.clientX, e.clientY);
+			d.offscreen = inReturnZone(e.clientX, e.clientY);
 			if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) d.moved = true;
 			return;
 		}

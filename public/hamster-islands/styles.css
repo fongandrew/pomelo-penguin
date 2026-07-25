@@ -17,6 +17,10 @@ body {
 body {
 	display: flex;
 	flex-direction: column;
+	/* Containing block for the floating bottom bar. */
+	position: relative;
+	/* Height the bottom controls reserve — the toast clears it. */
+	--barh: 76px;
 }
 .topbar {
 	flex: 0 0 auto;
@@ -131,7 +135,7 @@ canvas {
 .toast {
 	position: absolute;
 	left: 50%;
-	bottom: 14px;
+	bottom: calc(var(--barh) + 10px);
 	transform: translateX(-50%) translateY(8px);
 	background: rgba(20, 45, 65, 0.92);
 	color: #fff;
@@ -153,13 +157,25 @@ canvas {
 	opacity: 1;
 	transform: translateX(-50%) translateY(0);
 }
+/* The controls float over the sea: the bottom of the world is open water, so
+   the canvas runs to the bottom edge and the bar rides on top of it. Only the
+   controls themselves take pointer events — taps between them reach the water. */
 .bottombar {
-	flex: 0 0 auto;
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 4;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px;
 	padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
+	pointer-events: none;
+}
+.tray,
+.jbtn {
+	pointer-events: auto;
 }
 .jbtn {
 	position: relative;
@@ -364,6 +380,9 @@ canvas {
 /* Landscape phones: the bars are the only thing between the play area and a
    full-height view, so shrink every bit of chrome. */
 @media (max-height: 500px) {
+	body {
+		--barh: 60px;
+	}
 	.topbar {
 		padding: calc(3px + env(safe-area-inset-top)) 10px 3px;
 	}

@@ -78,6 +78,7 @@ export function start() {
 		helpBtn: document.getElementById('help-btn'),
 		helpCloseBtn: document.getElementById('help-close'),
 		hint: document.getElementById('hint'),
+		returnZone: document.querySelector('.bottombar'),
 		nextBtn: document.getElementById('next-btn'),
 		againBtn: document.getElementById('again-btn'),
 		oceansBtn: document.getElementById('oceans-btn'),
