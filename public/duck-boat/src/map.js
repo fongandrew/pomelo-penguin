@@ -5,11 +5,96 @@
 
 import { drawCritter, drawDuckIcon } from './critters.js';
 import { updateMapSub } from './ui.js';
-import { clamp, dist2, projX, projY, TAU } from './util.js';
+import { clamp, dist2, projX, projY, roundRect, TAU } from './util.js';
 
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./state.js').World} World */
 /** @typedef {import('./state.js').Parcel} Parcel */
+
+/**
+ * Bubble metrics for a job at scale `s`. Sets `c.font` as a side effect, so
+ * the paint pass can measure the same way it draws.
+ *
+ * @param {CanvasRenderingContext2D} c
+ * @param {Parcel} job
+ * @param {number} s Scale factor (map zoom).
+ */
+function planBubbleBox(c, job, s) {
+	const iconR = 8 * s;
+	const fs = Math.round(13 * s);
+	const padX = 5 * s,
+		gap = 3 * s;
+	c.font = `600 ${fs}px "Noto Color Emoji", ui-rounded, system-ui, sans-serif`;
+	const itemW = c.measureText(job.item).width;
+	const arrowW = c.measureText('→').width;
+	return {
+		iconR,
+		padX,
+		gap,
+		itemW,
+		arrowW,
+		w: padX * 2 + itemW + gap + arrowW + gap + iconR * 2,
+		h: Math.max(iconR * 2, fs) + 5 * s,
+	};
+}
+
+/**
+ * A sender's plan bubble: the gift they're mailing, an arrow, then the critter
+ * it's addressed to. The item is flavor ("Bear sends honey"); the recipient is
+ * the half you actually plan a route around.
+ *
+ * @param {CanvasRenderingContext2D} c
+ * @param {Parcel} job
+ * @param {{ x: number, y: number, w: number, h: number }} box Placed rect.
+ * @param {{ x: number, y: number }} pin Where the sender sits, for the pointer.
+ * @param {number} s Scale factor (map zoom).
+ */
+function drawPlanBubble(c, job, box, pin, s) {
+	const m = planBubbleBox(c, job, s);
+	const { x, y, w, h } = box;
+	const cx = x + w / 2;
+	// a nudged-up bubble grows a leader line back to its critter; one still
+	// sitting on the pin just gets the usual speech tail
+	if (pin.y - (y + h) > 5 * s) {
+		c.strokeStyle = job.color;
+		c.lineWidth = Math.max(1, 1.4 * s);
+		c.beginPath();
+		c.moveTo(cx, y + h);
+		c.lineTo(pin.x, pin.y);
+		c.stroke();
+	}
+	c.fillStyle = 'rgba(255,248,231,0.97)';
+	c.strokeStyle = job.color;
+	c.lineWidth = Math.max(1.2, 1.6 * s);
+	roundRect(c, x, y, w, h, h / 2);
+	c.fill();
+	c.stroke();
+	c.beginPath();
+	c.moveTo(cx - 3.5 * s, y + h - 1);
+	c.lineTo(cx + 3.5 * s, y + h - 1);
+	c.lineTo(cx, y + h + 5 * s);
+	c.closePath();
+	c.fillStyle = 'rgba(255,248,231,0.97)';
+	c.fill();
+	const my = y + h / 2;
+	c.textAlign = 'left';
+	c.textBaseline = 'middle';
+	c.fillStyle = '#2e342b';
+	c.fillText(job.item, x + m.padX, my);
+	c.fillStyle = 'rgba(46,52,43,0.5)';
+	c.fillText('→', x + m.padX + m.itemW + m.gap, my);
+	// recipient: the critter itself, ringed in the pair color
+	const icx = x + m.padX + m.itemW + m.gap + m.arrowW + m.gap + m.iconR;
+	c.fillStyle = job.color;
+	c.beginPath();
+	c.arc(icx, my, m.iconR, 0, TAU);
+	c.fill();
+	c.fillStyle = '#fff';
+	c.beginPath();
+	c.arc(icx, my, m.iconR - 1.5, 0, TAU);
+	c.fill();
+	drawCritter(c, job.receiver.id, icx, my + m.iconR * 0.62, m.iconR / 15.5, 1, false);
+}
 
 /**
  * Build the world→bigmap projector for the current zoom/pan.
@@ -126,19 +211,24 @@ export function renderMap(bctx, state, now) {
 	const active = state.parcels.filter((p) => p.state !== 'done');
 
 	// dock pins: the resident critter (full-body, drawn), ringed in ITS OWN
-	// job's color. A sender also wears a small badge showing WHO they're
-	// sending to (the recipient critter), tinted the same color — so each
-	// critter has at most one badge.
+	// job's color.
 	const sel =
 		state.selectedParcel && state.selectedParcel.state !== 'done' ? state.selectedParcel : null;
 	const R = 12 * state.map.zoom; // pin radius scales gently with zoom
-	const badgeR = 8 * state.map.zoom;
+	/**
+	 * @param {import('./state.js').Dock} d
+	 * @returns {Parcel[]} What this critter is mailing out (usually one).
+	 */
+	const outgoing = (d) => active.filter((j) => j.from === d);
+	/**
+	 * @param {import('./state.js').Dock} d
+	 * @returns {boolean} Faded because another job is selected.
+	 */
+	const dimmed = (d) => !!sel && sel.to !== d && sel.from !== d;
 	for (const d of world.docks) {
 		const p = P(d.hx, d.hy);
-		const myJob = active.find((j) => j.from === d && j.state !== 'done');
-		const involvesSel = sel && (myJob === sel || sel.to === d);
-		const dim = sel && !involvesSel;
-		bctx.globalAlpha = dim ? 0.35 : 1;
+		const myJob = outgoing(d)[0];
+		bctx.globalAlpha = dimmed(d) ? 0.35 : 1;
 		// colored ring = this critter is sending; grey ring = only receiving
 		bctx.fillStyle = '#fff8e7';
 		bctx.strokeStyle = myJob ? myJob.color : 'rgba(46,52,43,0.3)';
@@ -148,23 +238,46 @@ export function renderMap(bctx, state, now) {
 		bctx.fill();
 		bctx.stroke();
 		drawCritter(bctx, d.animal.id, p.x, p.y + R * 0.68, R / 15.5, 1, false);
-
-		// recipient badge on the upper-right of the sender's pin
-		if (myJob) {
-			const bx = p.x + R * 0.82,
-				by = p.y - R * 0.82;
-			bctx.fillStyle = myJob.color;
-			bctx.beginPath();
-			bctx.arc(bx, by, badgeR, 0, TAU);
-			bctx.fill();
-			bctx.fillStyle = '#fff';
-			bctx.beginPath();
-			bctx.arc(bx, by, badgeR - 1.5, 0, TAU);
-			bctx.fill();
-			drawCritter(bctx, myJob.receiver.id, bx, by + badgeR * 0.62, badgeR / 15.5, 1, false);
-		}
 		bctx.globalAlpha = 1;
 		state.map.marks.push({ x: p.x, y: p.y, r: R + 6, dock: d });
+	}
+
+	/* ...then the plan bubbles, on top of every pin so none is buried under a
+	   neighbouring critter. Placement is a cheap greedy pass over a dozen-odd
+	   senders: each bubble wants to sit just above its own pin, and slides up
+	   past anything already placed that it would cover. Working bottom-up
+	   means the critters nearest the reader keep their natural spot. */
+	const zoom = state.map.zoom;
+	/** @type {{ job: Parcel, dock: import('./state.js').Dock, pin: { x: number, y: number }, x: number, y: number, w: number, h: number }[]} */
+	const bubbles = [];
+	const senders = world.docks
+		.filter((d) => outgoing(d).length)
+		.sort((a, b) => P(b.hx, b.hy).y - P(a.hx, a.hy).y);
+	for (const d of senders) {
+		const pin = P(d.hx, d.hy);
+		let bottom = pin.y - R - 5 * zoom;
+		for (const job of outgoing(d)) {
+			const { w: bw, h: bh } = planBubbleBox(bctx, job, zoom);
+			const x = pin.x - bw / 2;
+			let y = bottom - bh;
+			for (let guard = 0; guard < bubbles.length + 1; guard++) {
+				const hit = bubbles.find(
+					(o) => x < o.x + o.w && x + bw > o.x && y < o.y + o.h && y + bh > o.y,
+				);
+				if (!hit) break;
+				y = hit.y - bh - 3;
+			}
+			y = Math.max(2, y);
+			bubbles.push({ job, dock: d, pin, x, y, w: bw, h: bh });
+			bottom = y - 3;
+		}
+	}
+	for (const b of bubbles) {
+		// per job, not per critter: a two-parcel sender fades the bubble that
+		// isn't the selected one
+		bctx.globalAlpha = !sel || b.job === sel || sel.to === b.dock ? 1 : 0.35;
+		drawPlanBubble(bctx, b.job, b, b.pin, zoom);
+		bctx.globalAlpha = 1;
 	}
 
 	// only the SELECTED job draws a route line, for precise planning
@@ -329,10 +442,14 @@ export function mapTap(state, x, y) {
 		return;
 	}
 	const dock = best.dock;
-	// prefer a job this dock is sending; else one it's receiving
-	const sending = state.parcels.find((p) => p.from === dock && p.state === 'waiting');
-	const receiving = state.parcels.find((p) => p.to === dock && p.state !== 'done');
-	const job = sending || receiving || null;
-	state.selectedParcel = state.selectedParcel === job ? null : job;
+	// jobs this dock is sending first, then ones it's receiving; tapping again
+	// steps through them (a busy critter can be mailing two parcels) and off
+	// the end clears the selection
+	const jobs = [
+		...state.parcels.filter((p) => p.from === dock && p.state === 'waiting'),
+		...state.parcels.filter((p) => p.to === dock && p.state !== 'done'),
+	];
+	const at = state.selectedParcel ? jobs.indexOf(state.selectedParcel) : -1;
+	state.selectedParcel = at < 0 ? (jobs[0] ?? null) : (jobs[at + 1] ?? null);
 	updateMapSub(state);
 }

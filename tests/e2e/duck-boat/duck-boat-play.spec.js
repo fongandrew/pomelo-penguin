@@ -67,6 +67,9 @@ test('delivers every parcel and completes the shift', async ({ page }) => {
 		const g = /** @type {any} */ (window).__game;
 		g.debug.begin();
 		g.debug.closeMap();
+		// freeze the RAF simulation so only debug.tick() moves parcels — a dock
+		// can hold more than one, and idle frames would pick the rest up too
+		g.pause();
 	});
 
 	const before = await page.evaluate(() => {
@@ -114,14 +117,18 @@ test('delivers every parcel and completes the shift', async ({ page }) => {
 	expect(loaded).toBeGreaterThan(3); // more than the old 3-parcel cap
 	await expect(page.locator('#carriedval')).toHaveText(String(loaded));
 
-	// ferry everything
+	// ferry everything: run the current load down first, then fetch the next
+	// waiting parcel. A dock can be mailing more than one, so a fixed
+	// from→to pass per job would leave some behind.
 	const after = await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
-		for (const j of g.debug.jobs()) {
-			if (j.state === 'done') continue;
-			g.debug.teleport(j.from.x, j.from.y);
-			g.debug.tick();
-			g.debug.teleport(j.to.x, j.to.y);
+		for (let guard = 0; guard < 400 && g.debug.parcelsLeft() > 0; guard++) {
+			const jobs = g.debug.jobs();
+			const next =
+				jobs.find((/** @type {any} */ j) => j.state === 'carried')?.to ??
+				jobs.find((/** @type {any} */ j) => j.state === 'waiting')?.from;
+			if (!next) break;
+			g.debug.teleport(next.x, next.y);
 			g.debug.tick();
 		}
 		return { left: g.debug.parcelsLeft(), money: g.debug.money() };

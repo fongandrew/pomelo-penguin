@@ -6,21 +6,11 @@
 import { CANAL_HW, PAIR_COLORS, SIZES } from './constants.js';
 import { parcelsLeft, parcelValue } from './state.js';
 import { openMap, showSummary } from './ui.js';
-import {
-	clamp,
-	closestOnSeg,
-	dist2,
-	lerp,
-	pick,
-	projX,
-	projY,
-	shuffle,
-	TAU,
-	unproj,
-} from './util.js';
+import { clamp, closestOnSeg, dist2, lerp, projX, projY, shuffle, TAU, unproj } from './util.js';
 import { generateWorld, pathDist } from './world.js';
 
 /** @typedef {import('./state.js').State} State */
+/** @typedef {import('./state.js').Dock} Dock */
 /** @typedef {import('./state.js').Parcel} Parcel */
 /** @typedef {import('./state.js').Edge} Edge */
 /** @typedef {import('./audio.js').Audio} Audio */
@@ -52,14 +42,29 @@ export function newShift(state, sameShift) {
 	const world = generateWorld(state.shift, state.mapSize);
 	state.world = world;
 	state.parcels = [];
-	// one unique job per dock (the resident sends their gift somewhere), capped by shift
 	const N = Math.min(world.docks.length, SIZES[state.mapSize].baseJobs + state.shift);
-	const senders = shuffle(world.docks.slice()).slice(0, N);
-	let ci = 0;
-	for (const from of senders) {
-		let to = pick(world.docks);
-		let guard = 0;
-		while (to === from && guard++ < 20) to = pick(world.docks);
+	/* Not every critter should be both ends of a job. Only ~70% of the docks
+	   mail anything, and receivers are drawn from the non-senders first, so a
+	   shift has a few send-only and a few receive-only residents instead of one
+	   big round robin. A busy sender covers the shortfall with a second parcel
+	   (the dock markers and plan bubbles already stack). */
+	const shuffled = shuffle(world.docks.slice());
+	const senderCount = clamp(
+		Math.ceil(shuffled.length * 0.7),
+		1,
+		Math.max(1, shuffled.length - 1),
+	);
+	const senders = shuffled.slice(0, senderCount);
+	const receivers = shuffle(shuffled.slice(senderCount)).concat(shuffle(senders.slice()));
+	let ci = 0,
+		ri = 0;
+	for (let i = 0; i < N; i++) {
+		const from = /** @type {Dock} */ (senders[i % senderCount]);
+		// never mail to yourself — take the next receiver along
+		let to = /** @type {Dock} */ (receivers[ri++ % receivers.length]);
+		for (let guard = 0; to === from && guard < receivers.length; guard++) {
+			to = /** @type {Dock} */ (receivers[ri++ % receivers.length]);
+		}
 		const d = pathDist(world, from.edge.a.id, to.edge.a.id) + 60;
 		const base = 4 + Math.round(d / 55);
 		state.parcels.push({

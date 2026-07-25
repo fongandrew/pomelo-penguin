@@ -195,6 +195,26 @@ describe('newShift', () => {
 		expect(state.els.maptitle.textContent).toContain('Shift 1');
 	});
 
+	it('leaves some critters receive-only instead of everyone doing both', () => {
+		for (const size of /** @type {const} */ (['small', 'medium', 'large'])) {
+			const state = blankState();
+			state.mapSize = size;
+			newShift(state);
+			const docks = /** @type {World} */ (state.world).docks;
+			const senders = new Set(state.parcels.map((p) => p.from));
+			const receivers = new Set(state.parcels.map((p) => p.to));
+			// somebody only ever receives, and not every dock is mailing
+			expect(docks.some((d) => receivers.has(d) && !senders.has(d))).toBe(true);
+			expect(senders.size).toBeLessThan(docks.length);
+			// every parcel still starts somewhere real and goes somewhere else
+			for (const p of state.parcels) {
+				expect(docks).toContain(p.from);
+				expect(docks).toContain(p.to);
+				expect(p.from).not.toBe(p.to);
+			}
+		}
+	});
+
 	it('keeps running stats on a same-shift re-roll and resets them otherwise', () => {
 		const state = blankState();
 		state.stats.earned = 42;
