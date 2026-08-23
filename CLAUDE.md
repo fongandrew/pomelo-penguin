@@ -67,6 +67,9 @@ Each app lives in its own directory under `public/` so we can later split them i
     phases/                # phased breakdown — read this first when working on cheese-quest
     pocs/                  # working POCs (don't edit these — they're frozen reference)
   docs/multi-domain-refactor.md  # plan for splitting into per-domain Netlify sites
+  docs/multiplayer/              # plan for the shared multiplayer engine (not built yet)
+    plan.md                      # architecture, protocol, phases
+    cloudflare-setup.md          # Durable Objects / wrangler runbook
 ```
 
 Dev tooling lives at the repo root, **outside** `public/`. That keeps `node_modules/`, `tests/`, and configs out of the Netlify upload automatically — no `.netlifyignore` needed for them.
