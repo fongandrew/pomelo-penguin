@@ -8,6 +8,13 @@ Design context: [plan.md](plan.md).
 Commands assume repo root. Wrangler is the Cloudflare CLI; we add it as a
 devDependency rather than installing globally, so CI and local agree.
 
+> **You do not need any of this to start building.** `npx wrangler dev` runs the
+> real Workers runtime locally — SQLite-backed Durable Objects, hibernation
+> WebSockets, storage, alarms — with no login and no account. Verified, not
+> assumed. Everything through the racing game can be built and tested that way;
+> this runbook is the ~10-minute step before the first real deploy. See
+> [plan.md §9½](plan.md#9-what-actually-needs-a-cloudflare-account).
+
 ## 1. Account
 
 1. Sign up / sign in at <https://dash.cloudflare.com>. A personal account is
@@ -83,10 +90,21 @@ npm run dev:server        # wrangler dev --local  → http://localhost:8787
 npm run dev               # the static site       → http://localhost:3000
 ```
 
-`wrangler dev --local` runs the real Workers runtime (workerd) on your machine,
-including a local Durable Object with real SQLite storage — no network, no
-account usage. Hibernation *is* simulated locally, so hibernate/wake bugs show
-up here rather than in production.
+`wrangler dev` runs the real Workers runtime (workerd) on your machine,
+including a local Durable Object with real SQLite storage — **no login, no
+account, no network**. Confirmed working: `ctx.acceptWebSocket` with tags,
+`serializeAttachment`/`deserializeAttachment` round-tripping slot identity,
+multi-client broadcast, storage persisting across requests, and
+`setWebSocketAutoResponse('p' → 'o')` answering the keepalive without the app's
+`webSocketMessage` handler running at all.
+
+What local dev can't tell you is how eviction *times out* in production, so
+treat "survives a forced wake" as the local bar and re-check wake behavior after
+the first real deploy.
+
+Harmless noise on startup: wrangler logs an `Unable to fetch the Request.cf
+object` warning when it can't reach the network for a placeholder geo object. It
+does not affect anything.
 
 Playwright picks both up: `playwright.config.js`'s `webServer` accepts an array,
 so add the wrangler entry beside the existing `npm run dev` one. That's what

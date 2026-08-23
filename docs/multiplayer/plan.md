@@ -344,14 +344,15 @@ Each phase is separately shippable and testable, in the style of
 
 | #  | Phase                     | Milestone                                                                 |
 | -- | ------------------------- | ------------------------------------------------------------------------- |
-| 0  | Decisions + Cloudflare acct | Runbook §1–3 done; `wrangler whoami` works; plan questions in §10 answered |
+| 0  | Decisions                 | Plan questions in §10 answered; game named. **No Cloudflare account needed** |
 | 1  | Protocol + core           | `packages/netplay` encode/decode, slot assignment, event ordering, log truncation — all vitest, no network |
 | 2  | Node adapter              | `npm run dev:server:node`; two clients over real sockets in an integration test |
-| 3  | DO adapter                | `wrangler dev` locally, then deployed to `*.workers.dev`; hibernate/wake survives a room |
+| 3  | DO adapter                | Room survives hibernate/wake under local `wrangler dev` (no account). Deploy deferred to Phase 7½ |
 | 4  | Client SDK                | `NetClient` + owned buffers + contested events + `scripts/sync-netplay.js` with `--check` |
 | 5  | `net-lab` harness app     | A deliberately ugly `public/net-lab/` that exercises all three state categories; Playwright drives two browser contexts into one room |
 | 6  | Versioning plumbing       | `version.json`, `_headers`, prepare-sw exclusions, version-mismatch reload loop, SW activation gating |
 | 7  | The racing game           | First real product: own Netlify site, own icons/manifest/SW, own tests, www card |
+| 7½ | **Cloudflare account**    | The only step needing you: login, first deploy, register the workers.dev subdomain, paste the URL into `net/config.js` |
 | 8  | Ops                       | Room GC alarm, abuse caps, `wrangler tail`, `deploy:server`, CI gates |
 
 Phase 5 is the one to not skip. `net-lab` is where the ugly parts get found —
@@ -367,6 +368,37 @@ Test coverage per phase follows the existing conventions: vitest for anything
 pure (protocol round-trips, ordering, interpolation math, rollback), Playwright
 for anything that needs two real clients. **No canvas pixel diffs** — read state
 through `window.__game`, same as every other game here.
+
+## 9½. What actually needs a Cloudflare account
+
+Verified in this repo's container, not assumed: `npx wrangler dev` runs the real
+Workers runtime (workerd) locally with **no login and no account** — a
+SQLite-backed Durable Object, `ctx.acceptWebSocket` hibernation sockets, tags,
+`serializeAttachment`/`deserializeAttachment`, multi-client broadcast, storage
+that persists across requests, and `setWebSocketAutoResponse` answering a text
+keepalive without waking the app handler. All of it worked unauthenticated.
+
+So the account gates almost nothing. Split:
+
+**Buildable and testable with no account (Phases 0–7):** the whole protocol and
+client SDK, the Node adapter, the Durable Object itself, room lifecycle,
+sequencing, storage and alarms, the `net-lab` harness, two-real-browser
+Playwright tests, the versioning plumbing, and the racing game playable
+multiplayer across two local browser windows. CI runs all of it — `wrangler dev`
+needs no secret.
+
+**Needs the account (Phase 7½, ~10 minutes):** `wrangler login`, the first
+`wrangler deploy`, registering the workers.dev subdomain, and pasting the
+resulting origin into each game's `net/config.js`.
+
+**Only provable in production, whenever you get there:** real cellular latency,
+jitter and NAT behavior between two phones; how eviction actually times out
+under production hibernation rather than local simulation; the socket drop on
+deploy; and the cost model in §8 against real metering.
+
+Consequence for sequencing: don't front-load the account. Phase 0 is decisions
+only. Build to a locally-playable racing game first, then spend ten minutes on
+Cloudflare and ship it.
 
 ## 10. Open questions
 
