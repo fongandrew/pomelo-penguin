@@ -9,7 +9,15 @@ import globals from 'globals';
 
 export default [
 	{
-		ignores: ['node_modules/**', '.netlify/**', 'public/img/**', 'docs/**', 'public/**/vendor/**'],
+		ignores: [
+			'node_modules/**',
+			'.netlify/**',
+			'**/.wrangler/**',
+			'dist/**',
+			'public/img/**',
+			'docs/**',
+			'public/**/vendor/**',
+		],
 	},
 
 	eslint.configs.recommended,
