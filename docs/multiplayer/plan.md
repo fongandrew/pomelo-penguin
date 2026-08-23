@@ -374,10 +374,12 @@ through `window.__game`, same as every other game here.
    chick, bronto, monkey, froggy, hamster, duck). Suggestions: Turbo Turtles,
    Gecko Karts, Bunny Buggies. Needs a name before Phase 7 to claim the Netlify
    site and subdomain.
-2. **Where does `pomelopenguin.com` DNS live?** If it's on Netlify DNS, a
-   `play.pomelopenguin.com` Worker route means moving the zone to Cloudflare
-   (see runbook §5). Until then `*.workers.dev` works fine and needs no DNS
-   change. Recommendation: ship on workers.dev, decide later.
+2. ~~**Where does `pomelopenguin.com` DNS live?**~~ **Answered: Netlify, and it
+   stays there.** We ship the server on `*.workers.dev` — functionally identical
+   for our purposes, since WebSocket upgrades aren't CORS-gated. If a nicer
+   hostname is ever wanted, delegate `play.pomelopenguin.com` to Cloudflare as
+   its own zone via NS records at Netlify; the apex and the ten existing app
+   subdomains never move. See [runbook §5](cloudflare-setup.md#5-domain).
 3. **Free vs paid Cloudflare now.** Free covers the usage (§8). Paid is a $5/mo
    convenience buy for the custom domain and headroom.
 4. **Does the card game actually happen?** The "zero server changes for a new

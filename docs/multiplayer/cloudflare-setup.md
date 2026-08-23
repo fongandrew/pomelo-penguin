@@ -98,36 +98,52 @@ transport-agnostic.
 
 ## 5. Domain
 
-Two options; **start with (a)**.
+**`pomelopenguin.com` DNS is on Netlify, and it stays there.** Nothing in this
+project requires moving it. Ship on `workers.dev`; if the URL ever bothers you,
+delegate one subdomain — don't move the zone.
 
-**(a) `workers.dev` subdomain — no DNS changes, works today.**
+**(a) `workers.dev` subdomain — the plan. No DNS changes.**
 On first deploy, Cloudflare asks you to register a workers.dev subdomain (e.g.
 `pomelopenguin`). The server is then at
 `wss://pomelo-play.pomelopenguin.workers.dev`. Games hardcode that origin in
 their `net/config.js`. Cross-origin from `*.pomelopenguin.com` is fine —
-WebSockets aren't CORS-gated; our own `Origin` allowlist is the control.
+WebSocket upgrades aren't CORS-gated, and our own `Origin` allowlist is the
+control. Functionally there is no difference from a custom domain.
 
-**(b) `play.pomelopenguin.com` — requires the zone on Cloudflare.**
-Worker custom domains only work for zones Cloudflare hosts as DNS. Check where
-the zone is first:
+The one real downside: `*.workers.dev` is shared hosting, so it turns up on some
+DNS blocklists and school/corporate filters. For friends on cellular that's a
+low risk, but it's the argument that would eventually justify (b) or (c).
 
-```sh
-dig NS pomelopenguin.com +short
-```
+**(b) Delegate `play.pomelopenguin.com` to Cloudflare — subdomain only.**
+Worker custom domains only work for zones Cloudflare hosts as DNS, but that zone
+can be the *subdomain itself*. Cloudflare's subdomain setup lets you add
+`play.pomelopenguin.com` as its own zone (full setup, available on the Free
+plan), then activate it by delegating with NS records from the parent:
 
-- Already `*.ns.cloudflare.com` → just add the custom domain: Dashboard →
-  Workers & Pages → your Worker → Settings → Domains & Routes → Add custom
-  domain → `play.pomelopenguin.com`. Cloudflare creates the DNS record and cert.
-- Anything else (e.g. Netlify DNS) → you'd have to move the whole zone to
-  Cloudflare: add the site in Cloudflare, let it import records, **verify the
-  Netlify records for all ten existing sites came across**, then change
-  nameservers at the registrar. Every `*.pomelopenguin.com` site would then
-  resolve through Cloudflare. That's a real migration with real blast radius
-  for something that's currently working fine.
+1. Cloudflare → Add a domain → `play.pomelopenguin.com`. It's assigned its own
+   pair of nameservers, different from the parent's.
+2. Netlify DNS for `pomelopenguin.com` → add two `NS` records for the `play`
+   host pointing at those Cloudflare nameservers. (Netlify DNS supports `NS`
+   records; this is ordinary delegation, and the parent being off-Cloudflare
+   doesn't matter.)
+3. Once the zone activates, Workers & Pages → the Worker → Settings → Domains &
+   Routes → Add custom domain → `play.pomelopenguin.com`.
 
-Recommendation: ship on workers.dev. Revisit only if you want the nicer URL, and
-do the zone move as its own deliberate change, not as a step inside this
-project.
+Apex, `www`, and all ten existing app subdomains keep resolving through Netlify
+DNS, untouched. Blast radius is one hostname that doesn't exist yet.
+
+**(c) A separate cheap domain parked on Cloudflare.** Register something like
+`pomeloplay.com` (~$10/yr), add it to Cloudflare as a normal full zone, point it
+at the Worker. Zero interaction with the existing zone. Worth it only if you
+want a short, memorable server domain for its own sake.
+
+**What we are NOT doing: moving `pomelopenguin.com` to Cloudflare.** That would
+mean importing every record, verifying all ten Netlify sites survived the
+import, and switching nameservers at the registrar — putting every working site
+behind a new DNS provider to gain a nicer hostname for one WebSocket endpoint.
+There's no hosting or performance upside either; the sites stay on Netlify
+regardless. If it ever happens, it should be its own deliberate change with its
+own rollback plan, not a step inside this project.
 
 ## 6. Secrets
 
