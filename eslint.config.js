@@ -28,7 +28,13 @@ export default [
 
 	// Base rules for all JS (and HTML inline scripts)
 	{
-		files: ['public/**/*.{js,html}', 'tests/**/*.js', 'scripts/**/*.js'],
+		files: [
+			'public/**/*.{js,html}',
+			'tests/**/*.js',
+			'scripts/**/*.js',
+			'packages/**/*.js',
+			'server/**/*.js',
+		],
 		languageOptions: {
 			ecmaVersion: 2022,
 			sourceType: 'module',
@@ -72,10 +78,30 @@ export default [
 
 	// Tests + standalone scripts get node globals (process, console, Buffer…).
 	{
-		files: ['tests/**/*.js', 'scripts/**/*.js'],
+		files: ['tests/**/*.js', 'scripts/**/*.js', 'server/dev/**/*.js'],
 		languageOptions: {
 			globals: {
 				...globals.node,
+			},
+		},
+	},
+
+	// Cloudflare Workers runtime globals. Not in the `globals` package, and
+	// deliberately not applied to packages/netplay — the shared modules must run
+	// unchanged in a browser, so they may not reach for any of these.
+	{
+		files: ['server/src/**/*.js'],
+		languageOptions: {
+			globals: {
+				WebSocketPair: 'readonly',
+				WebSocketRequestResponsePair: 'readonly',
+				DurableObject: 'readonly',
+				DurableObjectState: 'readonly',
+				Response: 'readonly',
+				Request: 'readonly',
+				URL: 'readonly',
+				crypto: 'readonly',
+				console: 'readonly',
 			},
 		},
 	},

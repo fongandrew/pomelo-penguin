@@ -20,6 +20,6 @@
 		"noUnusedLocals": true,
 		"noUnusedParameters": true
 	},
-	"include": ["public/**/*.js", "tests/**/*.js"],
-	"exclude": ["node_modules", "public/**/sw.js", "public/**/vendor/**"]
+	"include": ["public/**/*.js", "tests/**/*.js", "packages/netplay/src/**/*.js"],
+	"exclude": ["node_modules", "public/**/sw.js", "public/**/vendor/**", "server/**"]
 }
