@@ -18,6 +18,8 @@ Guidance for Claude Code working in this repo.
 
 **Panda Roll** (`panda-roll.pomelopenguin.com`) is a separate game that lives in its **own repository** — it is not in this repo, so there is no `public/panda-roll/` directory and no source here. The only trace of it in this repo is its card on the www landing page (`public/www/index.html`, art at `public/www/img/panda-roll.png`). Don't go looking for its source under `public/`.
 
+**Net Lab** (`public/net-lab/`) is not a game — it's the test harness for the **multiplayer engine**, exercising all three state categories at once: a dot you drag (owned state), a ring of hazards computed from `seed + tick` and never transmitted (seed-derived), and coins two players can grab simultaneously (contested). Use it when changing anything under `packages/netplay/` or `server/`. See `docs/multiplayer/plan.md`.
+
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
 
 ## Layout
@@ -62,6 +64,14 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, styles.css, src/, vendor/matter.min.js, sw.js, site.webmanifest, favicon.*, icon-*.png
     duck-boat/             # canal courier game — ES modules, mirrors cheese-quest's layout
       index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
+  packages/netplay/src/    # the multiplayer engine — source of truth, not deployed
+                           # protocol/codes/origin/rng/core (server) +
+                           # client/clock/owned/events/pack/index (browser)
+  server/                  # Cloudflare Worker + Durable Object. Never enters public/.
+    wrangler.jsonc, tsconfig.json   # own tsconfig: workers-types conflicts with lib.dom
+    src/worker.js          # routing, join codes, origin gate
+    src/room.js            # GameRoom Durable Object (hibernation WebSockets)
+    dev/node-server.js     # `ws` adapter — dev server, test harness, escape hatch
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
     phases/                # phased breakdown — read this first when working on cheese-quest
@@ -105,6 +115,14 @@ npm run check                 # everything: lint + typecheck + cq:validate-level
 # Cheese-quest-specific (prefix `cq:` since the package.json is shared with
 # the rest of public/ — cheese-shop, penguin-glide, the landing page).
 npm run cq:validate-levels    # node scripts/cheese-quest/validate-levels.js
+
+# Multiplayer engine
+npm run dev:server            # wrangler dev — real Durable Object, no Cloudflare account needed
+npm run dev:server:node       # the same core over plain `ws` (port 8788); what e2e uses
+npm run net:sync              # copy the client half of packages/netplay into each app's src/net/
+npm run net:check             # fail if a generated copy drifted (wired into `npm run check`)
+npm run test:do               # drive two clients through real workerd; ~15s, so not in `npm test`
+npm run deploy:server         # wrangler deploy (needs a Cloudflare account — not set up yet)
 
 # One-shot PNG optimization (lossless oxipng, idempotent). Run when adding new
 # PNGs and commit the result — not part of the deploy pipeline.
@@ -190,4 +208,7 @@ The repo's `README.md` has a habit of getting re-saved as **UTF-16 with BOM** by
 - **Don't add `@types/node`** to silence missing-`Buffer` errors. Those errors come from `tsc` reaching into `node_modules/jsdom/lib/api.js`; the right fix is the existing `maxNodeModuleJsDepth: 0` in `jsconfig.json`.
 - **Don't reformat the POC HTML** under `docs/cheese-quest/pocs/`. It's frozen reference. `.prettierignore` already excludes `docs/`.
 - **Don't write canvas pixel-diff Playwright tests.** Inspect game state via `window.__game` instead.
+- **Don't hand-edit `public/*/src/net/`.** Those are generated copies of `packages/netplay/src/`; edit the source and run `npm run net:sync`. They're copied rather than shared because each app deploys from its own directory with no bundler, and because the copy keeps the service worker's build hash honest. `npm run net:check` fails CI on drift.
+- **The multiplayer server must never parse a game payload.** It stamps headers, assigns event order, and caches opaque bytes. That invariant is what makes "a new game needs zero server changes" true — defend it in review.
+- **Two typecheck projects.** `npm run typecheck` runs both: `jsconfig.json` (browser, DOM lib) and `server/tsconfig.json` (workers-types, no DOM). The shared netplay modules are checked by both, so they must stay free of DOM and Node types.
 - **Don't widen the deploy filter to upload tests/configs.** They live at repo root specifically to be excluded from `--dir=public`.
