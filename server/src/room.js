@@ -8,7 +8,7 @@
  * wake, and flushing state to storage on a schedule rather than per message.
  */
 
-import { RoomCore, TO_ALL, TO_OTHERS } from '../../packages/netplay/src/core.js';
+import { LIVENESS_MS, RoomCore, TO_ALL, TO_OTHERS } from '../../packages/netplay/src/core.js';
 
 /** @typedef {import('../../packages/netplay/src/core.js').Conn} Conn */
 /** @typedef {import('../../packages/netplay/src/core.js').Action} Action */
@@ -18,10 +18,12 @@ import { RoomCore, TO_ALL, TO_OTHERS } from '../../packages/netplay/src/core.js'
 const STORAGE_KEY = 'room';
 
 /**
- * Alarm cadence. Serves three jobs at once: flush dirty state, expire the
- * reconnect grace window, and reclaim an idle room's storage.
+ * Alarm cadence. Serves four jobs at once: flush dirty state, notice sockets
+ * that died without a close frame, expire the reconnect grace window, and
+ * reclaim an idle room's storage. Alarms are billed as requests, but a handful
+ * per minute is nothing beside the message traffic.
  */
-const ALARM_MS = 10_000;
+const ALARM_MS = 5000;
 
 /** Delete an empty room's storage after this long with nobody in it. */
 const IDLE_REAP_MS = 30 * 60_000;
@@ -48,6 +50,8 @@ export class GameRoom {
 		this.core = null;
 		/** @type {Map<WebSocket, Conn>} */
 		this.conns = new Map();
+		/** @type {Map<WebSocket, number>} When each socket attached, for the first liveness window. */
+		this.attachedAt = new Map();
 		this.dirty = false;
 		this.lastActive = Date.now();
 
@@ -80,6 +84,7 @@ export class GameRoom {
 				windowStart: Date.now(),
 				windowCount: 0,
 			});
+			this.attachedAt.set(ws, Date.now());
 			const player = this.core.players.get(att.slot);
 			if (player) player.connected = true;
 		}
@@ -130,6 +135,7 @@ export class GameRoom {
 		this.ctx.acceptWebSocket(server, ['room']);
 		server.serializeAttachment({ slot: -1, token: '' });
 		this.conns.set(server, { slot: -1, token: '', windowStart: Date.now(), windowCount: 0 });
+		this.attachedAt.set(server, Date.now());
 		this.lastActive = Date.now();
 		await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
 
@@ -172,6 +178,7 @@ export class GameRoom {
 		const core = await this.hydrate();
 		const conn = this.conns.get(ws);
 		this.conns.delete(ws);
+		this.attachedAt.delete(ws);
 		if (!conn) return;
 		this.dispatch(core.disconnect(conn), ws);
 		await this.flush(true);
@@ -190,6 +197,7 @@ export class GameRoom {
 	 */
 	async alarm() {
 		const core = await this.hydrate();
+		this.reapSilent(core);
 		const gone = core.sweep();
 		if (gone.length) {
 			this.dispatch(gone);
@@ -203,6 +211,35 @@ export class GameRoom {
 			return;
 		}
 		await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
+	}
+
+	/**
+	 * Notice sockets that stopped talking without ever sending a close frame —
+	 * the tunnel case, and the OS-killed-the-tab case.
+	 *
+	 * The keepalive is auto-responded so it never reaches `webSocketMessage`,
+	 * which means our own bookkeeping can't see it. `getWebSocketAutoResponseTimestamp`
+	 * is the runtime's answer to exactly that: it reports when the socket last
+	 * had its keepalive answered, without ever having woken us to find out.
+	 *
+	 * @param {RoomCore} core
+	 */
+	reapSilent(core) {
+		const now = Date.now();
+		for (const [ws, conn] of [...this.conns]) {
+			const stamp = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+			const seen = stamp ? stamp.getTime() : (this.attachedAt.get(ws) ?? now);
+			if (now - seen <= LIVENESS_MS) continue;
+			this.conns.delete(ws);
+			this.attachedAt.delete(ws);
+			this.dispatch(core.disconnect(conn), ws);
+			this.dirty = true;
+			try {
+				ws.close(1001, 'silent');
+			} catch {
+				// already gone
+			}
+		}
 	}
 
 	/**

@@ -16,6 +16,7 @@
 		"dev:find-froggy": "serve public/find-froggy -l 3008",
 		"dev:hamster-islands": "serve public/hamster-islands -l 3009",
 		"dev:duck-boat": "serve public/duck-boat -l 3010",
+		"dev:net-lab": "serve public/net-lab -l 3011",
 		"dev:server": "wrangler dev --config server/wrangler.jsonc --port 8787 --ip 127.0.0.1",
 		"dev:server:node": "node server/dev/node-server.js",
 		"deploy:server": "wrangler deploy --config server/wrangler.jsonc",

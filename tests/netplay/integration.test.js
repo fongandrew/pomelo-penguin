@@ -303,6 +303,39 @@ describe('node adapter over real sockets', () => {
 		back.close();
 	});
 
+	it('reaps a socket that dies without ever sending a close frame', async () => {
+		// The tunnel case. `ws.terminate()` on the client rips the TCP connection
+		// away with no close handshake, which is what a phone losing signal looks
+		// like from the server's side. Without server-side liveness detection the
+		// player would stay "connected" until TCP gave up, minutes later.
+		const { code } = await createRoom();
+		const a = new Client(code);
+		const b = new Client(code);
+		await Promise.all([a.open(), b.open()]);
+		a.hello({ name: 'Ada' });
+		await a.waitFor(KIND.WELCOME);
+		b.hello({ name: 'Bo' });
+		await b.waitFor(KIND.WELCOME);
+
+		// Rooms are keyed `gameId:code`; earlier tests left theirs in the map.
+		const room = server.rooms.get(`itest:${code}`);
+		expect(room.conns.size).toBe(2);
+
+		b.ws.terminate();
+		// Backdate only B's server-side socket so the sweeper treats it as silent
+		// immediately, instead of making the suite wait out LIVENESS_MS. Find it
+		// by slot: the client-side handles here are never the server's sockets.
+		for (const [ws, conn] of room.conns) {
+			if (conn.slot === 1) room.lastSeen.set(ws, Date.now() - 60_000);
+		}
+		room.reapSilent();
+
+		const presence = await a.waitFor(KIND.PRESENCE, 2);
+		expect(decodeJson(presence.payload)).toMatchObject({ state: 'leave', slot: 1 });
+		expect(room.core.players.get(1)?.connected).toBe(false);
+		a.close();
+	});
+
 	it('tells the other player when someone drops', async () => {
 		const { code } = await createRoom();
 		const a = new Client(code);

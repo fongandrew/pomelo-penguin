@@ -18,7 +18,7 @@ import { parseArgs } from 'node:util';
 import { WebSocketServer } from 'ws';
 
 import { isValidCode, normalizeCode, randomCode } from '../../packages/netplay/src/codes.js';
-import { RoomCore, TO_ALL, TO_OTHERS } from '../../packages/netplay/src/core.js';
+import { LIVENESS_MS, RoomCore, TO_ALL, TO_OTHERS } from '../../packages/netplay/src/core.js';
 import { randomSeed } from '../../packages/netplay/src/rng.js';
 
 /** @typedef {import('../../packages/netplay/src/core.js').Conn} Conn */
@@ -28,7 +28,7 @@ import { randomSeed } from '../../packages/netplay/src/rng.js';
 /** Bytes buffered on a socket past which latest-only messages are dropped. */
 const BACKPRESSURE_BYTES = 256 * 1024;
 
-/** How often grace windows are swept, matching the DO's alarm cadence. */
+/** How often grace windows and socket liveness are swept, matching the DO. */
 const SWEEP_MS = 5000;
 
 /**
@@ -45,6 +45,8 @@ class Room {
 		this.core.create(init);
 		/** @type {Map<WebSocket, Conn>} */
 		this.conns = new Map();
+		/** @type {Map<WebSocket, number>} Last inbound frame per socket, for liveness. */
+		this.lastSeen = new Map();
 	}
 
 	/**
@@ -55,7 +57,25 @@ class Room {
 		/** @type {Conn} */
 		const conn = { slot: -1, token: '', windowStart: Date.now(), windowCount: 0 };
 		this.conns.set(ws, conn);
+		this.lastSeen.set(ws, Date.now());
 		return conn;
+	}
+
+	/**
+	 * Terminate sockets that have gone silent. Mirrors the Durable Object's use
+	 * of getWebSocketAutoResponseTimestamp — see LIVENESS_MS.
+	 */
+	reapSilent() {
+		const now = Date.now();
+		for (const [ws, seen] of this.lastSeen) {
+			if (now - seen <= LIVENESS_MS) continue;
+			this.lastSeen.delete(ws);
+			try {
+				ws.terminate();
+			} catch {
+				// already gone; the close handler still runs
+			}
+		}
 	}
 
 	/**
@@ -153,6 +173,7 @@ export function startServer(opts = {}) {
 		(/** @type {WebSocket} */ ws, /** @type {any} */ _req, /** @type {Room} */ room) => {
 			room.attach(ws);
 			ws.on('message', (data, isBinary) => {
+				room.lastSeen.set(ws, Date.now());
 				// Text frames are the keepalive; the DO answers them via
 				// setWebSocketAutoResponse without waking, and we mimic that here.
 				if (!isBinary) {
@@ -165,6 +186,7 @@ export function startServer(opts = {}) {
 			});
 			ws.on('close', () => {
 				const conn = room.conns.get(ws);
+				room.lastSeen.delete(ws);
 				if (!conn) return;
 				room.conns.delete(ws);
 				room.dispatch(room.core.disconnect(conn), ws);
@@ -175,6 +197,7 @@ export function startServer(opts = {}) {
 
 	const sweeper = setInterval(() => {
 		for (const [key, room] of rooms) {
+			room.reapSilent();
 			room.dispatch(room.core.sweep());
 			if (room.core.isEmpty() && room.conns.size === 0) rooms.delete(key);
 		}

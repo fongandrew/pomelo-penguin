@@ -41,6 +41,19 @@ export const ERR = {
 /** How long a disconnected player keeps their slot. */
 export const GRACE_MS = 30_000;
 
+/**
+ * Silence after which a socket is presumed dead even though it never sent a
+ * close frame.
+ *
+ * A phone that drives into a tunnel, or a browser tab killed by the OS, leaves
+ * a connection that looks perfectly open from the server's side — TCP can take
+ * minutes to notice. Without this the player stays "connected" forever, their
+ * slot is never reclaimed, and everyone else keeps waiting for a car that is
+ * never going to move. Clients heartbeat every second, so 8s is comfortably
+ * past any honest jitter.
+ */
+export const LIVENESS_MS = 8000;
+
 /** Contested events retained since the last keyframe. */
 export const MAX_EVENT_LOG = 256;
 

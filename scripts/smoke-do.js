@@ -13,6 +13,7 @@
  */
 
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import WebSocket from 'ws';
@@ -26,7 +27,26 @@ import {
 	PROTO_VERSION,
 } from '../packages/netplay/src/protocol.js';
 
-const PORT = Number(process.env['SMOKE_PORT'] ?? 8799);
+/**
+ * Ask the OS for a free port rather than hard-coding one. A workerd left behind
+ * by an interrupted run would otherwise fail the next run with EADDRINUSE, which
+ * reads like a real failure and isn't.
+ *
+ * @returns {Promise<number>}
+ */
+function freePort() {
+	return new Promise((resolve, reject) => {
+		const probe = createServer();
+		probe.on('error', reject);
+		probe.listen(0, '127.0.0.1', () => {
+			const address = probe.address();
+			const port = typeof address === 'object' && address ? address.port : 0;
+			probe.close(() => resolve(port));
+		});
+	});
+}
+
+const PORT = Number(process.env['SMOKE_PORT'] ?? (await freePort()));
 const BASE = `http://127.0.0.1:${PORT}`;
 const BOOT_TIMEOUT_MS = 90_000;
 

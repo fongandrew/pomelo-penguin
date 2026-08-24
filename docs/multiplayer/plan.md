@@ -344,16 +344,16 @@ Each phase is separately shippable and testable, in the style of
 
 | #  | Phase                     | Milestone                                                                 |
 | -- | ------------------------- | ------------------------------------------------------------------------- |
-| 0  | Decisions                 | Plan questions in §10 answered; game named. **No Cloudflare account needed** |
-| 1  | Protocol + core           | `packages/netplay` encode/decode, slot assignment, event ordering, log truncation — all vitest, no network |
-| 2  | Node adapter              | `npm run dev:server:node`; two clients over real sockets in an integration test |
-| 3  | DO adapter                | Room survives hibernate/wake under local `wrangler dev` (no account). Deploy deferred to Phase 7½ |
-| 4  | Client SDK                | `NetClient` + owned buffers + contested events + `scripts/sync-netplay.js` with `--check` |
-| 5  | `net-lab` harness app     | A deliberately ugly `public/net-lab/` that exercises all three state categories; Playwright drives two browser contexts into one room |
-| 6  | Versioning plumbing       | `version.json`, `_headers`, prepare-sw exclusions, version-mismatch reload loop, SW activation gating |
-| 7  | The racing game           | First real product: own Netlify site, own icons/manifest/SW, own tests, www card |
-| 7½ | **Cloudflare account**    | The only step needing you: login, first deploy, register the workers.dev subdomain, paste the URL into `net/config.js` |
-| 8  | Ops                       | Room GC alarm, abuse caps, `wrangler tail`, `deploy:server`, CI gates |
+| 0  | Decisions ✅              | DNS settled (§10.2), Cloudflare deferred to 7½. Game name still open        |
+| 1  | Protocol + core ✅        | `packages/netplay`: protocol, codes, rng, core. Built                        |
+| 2  | Node adapter ✅           | `npm run dev:server:node`; two clients over real sockets. Built              |
+| 3  | DO adapter ✅            | `GameRoom` on hibernation sockets; `npm run test:do` drives it in workerd    |
+| 4  | Client SDK ✅            | `NetClient`, clock, owned buffers, contested log, pack; `net:sync --check`   |
+| 5  | `net-lab` harness ✅     | `public/net-lab/`; 8 Playwright specs drive two real browsers through a room |
+| 6  | Versioning plumbing ✅   | `version.json`, `_headers`, prepare-sw exclusions, bounded reload, SW gating |
+| 7  | The racing game ⬜        | First real product: own Netlify site, own icons/manifest/SW, tests, www card |
+| 7½ | **Cloudflare account** ⬜ | The only step needing you: login, first deploy, register the workers.dev subdomain, paste the URL into `net/config.js` |
+| 8  | Ops ⬜                    | `wrangler tail` runbook, CI gating for `test:do`, load sanity on real devices |
 
 Phase 5 is the one to not skip. `net-lab` is where the ugly parts get found —
 rejoin snapping, rollback flicker, clock drift — without also debugging a game.
@@ -399,6 +399,64 @@ deploy; and the cost model in §8 against real metering.
 Consequence for sequencing: don't front-load the account. Phase 0 is decisions
 only. Build to a locally-playable racing game first, then spend ten minutes on
 Cloudflare and ship it.
+
+## 9¾. Corrections found while building phases 1–6
+
+Four things in this plan turned out to be wrong or incomplete once the code
+existed. All four are fixed in the implementation; recorded here so the plan
+doesn't keep asserting them.
+
+1. **`bufferedAmount` backpressure is not implementable on the Durable
+   Object.** Cloudflare's Worker-side `WebSocket` does not expose
+   `bufferedAmount` — there is nothing to measure. Its own overflow behaviour is
+   to close the socket, which combined with reconnect-and-hard-snap is the
+   better outcome anyway: a client whose downlink is dead enough to fill a
+   buffer wants a fresh keyframe, not a slow drip of stale positions. The Node
+   adapter keeps its check; the `latest` flag still marks which messages are
+   safe to drop.
+
+2. **The server had no way to notice a client that vanished.** The plan's
+   heartbeat is client-side only, and because the keepalive is auto-responded it
+   never reaches `webSocketMessage` — so a phone entering a tunnel left a socket
+   that looked open, a slot that was never reclaimed, and a car nobody was
+   driving. `getWebSocketAutoResponseTimestamp` exists for exactly this: it
+   reports when a socket last had its keepalive answered without ever having
+   woken the object. Both adapters now reap sockets silent for `LIVENESS_MS`
+   (8s), checked on the alarm, which is why the alarm cadence dropped from 10s
+   to 5s.
+
+3. **The join-code "confusion repair" was unsound.** The plan assumed typed
+   `O`/`I` could be mapped back to real characters, but the alphabet excludes
+   O, 0, I, 1 and L by construction — there is nothing to map them *to*, and
+   guessing risks joining a kid to a stranger's room. Normalization now
+   upper-cases and strips separators only.
+
+4. **A 60 msg/s rate cap was inside the honest range.** A 20 Hz game sends an
+   input and a snapshot per frame — 40/s before pings, events and control
+   traffic. Raised to 120.
+
+Also worth recording: **`_headers` really is the trap §7 predicted.** Netlify
+consumes it as configuration and never serves it, so a precached `./_headers`
+404s and takes the whole `cache.addAll()` down with it. `prepare-sw.js` now
+excludes it (along with `sw.js` and `version.json`) from both the hash and
+`PRECACHE`, and `tests/netplay/prepare-sw.test.js` guards all of it.
+
+### What exists now
+
+```
+packages/netplay/src/   protocol, codes, origin, rng, core (server) +
+                        client, clock, owned, events, pack, index (browser)
+server/src/             worker.js (routing, origin gate), room.js (GameRoom DO)
+server/dev/             node-server.js — dev server, test harness, escape hatch
+public/net-lab/         the harness: owned dot, seed-derived hazards, contested coins
+scripts/sync-netplay.js copies the client half into each app's src/net/
+scripts/smoke-do.js     15 checks against real workerd — `npm run test:do`
+```
+
+Test coverage: 544 vitest tests (144 of them netplay's), 8 Playwright specs
+driving two real browsers through one room, and the workerd smoke. `npm run
+check` gates lint, both typecheck projects, `net:check`, unit and e2e; the
+Durable Object smoke stays separate because booting workerd costs ~15s.
 
 ## 10. Open questions
 

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>Net Lab</title>
+		<meta
+			name="description"
+			content="A test harness for the multiplayer engine. Not a game."
+		/>
+		<!-- No icon assets: this is a harness, not a product. An empty data URI
+		     stops the browser making an automatic /favicon.ico request. -->
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<div id="app">
+			<header id="bar">
+				<span id="status" class="chip">idle</span>
+				<span id="roomcode" class="chip">—</span>
+				<span id="slotchip" class="chip">slot —</span>
+				<span id="rtt" class="chip">— ms</span>
+				<span id="mode" class="chip">realtime</span>
+			</header>
+
+			<canvas id="stage"></canvas>
+
+			<div id="players"></div>
+
+			<div id="lobby" class="panel">
+				<h1>Net Lab</h1>
+				<p class="sub">
+					A harness for the multiplayer engine. Owned state is the dot you drag,
+					seed-derived state is the ring of hazards, contested state is the coins.
+				</p>
+				<label class="field">
+					<span>Your name</span>
+					<input id="name" type="text" maxlength="16" value="Player" />
+				</label>
+				<div class="row">
+					<button id="host" type="button">Start a room</button>
+				</div>
+				<div class="row">
+					<input id="code" type="text" maxlength="4" placeholder="CODE" autocapitalize="characters" />
+					<button id="joinbtn" type="button">Join</button>
+				</div>
+				<label class="field">
+					<span>Server</span>
+					<input id="server" type="text" />
+				</label>
+				<p id="lobbyerr" class="err"></p>
+			</div>
+
+			<footer id="hint">drag to move · tap a coin to grab it</footer>
+		</div>
+		<script type="module">
+			import { start } from './src/main.js';
+
+			start();
+		</script>
+	</body>
+</html>
