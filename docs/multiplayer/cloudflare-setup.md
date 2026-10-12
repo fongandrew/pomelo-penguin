@@ -121,52 +121,73 @@ transport-agnostic.
 
 ## 5. Domain
 
-**`pomelopenguin.com` DNS is on Netlify, and it stays there.** Nothing in this
-project requires moving it. Ship on `workers.dev`; if the URL ever bothers you,
-delegate one subdomain — don't move the zone.
+**`pomelopenguin.com` DNS is on Netlify, and it stays there.** Ship on
+`workers.dev`. Players never see the server's hostname — it's a WebSocket
+endpoint inside the game's JS; the URL they open is still
+`<game>.pomelopenguin.com`.
 
-**(a) `workers.dev` subdomain — the plan. No DNS changes.**
-On first deploy, Cloudflare asks you to register a workers.dev subdomain (e.g.
-`pomelopenguin`). The server is then at
-`wss://pomelo-play.pomelopenguin.workers.dev`. Games hardcode that origin in
-their `net/config.js`. Cross-origin from `*.pomelopenguin.com` is fine —
-WebSocket upgrades aren't CORS-gated, and our own `Origin` allowlist is the
-control. Functionally there is no difference from a custom domain.
+### Setting the workers.dev subdomain
 
-The one real downside: `*.workers.dev` is shared hosting, so it turns up on some
-DNS blocklists and school/corporate filters. For friends on cellular that's a
-low risk, but it's the argument that would eventually justify (b) or (c).
+The subdomain belongs to the **account**, not the Worker, so it is not in
+`wrangler.jsonc` and there is no CLI flag for it. Either:
 
-**(b) Delegate `play.pomelopenguin.com` to Cloudflare — subdomain only.**
-Worker custom domains only work for zones Cloudflare hosts as DNS, but that zone
-can be the *subdomain itself*. Cloudflare's subdomain setup lets you add
-`play.pomelopenguin.com` as its own zone (full setup, available on the Free
-plan), then activate it by delegating with NS records from the parent:
+- run `npm run deploy:server` — if the account has no subdomain yet, wrangler
+  asks you to pick one, or
+- set it in the dashboard: **Workers & Pages** → overview → the
+  `<something>.workers.dev` subdomain shown there → **Change**.
 
-1. Cloudflare → Add a domain → `play.pomelopenguin.com`. It's assigned its own
-   pair of nameservers, different from the parent's.
-2. Netlify DNS for `pomelopenguin.com` → add two `NS` records for the `play`
-   host pointing at those Cloudflare nameservers. (Netlify DNS supports `NS`
-   records; this is ordinary delegation, and the parent being off-Cloudflare
-   doesn't matter.)
-3. Once the zone activates, Workers & Pages → the Worker → Settings → Domains &
-   Routes → Add custom domain → `play.pomelopenguin.com`.
+The Worker is then served at `https://<name>.<subdomain>.workers.dev`, where
+`<name>` is `"name"` in `wrangler.jsonc` (`pomelo-play`). Pick the subdomain
+once — changing it later changes every Worker's URL on the account, and every
+game's `net/config.js` with it.
 
-Apex, `www`, and all ten existing app subdomains keep resolving through Netlify
-DNS, untouched. Blast radius is one hostname that doesn't exist yet.
+The game side is one line per app: the `DEFAULT_SERVER` origin in
+`src/config.js` (net-lab today). `https://` is right — the client turns it into
+`wss://` itself. No allowlist change: `*.pomelopenguin.com` is already in
+`ALLOWED_ORIGINS`.
 
-**(c) A separate cheap domain parked on Cloudflare.** Register something like
-`pomeloplay.com` (~$10/yr), add it to Cloudflare as a normal full zone, point it
-at the Worker. Zero interaction with the existing zone. Worth it only if you
-want a short, memorable server domain for its own sake.
+### Wanting `play.pomelopenguin.com` instead
 
-**What we are NOT doing: moving `pomelopenguin.com` to Cloudflare.** That would
-mean importing every record, verifying all ten Netlify sites survived the
-import, and switching nameservers at the registrar — putting every working site
-behind a new DNS provider to gain a nicer hostname for one WebSocket endpoint.
-There's no hosting or performance upside either; the sites stay on Netlify
-regardless. If it ever happens, it should be its own deliberate change with its
-own rollback plan, not a step inside this project.
+Worker custom domains (and routes) only work on a zone hosted by Cloudflare DNS
+in the same account. What doesn't work:
+
+- **A CNAME at Netlify DNS pointing at the workers.dev hostname.** Cloudflare
+  rejects requests whose Host it doesn't own for that Worker — you get an error
+  page, not your Worker.
+- **Delegating just `play.pomelopenguin.com` to Cloudflare via NS records.**
+  That's Cloudflare's "subdomain setup", and it is **Enterprise-only** (No on
+  Free, Pro and Business). An earlier version of this runbook said otherwise; it
+  was wrong.
+
+What does work, cheapest first:
+
+1. **A separate domain on Cloudflare** (~$10/yr), e.g. `pomeloplay.com`, as an
+   ordinary free zone. Then add to `wrangler.jsonc`:
+
+   ```jsonc
+   "routes": [{ "pattern": "play.pomeloplay.com", "custom_domain": true }]
+   ```
+
+   and `npm run deploy:server` creates the DNS record and certificate. Zero
+   interaction with the existing sites. Not a pomelopenguin hostname, though.
+
+2. **Move the `pomelopenguin.com` zone to Cloudflare DNS** (free). Import every
+   record, keep the Netlify records **DNS-only** (grey cloud — Netlify should
+   serve and certify its own sites), verify all ten sites resolve, then switch
+   nameservers at the registrar. Afterwards the same `routes` entry with
+   `play.pomelopenguin.com` works. Real migration, real blast radius: every site
+   depends on getting the import right. Do it as its own change with a rollback
+   plan (the old nameservers).
+
+3. **Cloudflare for SaaS custom hostname.** Needs a zone on Cloudflare anyway
+   (option 1's domain), then `play.pomelopenguin.com` is CNAMEd at Netlify to
+   that zone's fallback origin. Works without moving pomelopenguin.com, but it's
+   the most moving parts by far for one hostname — only worth it if option 2 is
+   off the table and the name really matters.
+
+Recommendation: workers.dev now. The one real argument for a custom hostname is
+that `*.workers.dev` sometimes lands on school/corporate DNS blocklists; if that
+ever bites, option 1 is the cheap fix and option 2 the thorough one.
 
 ## 6. Secrets
 

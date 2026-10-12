@@ -466,10 +466,11 @@ Durable Object smoke stays separate because booting workerd costs ~15s.
    site and subdomain.
 2. ~~**Where does `pomelopenguin.com` DNS live?**~~ **Answered: Netlify, and it
    stays there.** We ship the server on `*.workers.dev` — functionally identical
-   for our purposes, since WebSocket upgrades aren't CORS-gated. If a nicer
-   hostname is ever wanted, delegate `play.pomelopenguin.com` to Cloudflare as
-   its own zone via NS records at Netlify; the apex and the ten existing app
-   subdomains never move. See [runbook §5](cloudflare-setup.md#5-domain).
+   for our purposes, since WebSocket upgrades aren't CORS-gated. A
+   `pomelopenguin.com` hostname for the server would need the whole zone moved to
+   Cloudflare DNS — delegating just one subdomain is Enterprise-only, which an
+   earlier version of this plan got wrong. A separate cheap domain on Cloudflare
+   is the low-risk alternative. See [runbook §5](cloudflare-setup.md#5-domain).
 3. **Free vs paid Cloudflare now.** Free covers the usage (§8). Paid is a $5/mo
    convenience buy for the custom domain and headroom.
 4. **Does the card game actually happen?** The "zero server changes for a new
