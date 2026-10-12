@@ -83,6 +83,7 @@ export function stubCtx() {
 		'fill',
 		'stroke',
 		'fillRect',
+		'rect',
 		'clearRect',
 		'fillText',
 		'clip',
