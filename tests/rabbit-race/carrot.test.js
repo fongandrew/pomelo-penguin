@@ -47,7 +47,7 @@ describe('searching bushes', () => {
 
 describe('dropping and taking', () => {
 	it('a dropped carrot can be picked up from within reach', () => {
-		const { state } = raceState('rival');
+		const { state } = raceState(7, 1);
 		drop(state, 1000);
 		expect(carrotPos(state)).toEqual({ x: 1000, y: GROUND_Y });
 		put(state, 1, 1000 + REACH + 5);
@@ -58,7 +58,7 @@ describe('dropping and taking', () => {
 	});
 
 	it('take works only close to the holder, after the guard runs out', () => {
-		const { state } = raceState('rival');
+		const { state } = raceState(7, 1);
 		put(state, 0, 2000);
 		put(state, 1, 2050);
 		state.carrot = { at: 'held', x: 2050, holder: 1, guard: 500 };
@@ -75,7 +75,7 @@ describe('dropping and taking', () => {
 	});
 
 	it("can't take from (or as) a bonked bunny", () => {
-		const { state } = raceState('rival');
+		const { state } = raceState(7, 1);
 		put(state, 0, 2000);
 		put(state, 1, 2040);
 		state.carrot = { at: 'held', x: 2040, holder: 1, guard: 0 };

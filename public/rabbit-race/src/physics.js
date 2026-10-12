@@ -2,7 +2,7 @@
  * Hop physics. Runners only move by jumping: a charged jump launches them on a
  * plain ballistic arc (no air drag), and they land on the grass or get bonked
  * by whatever they touch. Everything advances in fixed `STEP_MS` steps so the
- * dotted jump preview (`predict`) and the CPU rival's planning see exactly
+ * dotted jump preview (`predict`) sees exactly
  * the arc the real jump will fly — moving smashers included.
  */
 
@@ -134,7 +134,7 @@ export function step(course, body, t, boxes = true) {
 
 /**
  * Fly a would-be jump from (x, GROUND_Y) launched at race time `t0` and report
- * where it ends — the dotted preview, and the CPU rival's crystal ball.
+ * where it ends — the dotted preview.
  *
  * @param {Course} course
  * @param {number} x

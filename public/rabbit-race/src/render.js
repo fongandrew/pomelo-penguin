@@ -47,7 +47,7 @@ export function draw(ctx, state) {
 	drawSpots(ctx, state, x0, x1);
 	drawPrediction(ctx, state);
 
-	// Rival(s) first so they're behind the player.
+	// Others first so they're behind the player.
 	for (let i = state.runners.length - 1; i >= 0; i--) {
 		drawRunner(ctx, state, /** @type {Runner} */ (state.runners[i]));
 	}
@@ -571,7 +571,7 @@ function drawRunner(ctx, state, r) {
 }
 
 /**
- * Height of a runner's name tag above its feet. The rival's floats higher so
+ * Height of a runner's name tag above its feet. Other runners' float higher so
  * the two never overlap when they're side by side.
  *
  * @param {number} id

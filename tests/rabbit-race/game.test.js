@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { drop } from '../../public/rabbit-race/src/carrot.js';
 import {
 	CHARGE_TIME,
 	GROUND_Y,
@@ -19,6 +20,7 @@ import {
 	startRace,
 	update,
 } from '../../public/rabbit-race/src/game.js';
+import { predict } from '../../public/rabbit-race/src/physics.js';
 import { createInitialState } from '../../public/rabbit-race/src/state.js';
 import { raceState, stubEffects } from './helpers.js';
 
@@ -32,24 +34,18 @@ function run(state, effects, ms) {
 }
 
 describe('startRace', () => {
-	it('builds runners, bushes and a hidden carrot, then counts down to go', () => {
+	it('builds the player, bushes and a hidden carrot, then counts down to go', () => {
 		const state = createInitialState(1, { type: 'lop', outfit: 'dress' });
 		const effects = stubEffects();
-		startRace(state, effects, 'rival', 99, { type: 'cocoa', outfit: 'cape' });
+		startRace(state, effects, 99);
 		expect(state.mode).toBe('countdown');
-		expect(state.runners).toHaveLength(2);
+		expect(state.runners).toHaveLength(1);
 		expect(state.runners[0]?.look).toEqual({ type: 'lop', outfit: 'dress' });
-		expect(state.runners[1]?.ai).not.toBeNull();
 		expect(state.spots).toHaveLength(state.course.spots.length);
 		expect(state.carrot.at).toBe('hidden');
 		update(state, 3100, effects);
 		expect(state.mode).toBe('race');
 		expect(effects.setCountdown).toHaveBeenLastCalledWith('Go!');
-	});
-
-	it('solo races have just the player', () => {
-		const { state } = raceState('solo');
-		expect(state.runners).toHaveLength(1);
 	});
 });
 
@@ -109,6 +105,31 @@ describe('bonks', () => {
 		expect(state.carrot).toMatchObject({ at: 'ground', x: dropX(state.course, 3), holder: -1 });
 		run(state, effects, HURT_MS + 50);
 		expect(me.x).toBe(respawnX(state.course, 3));
+	});
+});
+
+describe('dropped carrot', () => {
+	it('landing right on it picks it up without a tap', () => {
+		const { state, effects } = raceState();
+		const me = player(state);
+		const target = predict(state.course, me.x, 0.3, 1, 0, 0).end;
+		if (!target) throw new Error('no landing');
+		drop(state, target.x + 10);
+		doJump(state, me, effects, 0.3, 1);
+		run(state, effects, 1000);
+		expect(me.grounded).toBe(true);
+		expect(state.carrot).toMatchObject({ at: 'held', holder: 0 });
+	});
+
+	it('a landing farther off leaves it on the ground', () => {
+		const { state, effects } = raceState();
+		const me = player(state);
+		const target = predict(state.course, me.x, 0.3, 1, 0, 0).end;
+		if (!target) throw new Error('no landing');
+		drop(state, target.x + 60);
+		doJump(state, me, effects, 0.3, 1);
+		run(state, effects, 1000);
+		expect(state.carrot.at).toBe('ground');
 	});
 });
 

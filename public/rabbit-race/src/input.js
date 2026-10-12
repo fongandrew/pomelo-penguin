@@ -19,7 +19,6 @@ import {
 } from './game.js';
 
 /** @typedef {import('./state.js').State} State */
-/** @typedef {import('./state.js').RaceMode} RaceMode */
 /** @typedef {import('./ui.js').Effects} Effects */
 
 /**
@@ -128,6 +127,10 @@ export function attachInput(deps) {
 		e.preventDefault();
 		const w = toWorld(state, canvas, e.clientX, e.clientY);
 		const me = player(state);
+		const hit = tapTarget(state, w.x, w.y);
+		// A dropped carrot under (or behind) the bunny still answers a tap —
+		// picking it up beats starting a drag-to-aim.
+		if (hit?.kind === 'pickup' && doPickUp(state, effects, 0)) return;
 		// Grabbing the bunny starts a drag-to-aim hop: pull toward where you want
 		// to go, farther = bigger. Tiny drags cancel.
 		if (canJump(state, me) && Math.hypot(w.x - me.x, w.y - (me.y - BUNNY_H / 2)) < 42) {
@@ -139,7 +142,6 @@ export function attachInput(deps) {
 			aimStartX = w.x;
 			return;
 		}
-		const hit = tapTarget(state, w.x, w.y);
 		if (!hit) return;
 		if (hit.kind === 'take') doTake(state, effects, 0);
 		else if (hit.kind === 'pickup') {

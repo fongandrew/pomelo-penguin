@@ -9,8 +9,8 @@
  * - seed-derived: `course` (plus smashers/flames computed from `t`) — never sent;
  * - owned: each entry of `runners` — only its owner moves it;
  * - contested: `carrot` and `spots` — whoever grabs first wins.
- * The local player is always `runners[0]`; everyone else is driven by a
- * controller (today the CPU brain in ai.js, later a remote client).
+ * The local player is always `runners[0]`; anyone else would be driven by a
+ * remote client through the same game.js verbs.
  */
 
 import { generateCourse } from './course.js';
@@ -19,22 +19,13 @@ import { generateCourse } from './course.js';
 /** @typedef {import('./bunny.js').Look} Look */
 
 /** @typedef {'station' | 'countdown' | 'race' | 'done'} Mode */
-/** @typedef {'rival' | 'solo'} RaceMode */
 
 /**
  * @typedef {object} Charge
  * @property {number} dir -1 or 1.
  * @property {number} c Charge so far, 0..1.
  * @property {boolean} cancel Release would cancel (pointer slid off the button).
- * @property {number} target CPU only: release once `c` reaches this (else NaN).
  * @property {boolean} aim Drag-to-aim: `c` follows the drag instead of the clock.
- */
-
-/**
- * @typedef {object} AiState
- * @property {number} wait ms before the brain thinks again.
- * @property {number} takeTimer ms spent within reach of the carrot holder.
- * @property {() => number} rng
  */
 
 /**
@@ -54,7 +45,6 @@ import { generateCourse } from './course.js';
  * @property {number} hurtOb Obstacle index that did it.
  * @property {number} invulnMs
  * @property {number} landMs Squash timer after landing.
- * @property {AiState | null} ai Non-null for CPU runners.
  */
 
 /**
@@ -97,7 +87,6 @@ import { generateCourse } from './course.js';
 /**
  * @typedef {object} State
  * @property {Mode} mode
- * @property {RaceMode} raceMode
  * @property {boolean} paused
  * @property {number} seed
  * @property {Course} course
@@ -125,7 +114,6 @@ import { generateCourse } from './course.js';
 export function createInitialState(seed, look) {
 	return {
 		mode: 'station',
-		raceMode: 'rival',
 		paused: false,
 		seed,
 		course: generateCourse(seed),

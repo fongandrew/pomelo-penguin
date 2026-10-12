@@ -7,7 +7,7 @@
 
 /**
  * @typedef {'jump' | 'land' | 'ouch' | 'splash' | 'carrot' | 'rustle' | 'take' | 'tick'
- * 	| 'go' | 'win' | 'lose'} SoundName
+ * 	| 'go' | 'win'} SoundName
  */
 
 /**
@@ -98,11 +98,6 @@ export function createAudio() {
 				blip(a, 'sine', 659, 659, 0.12, 0.1, 0.12);
 				blip(a, 'sine', 784, 784, 0.12, 0.1, 0.24);
 				blip(a, 'sine', 1047, 1047, 0.3, 0.1, 0.36);
-				break;
-			case 'lose':
-				blip(a, 'triangle', 440, 440, 0.18, 0.09);
-				blip(a, 'triangle', 370, 370, 0.18, 0.09, 0.18);
-				blip(a, 'triangle', 311, 300, 0.36, 0.09, 0.36);
 				break;
 		}
 	}

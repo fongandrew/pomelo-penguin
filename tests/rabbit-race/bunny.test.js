@@ -5,7 +5,6 @@ import {
 	OUTFIT_IDS,
 	parseLook,
 	RABBIT_IDS,
-	rivalLook,
 	shade,
 } from '../../public/rabbit-race/src/bunny.js';
 import { draw } from '../../public/rabbit-race/src/render.js';
@@ -19,14 +18,6 @@ describe('looks', () => {
 		expect(parseLook({ type: 'lop' })).toBeNull();
 		expect(parseLook('lop')).toBeNull();
 		expect(parseLook(null)).toBeNull();
-	});
-
-	it("dresses the rival as a different rabbit than the player's", () => {
-		for (let i = 0; i < 20; i++) {
-			const r = rivalLook({ type: 'snow', outfit: 'tee' }, () => i / 20);
-			expect(r.type).not.toBe('snow');
-			expect(r.outfit).not.toBe('none');
-		}
 	});
 
 	it('draws every rabbit in every outfit and pose', () => {
@@ -54,7 +45,7 @@ describe('looks', () => {
 
 describe('render', () => {
 	it('draws a race frame headless', () => {
-		const { state } = raceState('rival');
+		const { state } = raceState(7, 1);
 		const me = /** @type {any} */ (state.runners[0]);
 		me.charge = { dir: 1, c: 0.5, cancel: false, target: NaN, aim: false };
 		state.carrot = { at: 'held', x: 0, holder: 1, guard: 0 };

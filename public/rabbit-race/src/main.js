@@ -4,7 +4,7 @@
  * `window.__game` test hook with deterministic drivers.
  */
 
-import { parseLook, rivalLook } from './bunny.js';
+import { parseLook } from './bunny.js';
 import { H, START_X, W } from './constants.js';
 import { generateCourse } from './course.js';
 import {
@@ -26,7 +26,6 @@ import { createInitialState } from './state.js';
 import { createEffects, findUIElements, loadBest, loadLook } from './ui.js';
 
 /** @typedef {import('./state.js').State} State */
-/** @typedef {import('./state.js').RaceMode} RaceMode */
 /** @typedef {import('./ui.js').Effects} Effects */
 
 export function start() {
@@ -76,7 +75,7 @@ export function start() {
 	function openStation() {
 		state.mode = 'station';
 		state.course = generateCourse(state.seed);
-		state.runners = [makeRunner(0, 'You', state.look, START_X, null)];
+		state.runners = [makeRunner(0, 'You', state.look, START_X)];
 		state.carrot = { at: 'hidden', x: 0, holder: -1, guard: 0 };
 		state.spots = state.course.spots.map(() => ({ searched: false, rustleMs: 0 }));
 		state.particles = [];
@@ -89,10 +88,9 @@ export function start() {
 		});
 	}
 
-	/** @param {RaceMode} mode */
-	function race(mode) {
+	function race() {
 		effects.unlockAudio();
-		startRace(state, effects, mode, randomSeed(), rivalLook(state.look, Math.random));
+		startRace(state, effects, randomSeed());
 	}
 
 	openStation();
@@ -111,8 +109,8 @@ export function start() {
 
 	/** @type {[string, () => void][]} */
 	const buttons = [
-		['solo-btn', () => race('solo')],
-		['again-btn', () => race(state.raceMode)],
+		['start-btn', race],
+		['again-btn', race],
 		['station-btn', openStation],
 		['end-station-btn', openStation],
 	];
@@ -160,7 +158,6 @@ function exposeDebug(state, effects, stop) {
 		stop,
 		debug: {
 			mode: () => state.mode,
-			raceMode: () => state.raceMode,
 			carrot: () => ({ ...state.carrot }),
 			course: () => state.course,
 			runner: (/** @type {number} */ i) => {
@@ -170,11 +167,10 @@ function exposeDebug(state, effects, stop) {
 			/**
 			 * Start a race on a fixed seed and skip the countdown.
 			 *
-			 * @param {RaceMode} mode
 			 * @param {number} seed
 			 */
-			begin(mode, seed) {
-				startRace(state, effects, mode, seed, { type: 'cocoa', outfit: 'cape' });
+			begin(seed) {
+				startRace(state, effects, seed);
 				state.countdownMs = 0;
 				state.mode = 'race';
 			},

@@ -1,13 +1,13 @@
 /**
  * Game rules and the fixed-step update. Verbs here (startRace, startCharge,
- * endCharge, doJump, search/grab/take, bonk) are what both the player's input
- * and the CPU rival's intents go through, so a networked opponent can drive a
- * runner with the exact same calls.
+ * endCharge, doJump, search/grab/take, bonk) take a runner rather than
+ * assuming the player, so a future networked opponent can drive a runner with
+ * the exact same calls.
  */
 
-import { think } from './ai.js';
 import { canTake, drop, pickUp, searchSpot, take } from './carrot.js';
 import {
+	AUTO_GRAB,
 	CHARGE_TIME,
 	COUNTDOWN_MS,
 	GROUND_Y,
@@ -19,11 +19,9 @@ import {
 } from './constants.js';
 import { dropX, generateCourse, respawnX } from './course.js';
 import { hitTest, jumpVelocity, step } from './physics.js';
-import { mulberry32 } from './rng.js';
 
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./state.js').Runner} Runner */
-/** @typedef {import('./state.js').RaceMode} RaceMode */
 /** @typedef {import('./bunny.js').Look} Look */
 /** @typedef {import('./ui.js').Effects} Effects */
 
@@ -40,10 +38,9 @@ const accum = new WeakMap();
  * @param {string} name
  * @param {Look} look
  * @param {number} x
- * @param {(() => number) | null} aiRng
  * @returns {Runner}
  */
-export function makeRunner(id, name, look, x, aiRng) {
+export function makeRunner(id, name, look, x) {
 	return {
 		id,
 		name,
@@ -60,7 +57,6 @@ export function makeRunner(id, name, look, x, aiRng) {
 		hurtOb: -1,
 		invulnMs: 0,
 		landMs: 0,
-		ai: aiRng ? { wait: 600, takeTimer: 0, rng: aiRng } : null,
 	};
 }
 
@@ -69,12 +65,9 @@ export function makeRunner(id, name, look, x, aiRng) {
  *
  * @param {State} state
  * @param {Effects} effects
- * @param {RaceMode} raceMode
  * @param {number} seed
- * @param {Look} rivalLook
  */
-export function startRace(state, effects, raceMode, seed, rivalLook) {
-	state.raceMode = raceMode;
+export function startRace(state, effects, seed) {
 	state.seed = seed;
 	state.course = generateCourse(seed);
 	state.t = 0;
@@ -85,13 +78,7 @@ export function startRace(state, effects, raceMode, seed, rivalLook) {
 	state.particles = [];
 	state.carrot = { at: 'hidden', x: 0, holder: -1, guard: 0 };
 	state.spots = state.course.spots.map(() => ({ searched: false, rustleMs: 0 }));
-	state.runners = [makeRunner(0, 'You', state.look, START_X, null)];
-	if (raceMode === 'rival') {
-		// The rival starts a hair behind so it's drawn just behind the player.
-		state.runners.push(
-			makeRunner(1, 'Rival', rivalLook, START_X - 24, mulberry32(seed ^ 0x9e37)),
-		);
-	}
+	state.runners = [makeRunner(0, 'You', state.look, START_X)];
 	accum.set(state, 0);
 	state.cam.x = 0;
 	effects.hideOverlays();
@@ -125,7 +112,7 @@ export function canJump(state, r) {
  */
 export function startCharge(state, r, dir) {
 	if (!canJump(state, r)) return false;
-	r.charge = { dir, c: 0, cancel: false, target: NaN, aim: false };
+	r.charge = { dir, c: 0, cancel: false, aim: false };
 	r.facing = dir;
 	return true;
 }
@@ -211,7 +198,9 @@ export function doSearch(state, effects, id, spot) {
 		sparkle(state, x, GROUND_Y - 40);
 		effects.play('carrot');
 		effects.toast(
-			id === 0 ? 'You found the golden carrot! 🥕' : 'Rival found the golden carrot!',
+			id === 0
+				? 'You found the golden carrot! 🥕'
+				: `${runnerName(state, id)} found the golden carrot!`,
 		);
 	} else if (res === 'empty') {
 		puff(state, x, GROUND_Y - 30, '#7cc46a', 8);
@@ -251,7 +240,11 @@ export function doTake(state, effects, id) {
 	const r = /** @type {Runner} */ (state.runners[id]);
 	sparkle(state, r.x, r.y - 40);
 	effects.play('take');
-	effects.toast(id === 0 ? 'You took the golden carrot! 🥕' : 'Rival took the golden carrot!');
+	effects.toast(
+		id === 0
+			? 'You took the golden carrot! 🥕'
+			: `${runnerName(state, id)} took the golden carrot!`,
+	);
 	effects.updateHud(state);
 	return true;
 }
@@ -362,15 +355,9 @@ export function fixedStep(state, effects) {
 			if (r.hurtMs <= 0) respawn(state, r);
 			continue;
 		}
-		if (r.ai) runIntent(state, effects, r);
 		if (r.charge) {
 			if (!r.charge.aim) r.charge.c = Math.min(1, r.charge.c + STEP_MS / CHARGE_TIME);
 			if (r.id === 0) effects.setChargeFill(r.charge.dir, r.charge.c, r.charge.cancel);
-			if (!Number.isNaN(r.charge.target) && r.charge.c >= r.charge.target) {
-				const c = r.charge;
-				r.charge = null;
-				doJump(state, r, effects, c.target, c.dir);
-			}
 		}
 		const wasGrounded = r.grounded;
 		const ev = step(state.course, r, state.t, r.invulnMs <= 0);
@@ -385,6 +372,10 @@ export function fixedStep(state, effects) {
 			r.landMs = 140;
 			puff(state, r.x, GROUND_Y, '#d9c7a3', 4);
 			if (r.id === 0) effects.play('land');
+			// Landing right on a dropped carrot scoops it up.
+			if (carrot.at === 'ground' && Math.abs(r.x - carrot.x) <= AUTO_GRAB) {
+				doPickUp(state, effects, r.id);
+			}
 		}
 		if (carrot.at === 'held' && carrot.holder === r.id) {
 			carrot.x = r.x;
@@ -401,26 +392,10 @@ export function fixedStep(state, effects) {
 
 /**
  * @param {State} state
- * @param {Effects} effects
- * @param {Runner} r
+ * @param {number} id
  */
-function runIntent(state, effects, r) {
-	const intent = think(state, r, STEP_MS);
-	if (!intent) return;
-	switch (intent.type) {
-		case 'hop':
-			if (startCharge(state, r, intent.dir) && r.charge) r.charge.target = intent.c;
-			break;
-		case 'search':
-			doSearch(state, effects, r.id, intent.spot);
-			break;
-		case 'pickup':
-			doPickUp(state, effects, r.id);
-			break;
-		case 'take':
-			doTake(state, effects, r.id);
-			break;
-	}
+function runnerName(state, id) {
+	return state.runners[id]?.name ?? 'Someone';
 }
 
 /**
@@ -431,19 +406,17 @@ function runIntent(state, effects, r) {
 function finish(state, effects, r) {
 	state.mode = 'done';
 	let best = false;
-	if (state.raceMode === 'solo') {
-		if (state.bestSolo === null || state.t < state.bestSolo) {
-			state.bestSolo = state.t;
-			best = true;
-			effects.saveBest(state.t);
-		}
+	if (r.id === 0 && (state.bestSolo === null || state.t < state.bestSolo)) {
+		state.bestSolo = state.t;
+		best = true;
+		effects.saveBest(state.t);
 	}
 	state.result = { winner: r.id, time: state.t, best };
 	for (const x of state.runners) x.charge = null;
 	effects.setChargeFill(-1, 0, false);
 	effects.setChargeFill(1, 0, false);
 	effects.setTake(false);
-	effects.play(r.id === 0 ? 'win' : 'lose');
+	effects.play('win');
 	for (let i = 0; i < 4; i++) sparkle(state, r.x + (i - 1.5) * 30, GROUND_Y - 60);
 	effects.updateHud(state);
 	effects.showEndCard(state);

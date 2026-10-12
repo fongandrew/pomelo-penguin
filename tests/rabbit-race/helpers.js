@@ -1,11 +1,10 @@
 import { vi } from 'vitest';
 
-import { startRace } from '../../public/rabbit-race/src/game.js';
+import { makeRunner, startRace } from '../../public/rabbit-race/src/game.js';
 import { createInitialState } from '../../public/rabbit-race/src/state.js';
 
 /** @typedef {import('../../public/rabbit-race/src/ui.js').Effects} Effects */
 /** @typedef {import('../../public/rabbit-race/src/state.js').State} State */
-/** @typedef {import('../../public/rabbit-race/src/state.js').RaceMode} RaceMode */
 
 /**
  * A no-op Effects stub backed by vitest mocks, so tests can assert on UI pokes
@@ -37,17 +36,21 @@ export function stubEffects(overrides = {}) {
 }
 
 /**
- * A race on a fixed seed with the countdown already over.
+ * A race on a fixed seed with the countdown already over. `others` adds that
+ * many extra (inert) runners for the carrot's contested rules.
  *
- * @param {RaceMode} [mode]
  * @param {number} [seed]
+ * @param {number} [others]
  * @returns {{ state: State, effects: Effects }}
  */
-export function raceState(mode = 'solo', seed = 7) {
+export function raceState(seed = 7, others = 0) {
 	const state = createInitialState(seed, { type: 'snow', outfit: 'tee' });
 	state.rng = () => 0.5;
 	const effects = stubEffects();
-	startRace(state, effects, mode, seed, { type: 'cocoa', outfit: 'cape' });
+	startRace(state, effects, seed);
+	for (let i = 1; i <= others; i++) {
+		state.runners.push(makeRunner(i, `Bunny ${i}`, { type: 'cocoa', outfit: 'cape' }, 120));
+	}
 	state.countdownMs = 0;
 	state.mode = 'race';
 	return { state, effects };

@@ -10,7 +10,6 @@ import { createAudio } from './audio.js';
 import { drawBunny, OUTFIT_IDS, OUTFITS, RABBIT_IDS, RABBITS } from './bunny.js';
 
 /** @typedef {import('./state.js').State} State */
-/** @typedef {import('./state.js').RaceMode} RaceMode */
 /** @typedef {import('./bunny.js').Look} Look */
 /** @typedef {import('./audio.js').SoundName} SoundName */
 
@@ -320,25 +319,12 @@ export function createEffects(el) {
 		showEndCard(state) {
 			const res = state.result;
 			if (!res) return;
-			const won = res.winner === 0;
-			if (el.endTitle) {
-				el.endTitle.textContent =
-					state.raceMode === 'solo'
-						? 'Finished! 🎉'
-						: won
-							? 'You win! 🎉'
-							: 'Rival wins!';
-			}
+			if (el.endTitle) el.endTitle.textContent = 'Finished! 🎉';
 			if (el.endSub) {
 				const time = formatTime(res.time);
-				el.endSub.textContent =
-					state.raceMode === 'solo'
-						? res.best
-							? `New best time: ${time}!`
-							: `Time: ${time} · Best: ${formatTime(state.bestSolo ?? res.time)}`
-						: won
-							? `You carried the golden carrot home in ${time}.`
-							: 'The rival got the golden carrot over the line. Try again!';
+				el.endSub.textContent = res.best
+					? `New best time: ${time}!`
+					: `Time: ${time} · Best: ${formatTime(state.bestSolo ?? res.time)}`;
 			}
 			if (endTimer) clearTimeout(endTimer);
 			endTimer = setTimeout(() => el.endScreen?.classList.add('show'), 900);

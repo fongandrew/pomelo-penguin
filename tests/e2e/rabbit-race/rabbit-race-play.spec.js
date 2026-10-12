@@ -15,7 +15,7 @@ test('changing station picks carry into a race, and holding › hops', async ({ 
 	await page.locator('#outfit-chips .chip[data-id="cape"]').click();
 	await expect(page.locator('#type-chips .chip.on')).toHaveAttribute('data-id', 'ginger');
 
-	await page.locator('#solo-btn').click();
+	await page.locator('#start-btn').click();
 	await expect(page.locator('#station-screen')).toBeHidden();
 	const look = await page.evaluate(
 		() => /** @type {any} */ (window).__game.state.runners[0].look,
@@ -47,14 +47,14 @@ test('changing station picks carry into a race, and holding › hops', async ({ 
 	await expect(page.locator('#outfit-chips .chip.on')).toHaveAttribute('data-id', 'cape');
 });
 
-test('a solo run: find the carrot, drop it, get it back, finish', async ({ page }) => {
+test('a run: find the carrot, drop it, get it back, finish', async ({ page }) => {
 	await page.goto('/rabbit-race/');
 	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
 
 	const result = await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
 		g.pause();
-		g.debug.begin('solo', 1234);
+		g.debug.begin(1234);
 		const course = g.debug.course();
 		const k = course.carrotSpot;
 
@@ -91,4 +91,35 @@ test('a solo run: find the carrot, drop it, get it back, finish', async ({ page 
 
 	await page.locator('#end-station-btn').click();
 	await expect(page.locator('#station-screen')).toBeVisible();
+});
+
+test('a dropped carrot under the bunny still picks up on tap', async ({ page }) => {
+	await page.goto('/rabbit-race/');
+	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
+
+	// Stand the bunny right on top of a dropped carrot.
+	const at = await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		g.debug.begin(1234);
+		g.state.carrot = { at: 'ground', x: 300, holder: -1, guard: 0 };
+		g.debug.teleport(0, 300);
+		g.state.cam.x = 0;
+		g.pause();
+		return { x: 300 - g.state.cam.x, y: 440 - 14 - g.state.cam.y, view: g.state.view };
+	});
+
+	// Tap where the carrot is drawn — squarely on the bunny.
+	const box = await page.locator('canvas#game').boundingBox();
+	if (!box) throw new Error('no canvas');
+	await page.mouse.click(
+		box.x + (at.x / at.view.w) * box.width,
+		box.y + (at.y / at.view.h) * box.height,
+	);
+	expect(
+		await page.evaluate(() => /** @type {any} */ (window).__game.debug.carrot()),
+	).toMatchObject({ at: 'held', holder: 0 });
+	// It was a pickup, not the start of a drag-to-aim hop.
+	expect(
+		await page.evaluate(() => /** @type {any} */ (window).__game.state.runners[0].charge),
+	).toBe(null);
 });

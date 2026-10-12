@@ -68,22 +68,6 @@ export function parseLook(v) {
 }
 
 /**
- * A rival look that doesn't match the player's rabbit type.
- *
- * @param {Look} mine
- * @param {() => number} rng
- * @returns {Look}
- */
-export function rivalLook(mine, rng) {
-	const types = RABBIT_IDS.filter((t) => t !== mine.type);
-	const outfits = OUTFIT_IDS.filter((o) => o !== 'none');
-	return {
-		type: /** @type {RabbitType} */ (types[Math.floor(rng() * types.length)]),
-		outfit: /** @type {Outfit} */ (outfits[Math.floor(rng() * outfits.length)]),
-	};
-}
-
-/**
  * @typedef {object} PoseOpts
  * @property {number} [facing] -1 faces left.
  * @property {number} [crouch] 0..1 — charging a jump.
@@ -122,16 +106,19 @@ export function drawBunny(ctx, x, y, look, opts = {}) {
 	const line = 'rgba(60,40,30,.55)';
 	ctx.lineWidth = 1.4;
 
-	// Cape flows out behind everything.
+	// The cape hangs from the shoulders and fans out behind the back; its
+	// collar is drawn over the body further down.
 	if (look.outfit === 'cape') {
-		const flap = Math.sin(t / 140) * 3 + (air ? 6 : 0);
+		const flap = Math.sin(t / 140) * 3 + (air ? 8 : 0);
+		const lift = air ? 8 : 0;
 		ctx.fillStyle = outfit.color;
 		ctx.strokeStyle = outfit.trim;
 		ctx.beginPath();
-		ctx.moveTo(2, -30);
-		ctx.quadraticCurveTo(-14, -26, -24 - flap, -6);
-		ctx.lineTo(-8, -4);
-		ctx.quadraticCurveTo(-4, -18, 6, -26);
+		ctx.moveTo(6, -29);
+		ctx.quadraticCurveTo(-14, -34, -26 - flap, -10 - lift);
+		ctx.quadraticCurveTo(-29 - flap, -3 - lift, -24 - flap, -1 - lift);
+		ctx.quadraticCurveTo(-18, -4, -10, -4);
+		ctx.quadraticCurveTo(-6, -18, 6, -25);
 		ctx.closePath();
 		ctx.fill();
 		ctx.stroke();
@@ -247,6 +234,20 @@ export function drawBunny(ctx, x, y, look, opts = {}) {
 	ctx.beginPath();
 	ctx.ellipse(hx + 3, hy + 3, 3, 2, 0, 0, Math.PI * 2);
 	ctx.fill();
+
+	if (look.outfit === 'cape') {
+		ctx.fillStyle = outfit.color;
+		ctx.strokeStyle = outfit.trim;
+		ctx.lineWidth = 1.4;
+		ctx.beginPath();
+		ctx.ellipse(2, -26, 9, 3.2, 0.15, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = '#f2c230';
+		ctx.beginPath();
+		ctx.arc(9, -25, 2.2, 0, Math.PI * 2);
+		ctx.fill();
+	}
 
 	if (look.outfit === 'scarf') {
 		ctx.fillStyle = outfit.color;

@@ -50,6 +50,9 @@ export const PIT_LIP = 6;
 export const START_X = 120;
 export const REACH = 150;
 
+/** Landing this close to a dropped carrot picks it up without a tap. */
+export const AUTO_GRAB = 26;
+
 /** "Take" works when the carrot holder is this close. */
 export const TAKE_RANGE = 90;
 
@@ -72,9 +75,3 @@ export const TREE_TRUNK_HW = 9;
 export const SMASHER_W = 64;
 export const SMASHER_BLOCK_H = 44;
 export const SMASHER_LIFT = 170;
-
-/** The CPU rival's charge noise (± fraction of a full charge) and think time. */
-export const AI_ERR = 0.035;
-export const AI_BLUNDER = 0.06;
-export const AI_THINK_MS = /** @type {[number, number]} */ ([380, 720]);
-export const AI_TAKE_DELAY = 550;
