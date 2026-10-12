@@ -25,6 +25,12 @@ import { predict } from './physics.js';
 const TAU = Math.PI * 2;
 
 /**
+ * The art's toes are its lowest pixels; drawn exactly at the ground line the
+ * bunny looks like it's hovering over the grass band, so plant it a bit lower.
+ */
+const FOOT_SINK = 6;
+
+/**
  * @param {CanvasRenderingContext2D} ctx
  * @param {State} state
  */
@@ -315,34 +321,26 @@ function drawObstacle(ctx, ob, t, now) {
 				ctx.ellipse(cx, y, 3, 6, 0, 0, TAU);
 				ctx.stroke();
 			}
-			// Stone block with a grumpy face.
+			// Stone block with a row of teeth along its bottom edge.
 			ctx.fillStyle = '#8d939c';
 			ctx.strokeStyle = '#5d636c';
 			ctx.lineWidth = 3;
 			roundRect(ctx, ob.x0, topY, ob.x1 - ob.x0, SMASHER_BLOCK_H, 6);
 			ctx.fill();
 			ctx.stroke();
+			// Evenly spaced across the block, inset from the rounded corners.
 			ctx.fillStyle = '#5d636c';
-			for (let x = ob.x0 + 6; x < ob.x1 - 4; x += 12) {
-				ctx.beginPath();
-				ctx.moveTo(x, bottomY);
-				ctx.lineTo(x + 6, bottomY + 7);
-				ctx.lineTo(x + 12, bottomY);
-				ctx.fill();
-			}
-			ctx.fillStyle = '#2b2026';
-			ctx.fillRect(cx - 16, topY + 14, 8, 6);
-			ctx.fillRect(cx + 8, topY + 14, 8, 6);
-			ctx.strokeStyle = '#2b2026';
-			ctx.lineWidth = 2.5;
+			const teeth = 5;
+			const inset = 5;
+			const tw = (ob.x1 - ob.x0 - inset * 2) / teeth;
 			ctx.beginPath();
-			ctx.moveTo(cx - 19, topY + 10);
-			ctx.lineTo(cx - 7, topY + 13);
-			ctx.moveTo(cx + 19, topY + 10);
-			ctx.lineTo(cx + 7, topY + 13);
-			ctx.moveTo(cx - 8, topY + 32);
-			ctx.lineTo(cx + 8, topY + 32);
-			ctx.stroke();
+			for (let i = 0; i < teeth; i++) {
+				const x = ob.x0 + inset + i * tw;
+				ctx.moveTo(x, bottomY - 1);
+				ctx.lineTo(x + tw / 2, bottomY + 7);
+				ctx.lineTo(x + tw, bottomY - 1);
+			}
+			ctx.fill();
 			break;
 		}
 	}
@@ -426,17 +424,7 @@ function drawSpots(ctx, state, x0, x1) {
 		const searched = s?.searched ?? false;
 		const shake = s && s.rustleMs > 0 ? Math.sin(s.rustleMs / 25) * 4 : 0;
 		const bx = sx + shake;
-		ctx.fillStyle = searched ? '#8cbf6e' : '#4caf50';
-		ctx.strokeStyle = searched ? '#6e9e55' : '#358a3a';
-		ctx.lineWidth = 2;
-		ctx.beginPath();
-		ctx.arc(bx - 20, GROUND_Y - 14, 16, 0, TAU);
-		ctx.arc(bx + 20, GROUND_Y - 14, 16, 0, TAU);
-		ctx.arc(bx, GROUND_Y - 26, 22, 0, TAU);
-		ctx.fill();
-		ctx.stroke();
-		ctx.fillStyle = searched ? '#8cbf6e' : '#4caf50';
-		ctx.fillRect(bx - 34, GROUND_Y - 14, 68, 14);
+		drawBush(ctx, bx, searched);
 		if (!searched) {
 			ctx.fillStyle = '#e8546b';
 			for (const [dx, dy] of [
@@ -466,6 +454,48 @@ function drawSpots(ctx, state, x0, x1) {
 			tapMe(ctx, sx, GROUND_Y - 62, state.clock);
 		}
 	});
+}
+
+/** Bush lumps as [dx, dy above ground, radius]; overlapping so there are no gaps. */
+const BUSH_LUMPS = [
+	[-24, 14, 15],
+	[24, 14, 15],
+	[-10, 22, 19],
+	[12, 22, 19],
+	[0, 30, 20],
+];
+
+/**
+ * One solid bush: stroke every lump fat first, then fill them all on top, so
+ * only the outside edge keeps an outline. Clipped flat where it meets the grass.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} bx
+ * @param {boolean} searched
+ */
+function drawBush(ctx, bx, searched) {
+	ctx.save();
+	ctx.beginPath();
+	ctx.rect(bx - 60, GROUND_Y - 80, 120, 82);
+	ctx.clip();
+	ctx.beginPath();
+	for (const [dx, dy, r] of BUSH_LUMPS) {
+		const x = bx + /** @type {number} */ (dx);
+		const y = GROUND_Y - /** @type {number} */ (dy);
+		ctx.moveTo(x + /** @type {number} */ (r), y);
+		ctx.arc(x, y, /** @type {number} */ (r), 0, TAU);
+	}
+	ctx.strokeStyle = searched ? '#6e9e55' : '#2f7d34';
+	ctx.lineWidth = 5;
+	ctx.stroke();
+	ctx.fillStyle = searched ? '#8cbf6e' : '#4caf50';
+	ctx.fill();
+	// A soft highlight on the top lump.
+	ctx.fillStyle = searched ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.16)';
+	ctx.beginPath();
+	ctx.ellipse(bx - 6, GROUND_Y - 38, 9, 5, -0.4, 0, TAU);
+	ctx.fill();
+	ctx.restore();
 }
 
 /**
@@ -548,7 +578,7 @@ function drawRunner(ctx, state, r) {
 		ctx.fill();
 	}
 	const crouch = r.charge ? 0.3 + r.charge.c * 0.7 : r.landMs > 0 ? r.landMs / 140 : 0;
-	drawBunny(ctx, r.x, r.y, r.look, {
+	drawBunny(ctx, r.x, r.y + FOOT_SINK, r.look, {
 		facing: r.facing,
 		crouch,
 		vy: r.vy,
