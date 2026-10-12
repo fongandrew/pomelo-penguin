@@ -13,6 +13,7 @@ const CACHE = `rabbit-race-${VERSION}`;
 
 const PRECACHE = [
 	'./',
+	'./apple-touch-icon.png',
 	'./assets/outfit1.png',
 	'./assets/outfit2.png',
 	'./assets/outfit3.png',
@@ -22,8 +23,13 @@ const PRECACHE = [
 	'./assets/rabbit-brown.png',
 	'./assets/rabbit-patches.png',
 	'./assets/rabbit-white.png',
+	'./favicon-96x96.png',
+	'./favicon.ico',
 	'./favicon.svg',
+	'./icon-192.png',
+	'./icon-512.png',
 	'./index.html',
+	'./site.webmanifest',
 	'./src/audio.js',
 	'./src/bunny.js',
 	'./src/carrot.js',
