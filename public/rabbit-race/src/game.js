@@ -1,11 +1,12 @@
 /**
- * Game rules and the fixed-step update. Verbs here (startRace, startCharge,
- * endCharge, doJump, search/grab/take, bonk) take a runner rather than
- * assuming the player, so a future networked opponent can drive a runner with
- * the exact same calls.
+ * Game rules and the fixed-step update. The local player's verbs (charge,
+ * jump, search, grab, take) live here; anything that changes the carrot goes
+ * through `claim`, which solo play applies directly and online play hands to
+ * the session (`state.link`) to be ordered by the relay. Remote runners are
+ * moved by multi.js from their owners' snapshots and skipped by the physics.
  */
 
-import { canTake, drop, pickUp, searchSpot, take } from './carrot.js';
+import { applyClaim, canPickUp, canSearch, canTake, cloneContest, freshContest } from './carrot.js';
 import {
 	AUTO_GRAB,
 	CHARGE_TIME,
@@ -23,6 +24,8 @@ import { hitTest, jumpVelocity, step } from './physics.js';
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./state.js').Runner} Runner */
 /** @typedef {import('./bunny.js').Look} Look */
+/** @typedef {import('./carrot.js').Claim} Claim */
+/** @typedef {import('./carrot.js').Contest} Contest */
 /** @typedef {import('./ui.js').Effects} Effects */
 
 /**
@@ -33,14 +36,18 @@ import { hitTest, jumpVelocity, step } from './physics.js';
  */
 const accum = new WeakMap();
 
+/** Online, at most this many catch-up steps per frame before skipping ahead. */
+const MAX_CATCHUP_STEPS = 120;
+
 /**
  * @param {number} id
  * @param {string} name
  * @param {Look} look
  * @param {number} x
+ * @param {boolean} [remote]
  * @returns {Runner}
  */
-export function makeRunner(id, name, look, x) {
+export function makeRunner(id, name, look, x, remote = false) {
 	return {
 		id,
 		name,
@@ -57,11 +64,14 @@ export function makeRunner(id, name, look, x) {
 		hurtOb: -1,
 		invulnMs: 0,
 		landMs: 0,
+		remote,
+		stale: false,
 	};
 }
 
 /**
- * Build a fresh race on `seed` and start the countdown.
+ * Build a fresh race on `seed` and start the countdown. Leaves just the local
+ * player on the track; an online session adds the others.
  *
  * @param {State} state
  * @param {Effects} effects
@@ -75,9 +85,10 @@ export function startRace(state, effects, seed) {
 	state.mode = 'countdown';
 	state.result = null;
 	state.warnedFinish = false;
+	state.claimedFinish = false;
 	state.particles = [];
-	state.carrot = { at: 'hidden', x: 0, holder: -1, guard: 0 };
-	state.spots = state.course.spots.map(() => ({ searched: false, rustleMs: 0 }));
+	state.contest = freshContest(state.course.spots.length);
+	state.rustle = state.course.spots.map(() => 0);
 	state.runners = [makeRunner(0, 'You', state.look, START_X)];
 	accum.set(state, 0);
 	state.cam.x = 0;
@@ -102,7 +113,7 @@ export function player(state) {
  * @param {Runner} r
  */
 export function canJump(state, r) {
-	return state.mode === 'race' && r.grounded && r.hurtMs <= 0 && !r.charge;
+	return state.mode === 'race' && !r.remote && r.grounded && r.hurtMs <= 0 && !r.charge;
 }
 
 /**
@@ -140,7 +151,7 @@ export function endCharge(state, r, effects) {
  * @param {number} dir
  */
 export function doJump(state, r, effects, c, dir) {
-	if (state.mode !== 'race' || !r.grounded || r.hurtMs > 0) return;
+	if (state.mode !== 'race' || r.remote || !r.grounded || r.hurtMs > 0) return;
 	const v = jumpVelocity(c, dir);
 	r.vx = v.vx;
 	r.vy = v.vy;
@@ -154,6 +165,85 @@ export function doJump(state, r, effects, c, dir) {
 }
 
 /**
+ * Make a carrot claim for the local player. Solo play applies it on the spot;
+ * online, the session applies it optimistically and the relay's order has the
+ * final say (see carrot.js).
+ *
+ * @param {State} state
+ * @param {Effects} effects
+ * @param {Claim} c
+ */
+export function claim(state, effects, c) {
+	if (state.link) {
+		state.link.claim(c);
+		return;
+	}
+	const prev = cloneContest(state.contest);
+	applyClaim(state.contest, state.course.carrotSpot, c, 0, state.t);
+	contestChanged(state, effects, prev);
+	if (state.contest.winner >= 0 && state.mode === 'race')
+		finish(state, effects, state.contest.winner);
+}
+
+/**
+ * React to the carrot changing hands — locally predicted or confirmed by the
+ * relay, by us or by anyone else: toasts, sounds and sparkles.
+ *
+ * @param {State} state
+ * @param {Effects} effects
+ * @param {Contest} prev
+ * @param {boolean} [beaten] Our own grab just lost a race (online rollback), so
+ *   "they took yours" would be wrong — they simply got there first.
+ */
+export function contestChanged(state, effects, prev, beaten = false) {
+	const cur = state.contest;
+	cur.searched.forEach((done, i) => {
+		if (done && !prev.searched[i]) {
+			state.rustle[i] = 450;
+			puff(state, state.course.spots[i] ?? 0, GROUND_Y - 30, '#7cc46a', 8);
+		}
+	});
+	const a = prev.carrot;
+	const b = cur.carrot;
+	if (a.at !== b.at || a.holder !== b.holder) {
+		const who = runnerName(state, b.holder);
+		const was = runnerName(state, a.holder);
+		if (b.at === 'held') {
+			const r = state.runners[b.holder];
+			if (r) sparkle(state, r.x, r.y - 40);
+			if (beaten && a.holder === 0) {
+				effects.toast(`${who} got there first!`);
+			} else if (a.at === 'held') {
+				effects.play('take');
+				effects.toast(
+					b.holder === 0
+						? 'You took the golden carrot! 🥕'
+						: a.holder === 0
+							? `${who} took your golden carrot!`
+							: `${who} took the golden carrot!`,
+				);
+			} else {
+				effects.play('carrot');
+				const verb = a.at === 'hidden' ? 'found' : 'grabbed';
+				effects.toast(
+					b.holder === 0
+						? `You ${verb} the golden carrot! 🥕`
+						: `${who} ${verb} the golden carrot!`,
+				);
+			}
+		} else if (b.at === 'ground' && a.at === 'held') {
+			effects.toast(
+				a.holder === 0
+					? 'Oops! You dropped the golden carrot!'
+					: `${was} dropped the golden carrot!`,
+			);
+		}
+		if (b.holder !== 0) state.claimedFinish = false;
+	}
+	effects.updateHud(state);
+}
+
+/**
  * The player's "action": take if the holder is close, else grab a dropped
  * carrot in reach, else search the nearest bush in reach.
  *
@@ -164,10 +254,8 @@ export function doJump(state, r, effects, c, dir) {
 export function playerAction(state, effects) {
 	if (state.mode !== 'race') return false;
 	const me = player(state);
-	if (canTake(state, 0)) return doTake(state, effects, 0);
-	if (state.carrot.at === 'ground' && Math.abs(state.carrot.x - me.x) <= REACH) {
-		return doPickUp(state, effects, 0);
-	}
+	if (canTake(state, 0)) return doTake(state, effects);
+	if (canPickUp(state, 0)) return doPickUp(state, effects);
 	let best = -1;
 	let bestD = Infinity;
 	state.course.spots.forEach((x, i) => {
@@ -178,74 +266,57 @@ export function playerAction(state, effects) {
 		}
 	});
 	if (best >= 0) {
-		doSearch(state, effects, 0, best);
+		doSearch(state, effects, best);
 		return true;
 	}
 	return false;
 }
 
 /**
+ * Search bush `spot` as the local player.
+ *
  * @param {State} state
  * @param {Effects} effects
- * @param {number} id
  * @param {number} spot
+ * @returns {'found' | 'empty' | 'far' | 'searched'}
  */
-export function doSearch(state, effects, id, spot) {
+export function doSearch(state, effects, spot) {
 	if (state.mode !== 'race') return 'far';
-	const res = searchSpot(state, id, spot);
-	const x = state.course.spots[spot] ?? 0;
-	if (res === 'found') {
-		sparkle(state, x, GROUND_Y - 40);
-		effects.play('carrot');
-		effects.toast(
-			id === 0
-				? 'You found the golden carrot! 🥕'
-				: `${runnerName(state, id)} found the golden carrot!`,
-		);
-	} else if (res === 'empty') {
-		puff(state, x, GROUND_Y - 30, '#7cc46a', 8);
-		if (id === 0) {
-			effects.play('rustle');
-			effects.toast('Nothing in this bush…', 1200);
-		}
-	} else if (res === 'far' && id === 0) {
+	if (!canSearch(state, 0, spot)) {
 		effects.toast('Hop closer to search!', 1200);
+		return 'far';
 	}
-	effects.updateHud(state);
-	return res;
+	state.rustle[spot] = 450;
+	if (state.contest.searched[spot]) return 'searched';
+	claim(state, effects, { type: 'search', spot });
+	const c = state.contest.carrot;
+	if (c.at === 'held' && c.holder === 0 && spot === state.course.carrotSpot) return 'found';
+	effects.play('rustle');
+	effects.toast('Nothing in this bush…', 1200);
+	return 'empty';
 }
 
 /**
+ * Pick the dropped carrot up as the local player.
+ *
  * @param {State} state
  * @param {Effects} effects
- * @param {number} id
  */
-export function doPickUp(state, effects, id) {
-	if (state.mode !== 'race' || !pickUp(state, id)) return false;
-	const r = /** @type {Runner} */ (state.runners[id]);
-	sparkle(state, r.x, r.y - 40);
-	effects.play('carrot');
-	if (id === 0) effects.toast('Got the golden carrot back! 🥕');
-	effects.updateHud(state);
+export function doPickUp(state, effects) {
+	if (state.mode !== 'race' || !canPickUp(state, 0)) return false;
+	claim(state, effects, { type: 'pickup' });
 	return true;
 }
 
 /**
+ * Take the carrot off whoever has it, as the local player.
+ *
  * @param {State} state
  * @param {Effects} effects
- * @param {number} id
  */
-export function doTake(state, effects, id) {
-	if (state.mode !== 'race' || !take(state, id)) return false;
-	const r = /** @type {Runner} */ (state.runners[id]);
-	sparkle(state, r.x, r.y - 40);
-	effects.play('take');
-	effects.toast(
-		id === 0
-			? 'You took the golden carrot! 🥕'
-			: `${runnerName(state, id)} took the golden carrot!`,
-	);
-	effects.updateHud(state);
+export function doTake(state, effects) {
+	if (state.mode !== 'race' || !canTake(state, 0)) return false;
+	claim(state, effects, { type: 'take', from: state.contest.carrot.holder });
 	return true;
 }
 
@@ -267,9 +338,9 @@ export function bonk(state, effects, r, k) {
 	r.charge = null;
 	r.vx = 0;
 	r.vy = 0;
-	if (state.carrot.at === 'held' && state.carrot.holder === r.id) {
-		drop(state, dropX(state.course, k));
-		if (r.id === 0) effects.toast('Oops! You dropped the golden carrot!');
+	const c = state.contest.carrot;
+	if (r.id === 0 && c.at === 'held' && c.holder === 0) {
+		claim(state, effects, { type: 'drop', x: dropX(state.course, k) });
 	}
 	const color = ob.kind === 'water' ? '#6ec3f0' : ob.kind === 'fire' ? '#ff9a3c' : '#ffffff';
 	puff(state, r.x, r.y - 18, color, 14);
@@ -298,7 +369,9 @@ function respawn(state, r) {
 }
 
 /**
- * Real-time update: countdown, then fixed physics steps.
+ * Real-time update: countdown, then fixed physics steps. Solo play runs its
+ * own clock; online, the race clock is the relay's (`link.raceTime()`), so
+ * smashers and flames line up on every screen.
  *
  * @param {State} state
  * @param {number} dt Frame ms.
@@ -307,11 +380,13 @@ function respawn(state, r) {
 export function update(state, dt, effects) {
 	state.clock += dt;
 	updateParticles(state, dt);
-	for (const s of state.spots) s.rustleMs = Math.max(0, s.rustleMs - dt);
+	state.rustle = state.rustle.map((ms) => Math.max(0, ms - dt));
+	const link = state.link;
+	link?.frame(dt);
 
 	if (state.mode === 'countdown') {
 		const before = Math.ceil(state.countdownMs / 1000);
-		state.countdownMs -= dt;
+		state.countdownMs = link ? -link.raceTime() : state.countdownMs - dt;
 		const after = Math.ceil(state.countdownMs / 1000);
 		if (after !== before && after > 0) effects.play('tick');
 		if (state.countdownMs <= 0) {
@@ -322,12 +397,20 @@ export function update(state, dt, effects) {
 		effects.setCountdown(state.countdownMs > 0 ? String(after) : 'Go!');
 	}
 	if (state.mode === 'race') {
-		let acc = (accum.get(state) ?? 0) + dt;
-		while (acc >= STEP_MS && state.mode === 'race') {
-			fixedStep(state, effects);
-			acc -= STEP_MS;
+		if (link) {
+			const target = link.raceTime();
+			if (target - state.t > MAX_CATCHUP_STEPS * STEP_MS) {
+				state.t = target - MAX_CATCHUP_STEPS * STEP_MS;
+			}
+			while (state.t + STEP_MS <= target && state.mode === 'race') fixedStep(state, effects);
+		} else {
+			let acc = (accum.get(state) ?? 0) + dt;
+			while (acc >= STEP_MS && state.mode === 'race') {
+				fixedStep(state, effects);
+				acc -= STEP_MS;
+			}
+			accum.set(state, acc);
 		}
-		accum.set(state, acc);
 		effects.updateTimer(state);
 		effects.setTake(canTake(state, 0));
 	}
@@ -335,17 +418,15 @@ export function update(state, dt, effects) {
 }
 
 /**
- * One fixed simulation step for every runner.
+ * One fixed simulation step for every locally simulated runner.
  *
  * @param {State} state
  * @param {Effects} effects
  */
 export function fixedStep(state, effects) {
 	state.t += STEP_MS;
-	const carrot = state.carrot;
-	carrot.guard = Math.max(0, carrot.guard - STEP_MS);
-
 	for (const r of state.runners) {
+		if (r.remote) continue;
 		r.invulnMs = Math.max(0, r.invulnMs - STEP_MS);
 		r.landMs = Math.max(0, r.landMs - STEP_MS);
 		if (r.hurtMs > 0) {
@@ -368,22 +449,23 @@ export function fixedStep(state, effects) {
 				continue;
 			}
 		}
+		const carrot = state.contest.carrot;
 		if (!wasGrounded && r.grounded) {
 			r.landMs = 140;
 			puff(state, r.x, GROUND_Y, '#d9c7a3', 4);
 			if (r.id === 0) effects.play('land');
 			// Landing right on a dropped carrot scoops it up.
-			if (carrot.at === 'ground' && Math.abs(r.x - carrot.x) <= AUTO_GRAB) {
-				doPickUp(state, effects, r.id);
+			if (r.id === 0 && carrot.at === 'ground' && Math.abs(r.x - carrot.x) <= AUTO_GRAB) {
+				doPickUp(state, effects);
 			}
 		}
-		if (carrot.at === 'held' && carrot.holder === r.id) {
-			carrot.x = r.x;
-			if (r.x >= state.course.finishX) {
-				finish(state, effects, r);
-				return;
+		if (r.id !== 0 || state.mode !== 'race') continue;
+		if (carrot.at === 'held' && carrot.holder === 0) {
+			if (r.x >= state.course.finishX && !state.claimedFinish) {
+				state.claimedFinish = true;
+				claim(state, effects, { type: 'finish' });
 			}
-		} else if (r.id === 0 && r.x >= state.course.finishX && !state.warnedFinish) {
+		} else if (r.x >= state.course.finishX && !state.warnedFinish) {
 			state.warnedFinish = true;
 			effects.toast('You need the golden carrot to finish! 🥕');
 		}
@@ -399,27 +481,31 @@ function runnerName(state, id) {
 }
 
 /**
+ * The race is over: `winner` crossed the line with the carrot.
+ *
  * @param {State} state
  * @param {Effects} effects
- * @param {Runner} r
+ * @param {number} winner Runner id.
  */
-function finish(state, effects, r) {
+export function finish(state, effects, winner) {
+	if (state.mode === 'done') return;
 	state.mode = 'done';
 	let best = false;
-	if (r.id === 0 && (state.bestSolo === null || state.t < state.bestSolo)) {
+	if (!state.link && winner === 0 && (state.bestSolo === null || state.t < state.bestSolo)) {
 		state.bestSolo = state.t;
 		best = true;
 		effects.saveBest(state.t);
 	}
-	state.result = { winner: r.id, time: state.t, best };
+	state.result = { winner, time: state.t, best };
 	for (const x of state.runners) x.charge = null;
 	effects.setChargeFill(-1, 0, false);
 	effects.setChargeFill(1, 0, false);
 	effects.setTake(false);
-	effects.play('win');
-	for (let i = 0; i < 4; i++) sparkle(state, r.x + (i - 1.5) * 30, GROUND_Y - 60);
+	effects.play(winner === 0 ? 'win' : 'ouch');
+	const r = state.runners[winner];
+	if (r) for (let i = 0; i < 4; i++) sparkle(state, r.x + (i - 1.5) * 30, GROUND_Y - 60);
 	effects.updateHud(state);
-	effects.showEndCard(state);
+	effects.showEndCard(state, state.link?.endInfo());
 }
 
 /**

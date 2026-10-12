@@ -61,9 +61,38 @@
 						<div class="chips" id="outfit-chips"></div>
 					</div>
 				</div>
-				<div class="cardbtns">
-					<button class="btn big" id="start-btn">Start race</button>
+				<div class="cardbtns" id="solo-panel">
+					<button class="btn big" id="start-btn">Race solo</button>
+					<button class="btn big friend" id="friend-btn">Race a friend</button>
 				</div>
+				<div class="lobby hidden" id="join-panel">
+					<button class="btn big friend" id="host-btn">Start a room</button>
+					<div class="joinrow">
+						<span>or join one:</span>
+						<input
+							id="code-input"
+							maxlength="6"
+							placeholder="CODE"
+							autocomplete="off"
+							autocapitalize="characters"
+							spellcheck="false"
+						/>
+						<button class="btn" id="join-btn">Join</button>
+					</div>
+					<button class="btn plain" id="join-back">Back</button>
+				</div>
+				<div class="lobby hidden" id="room-panel">
+					<div class="roomhead">
+						<div class="roomcode">Room <b id="room-code">----</b></div>
+						<div class="roomstatus" id="room-status"></div>
+					</div>
+					<div class="roomplayers" id="room-players"></div>
+					<div class="cardbtns">
+						<button class="btn big" id="mp-start-btn">Start race</button>
+						<button class="btn" id="leave-btn">Leave room</button>
+					</div>
+				</div>
+				<p class="lobby-err" id="lobby-err"></p>
 			</div>
 		</div>
 

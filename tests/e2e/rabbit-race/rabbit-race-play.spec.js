@@ -60,7 +60,7 @@ test('a run: find the carrot, drop it, get it back, finish', async ({ page }) =>
 
 		// The right bush hands over the carrot.
 		g.debug.teleport(0, course.spots[k] - 40);
-		const found = g.debug.search(0, k);
+		const found = g.debug.search(k);
 		const held = g.debug.carrot().at;
 
 		// Hop straight into the next obstacle: bonk, drop it in front.
@@ -73,7 +73,7 @@ test('a run: find the carrot, drop it, get it back, finish', async ({ page }) =>
 
 		// Grab it back and carry it over the line.
 		g.debug.teleport(0, dropped.x - 20);
-		const picked = g.debug.pickUp(0);
+		const picked = g.debug.pickUp();
 		g.debug.teleport(0, course.finishX - 30);
 		g.debug.jump(0, 0.3, 1);
 		g.debug.tick(240);
@@ -101,7 +101,7 @@ test('a dropped carrot under the bunny still picks up on tap', async ({ page }) 
 	const at = await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
 		g.debug.begin(1234);
-		g.state.carrot = { at: 'ground', x: 300, holder: -1, guard: 0 };
+		g.state.contest.carrot = { at: 'ground', x: 300, holder: -1, since: 0 };
 		g.debug.teleport(0, 300);
 		g.state.cam.x = 0;
 		g.pause();

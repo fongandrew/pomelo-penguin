@@ -73,7 +73,7 @@ describe('render', () => {
 		const { state } = raceState(7, 1);
 		const me = /** @type {any} */ (state.runners[0]);
 		me.charge = { dir: 1, c: 0.5, cancel: false, aim: false };
-		state.carrot = { at: 'held', x: 0, holder: 1, guard: 0 };
+		state.contest.carrot = { at: 'held', x: 0, holder: 1, since: 0 };
 		const { ctx, calls } = stubCtx();
 		draw(ctx, state);
 		expect(calls).toContain('fillText');

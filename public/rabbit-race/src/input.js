@@ -59,7 +59,7 @@ export function toWorld(state, canvas, cx, cy) {
  * @returns {{ kind: 'take' } | { kind: 'pickup' } | { kind: 'search', spot: number } | null}
  */
 export function tapTarget(state, x, y) {
-	const c = state.carrot;
+	const c = state.contest.carrot;
 	if (c.at === 'held' && c.holder !== 0) {
 		const h = state.runners[c.holder];
 		if (h && Math.abs(x - h.x) < 40 && y > h.y - 120 && y < h.y + 10) return { kind: 'take' };
@@ -130,7 +130,7 @@ export function attachInput(deps) {
 		const hit = tapTarget(state, w.x, w.y);
 		// A dropped carrot under (or behind) the bunny still answers a tap —
 		// picking it up beats starting a drag-to-aim.
-		if (hit?.kind === 'pickup' && doPickUp(state, effects, 0)) return;
+		if (hit?.kind === 'pickup' && doPickUp(state, effects)) return;
 		// Grabbing the bunny starts a drag-to-aim hop: pull toward where you want
 		// to go, farther = bigger. Tiny drags cancel.
 		if (canJump(state, me) && Math.hypot(w.x - me.x, w.y - (me.y - BUNNY_H / 2)) < 42) {
@@ -143,10 +143,10 @@ export function attachInput(deps) {
 			return;
 		}
 		if (!hit) return;
-		if (hit.kind === 'take') doTake(state, effects, 0);
+		if (hit.kind === 'take') doTake(state, effects);
 		else if (hit.kind === 'pickup') {
-			if (!doPickUp(state, effects, 0)) effects.toast('Hop closer to grab it!', 1200);
-		} else doSearch(state, effects, 0, hit.spot);
+			if (!doPickUp(state, effects)) effects.toast('Hop closer to grab it!', 1200);
+		} else doSearch(state, effects, hit.spot);
 	}
 
 	/** @param {PointerEvent} e */
@@ -232,7 +232,7 @@ export function attachInput(deps) {
 	const onTake = (e) => {
 		e.preventDefault();
 		effects.unlockAudio();
-		doTake(state, effects, 0);
+		doTake(state, effects);
 	};
 	const onHelp = () => {
 		effects.hideHint();

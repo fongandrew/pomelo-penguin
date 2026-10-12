@@ -8,15 +8,20 @@
  * so a networked version can slot in without a rewrite:
  * - seed-derived: `course` (plus smashers/flames computed from `t`) — never sent;
  * - owned: each entry of `runners` — only its owner moves it;
- * - contested: `carrot` and `spots` — whoever grabs first wins.
- * The local player is always `runners[0]`; anyone else would be driven by a
- * remote client through the same game.js verbs.
+ * - contested: `contest` (the carrot, searched bushes, winner) — changed only
+ *   by claims (carrot.js), which online play orders through the relay.
+ * The local player is always `runners[0]`. Online, the other players are
+ * `remote` runners whose positions come from their owners' snapshots
+ * (multi.js), never from local physics.
  */
 
+import { freshContest } from './carrot.js';
 import { generateCourse } from './course.js';
 
 /** @typedef {import('./course.js').Course} Course */
 /** @typedef {import('./bunny.js').Look} Look */
+/** @typedef {import('./carrot.js').Contest} Contest */
+/** @typedef {import('./carrot.js').Claim} Claim */
 
 /** @typedef {'station' | 'countdown' | 'race' | 'done'} Mode */
 
@@ -45,23 +50,22 @@ import { generateCourse } from './course.js';
  * @property {number} hurtOb Obstacle index that did it.
  * @property {number} invulnMs
  * @property {number} landMs Squash timer after landing.
+ * @property {boolean} remote Driven by another player's snapshots, not local physics.
+ * @property {boolean} stale A remote whose player dropped out (drawn faded).
  */
 
 /**
- * The golden carrot. `hidden` = still in its bush; `ground` = dropped at
- * (x, GROUND_Y); `held` = carried by `holder`.
+ * The online session, as the game sees it (implemented in multi.js). Kept as
+ * an interface here so game.js never imports the network layer.
  *
- * @typedef {object} Carrot
- * @property {'hidden' | 'ground' | 'held'} at
- * @property {number} x
- * @property {number} holder Runner id, or -1.
- * @property {number} guard ms left before it can be taken again.
- */
-
-/**
- * @typedef {object} SpotState
- * @property {boolean} searched
- * @property {number} rustleMs
+ * @typedef {object} Link
+ * @property {(claim: Claim) => void} claim Send a claim for the local player;
+ *   it's applied optimistically and rolled back if the relay's order refuses it.
+ * @property {() => number} raceTime The shared race clock: ms since "Go!"
+ *   (negative during the countdown).
+ * @property {(dt: number) => void} frame Per-frame upkeep: move remote runners,
+ *   send our snapshot.
+ * @property {() => import('./ui.js').OnlineEnd} endInfo Who starts the next race.
  */
 
 /**
@@ -94,8 +98,10 @@ import { generateCourse } from './course.js';
  * @property {number} countdownMs
  * @property {number} clock Free-running animation clock in ms (never paused by mode).
  * @property {Runner[]} runners
- * @property {Carrot} carrot
- * @property {SpotState[]} spots
+ * @property {Contest} contest Carrot, searched bushes, winner.
+ * @property {number[]} rustle Per-bush shake timer (ms), purely cosmetic.
+ * @property {Link | null} link The online session, or null for solo play.
+ * @property {boolean} claimedFinish Already sent our finish claim this carry.
  * @property {{ x: number, y: number }} cam
  * @property {{ w: number, h: number }} view Visible world window (≥ W×H).
  * @property {Particle[]} particles
@@ -121,8 +127,10 @@ export function createInitialState(seed, look) {
 		countdownMs: 0,
 		clock: 0,
 		runners: [],
-		carrot: { at: 'hidden', x: 0, holder: -1, guard: 0 },
-		spots: [],
+		contest: freshContest(0),
+		rustle: [],
+		link: null,
+		claimedFinish: false,
 		cam: { x: 0, y: 0 },
 		view: { w: 1100, h: 600 },
 		particles: [],

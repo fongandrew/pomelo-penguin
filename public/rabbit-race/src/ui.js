@@ -12,6 +12,24 @@ import { drawBunny, loadSprites, OUTFIT_IDS, OUTFITS, RABBIT_IDS, RABBITS } from
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./bunny.js').Look} Look */
 /** @typedef {import('./audio.js').SoundName} SoundName */
+/** @typedef {import('./multi.js').LobbyView} LobbyView */
+
+/**
+ * Which part of the station card's bottom half is showing, and what's in it.
+ *
+ * @typedef {{ panel: 'solo' }
+ * 	| { panel: 'join', error?: string }
+ * 	| { panel: 'room', code: string, status: string, view: LobbyView | null, error?: string }} LobbyInfo
+ */
+
+/**
+ * Online end-of-race context: who won is in `state.result`; this says who
+ * starts the next one.
+ *
+ * @typedef {object} OnlineEnd
+ * @property {boolean} host
+ * @property {string} hostName
+ */
 
 const LOOK_KEY = 'rabbit-race:look';
 const BEST_KEY = 'rabbit-race:best-solo';
@@ -37,6 +55,15 @@ const BEST_KEY = 'rabbit-race:best-solo';
  * @property {HTMLElement | null} endScreen
  * @property {HTMLElement | null} endTitle
  * @property {HTMLElement | null} endSub
+ * @property {HTMLElement | null} againBtn
+ * @property {HTMLElement | null} soloPanel
+ * @property {HTMLElement | null} joinPanel
+ * @property {HTMLElement | null} roomPanel
+ * @property {HTMLElement | null} roomCode
+ * @property {HTMLElement | null} roomStatus
+ * @property {HTMLElement | null} roomPlayers
+ * @property {HTMLButtonElement | null} mpStart
+ * @property {HTMLElement | null} lobbyErr
  */
 
 /** @returns {UIElements} */
@@ -62,6 +89,15 @@ export function findUIElements() {
 		endScreen: $('end-screen'),
 		endTitle: $('end-title'),
 		endSub: $('end-sub'),
+		againBtn: $('again-btn'),
+		soloPanel: $('solo-panel'),
+		joinPanel: $('join-panel'),
+		roomPanel: $('room-panel'),
+		roomCode: $('room-code'),
+		roomStatus: $('room-status'),
+		roomPlayers: $('room-players'),
+		mpStart: /** @type {HTMLButtonElement | null} */ ($('mp-start-btn')),
+		lobbyErr: $('lobby-err'),
 	};
 }
 
@@ -78,7 +114,8 @@ export function findUIElements() {
  * @property {() => void} toggleHelp
  * @property {() => void} hideHelp
  * @property {(look: Look, onChange: (look: Look) => void) => void} showStation
- * @property {(state: State) => void} showEndCard
+ * @property {(info: LobbyInfo) => void} showLobby Station card's bottom half: solo, join or room.
+ * @property {(state: State, online?: OnlineEnd) => void} showEndCard
  * @property {() => void} hideOverlays
  * @property {(ms: number) => void} saveBest
  * @property {(name: SoundName) => void} play
@@ -185,9 +222,13 @@ export function createEffects(el) {
 		updateHud(state) {
 			if (el.modeLabel) {
 				el.modeLabel.textContent =
-					state.mode === 'station' ? 'CHANGING STATION' : 'TIME TRIAL';
+					state.mode === 'station'
+						? 'CHANGING STATION'
+						: state.link
+							? 'RACE A FRIEND'
+							: 'TIME TRIAL';
 			}
-			const c = state.carrot;
+			const c = state.contest.carrot;
 			const key = `${state.mode}|${c.at}|${c.holder}`;
 			if (key === lastCarrot) return;
 			lastCarrot = key;
@@ -331,15 +372,76 @@ export function createEffects(el) {
 			el.take?.classList.remove('show');
 			el.countdown?.classList.remove('show');
 		},
-		showEndCard(state) {
+		showLobby(info) {
+			el.soloPanel?.classList.toggle('hidden', info.panel !== 'solo');
+			el.joinPanel?.classList.toggle('hidden', info.panel !== 'join');
+			el.roomPanel?.classList.toggle('hidden', info.panel !== 'room');
+			if (el.lobbyErr)
+				el.lobbyErr.textContent = info.panel === 'solo' ? '' : (info.error ?? '');
+			if (info.panel !== 'room') return;
+			if (el.roomCode) el.roomCode.textContent = info.code;
+			const view = info.view;
+			const others = view ? view.players.filter((p) => !p.me && p.connected).length : 0;
+			if (el.roomStatus) {
+				el.roomStatus.textContent =
+					info.status !== 'live'
+						? info.status === 'reconnecting'
+							? 'Reconnecting…'
+							: 'Connecting…'
+						: others === 0
+							? 'Tell your friend this code!'
+							: view?.host
+								? 'Everyone here? Start the race!'
+								: `Waiting for ${view?.hostName ?? 'the host'} to start…`;
+			}
+			if (el.mpStart) {
+				el.mpStart.classList.toggle('hidden', !view?.host);
+				el.mpStart.disabled = others === 0;
+			}
+			const box = el.roomPlayers;
+			if (!box) return;
+			box.innerHTML = '';
+			for (const p of view?.players ?? []) {
+				const card = document.createElement('div');
+				card.className = `roomplayer${p.connected ? '' : ' away'}`;
+				if (p.look) card.appendChild(thumb(p.look));
+				else card.appendChild(document.createElement('canvas'));
+				const name = document.createElement('span');
+				name.textContent = p.me ? `${p.name} (you)` : p.name;
+				card.appendChild(name);
+				box.appendChild(card);
+			}
+		},
+		showEndCard(state, online) {
 			const res = state.result;
 			if (!res) return;
-			if (el.endTitle) el.endTitle.textContent = 'Finished! 🎉';
-			if (el.endSub) {
-				const time = formatTime(res.time);
-				el.endSub.textContent = res.best
-					? `New best time: ${time}!`
-					: `Time: ${time} · Best: ${formatTime(state.bestSolo ?? res.time)}`;
+			const time = formatTime(res.time);
+			if (online) {
+				const won = res.winner === 0;
+				const who = state.runners[res.winner]?.name ?? 'Your friend';
+				if (el.endTitle) el.endTitle.textContent = won ? 'You win! 🎉' : `${who} wins!`;
+				if (el.endSub) {
+					el.endSub.textContent = won
+						? `You carried the golden carrot home in ${time}.`
+						: `${who} got the golden carrot over the line in ${time}.`;
+				}
+				if (el.againBtn) {
+					el.againBtn.textContent = online.host
+						? 'Race again'
+						: `Waiting for ${online.hostName}…`;
+					el.againBtn.toggleAttribute('disabled', !online.host);
+				}
+			} else {
+				if (el.endTitle) el.endTitle.textContent = 'Finished! 🎉';
+				if (el.endSub) {
+					el.endSub.textContent = res.best
+						? `New best time: ${time}!`
+						: `Time: ${time} · Best: ${formatTime(state.bestSolo ?? res.time)}`;
+				}
+				if (el.againBtn) {
+					el.againBtn.textContent = 'Race again';
+					el.againBtn.removeAttribute('disabled');
+				}
 			}
 			if (endTimer) clearTimeout(endTimer);
 			endTimer = setTimeout(() => el.endScreen?.classList.add('show'), 900);

@@ -511,3 +511,104 @@ canvas#game {
 		font-size: 64px;
 	}
 }
+
+/* Racing a friend: the station card's bottom half swaps between panels. */
+.hidden {
+	display: none !important;
+}
+.btn.friend {
+	background: #8fd3ff;
+}
+.btn.plain {
+	background: none;
+	box-shadow: none;
+	color: #8a7a68;
+	text-decoration: underline;
+}
+.btn[disabled] {
+	opacity: 0.55;
+	cursor: default;
+}
+.lobby {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+}
+.joinrow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-weight: 800;
+	font-size: 13px;
+	color: #8a7a68;
+}
+#code-input {
+	width: 92px;
+	font: inherit;
+	font-size: 20px;
+	font-weight: 900;
+	letter-spacing: 3px;
+	text-align: center;
+	text-transform: uppercase;
+	padding: 5px 6px;
+	border: 2px solid #e3ead9;
+	border-radius: 12px;
+	color: #3a2f2a;
+}
+.roomhead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: center;
+	gap: 4px 14px;
+}
+.roomcode {
+	font-weight: 800;
+	font-size: 15px;
+	color: #8a7a68;
+}
+.roomcode b {
+	font-size: 26px;
+	letter-spacing: 5px;
+	color: #3a2f2a;
+	margin-left: 6px;
+}
+.roomstatus {
+	font-weight: 800;
+	font-size: 13px;
+	color: #2f6e2b;
+}
+.roomplayers {
+	display: flex;
+	gap: 10px;
+	justify-content: center;
+	flex-wrap: wrap;
+}
+.roomplayer {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 12.5px;
+	font-weight: 800;
+	color: #4a3f36;
+	background: #f7faf3;
+	border: 2px solid #e3ead9;
+	border-radius: 999px;
+	padding: 1px 12px 1px 4px;
+}
+.roomplayer canvas {
+	width: 34px;
+	height: 40px;
+}
+.roomplayer.away {
+	opacity: 0.45;
+}
+.lobby-err {
+	color: #c4403a !important;
+	margin: 8px 0 0 !important;
+	min-height: 0;
+}
+.lobby-err:empty {
+	display: none;
+}

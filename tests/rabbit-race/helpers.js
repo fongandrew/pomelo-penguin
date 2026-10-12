@@ -26,6 +26,7 @@ export function stubEffects(overrides = {}) {
 		toggleHelp: vi.fn(),
 		hideHelp: vi.fn(),
 		showStation: vi.fn(),
+		showLobby: vi.fn(),
 		showEndCard: vi.fn(),
 		hideOverlays: vi.fn(),
 		saveBest: vi.fn(),
@@ -37,7 +38,7 @@ export function stubEffects(overrides = {}) {
 
 /**
  * A race on a fixed seed with the countdown already over. `others` adds that
- * many extra (inert) runners for the carrot's contested rules.
+ * many extra remote runners (positioned by hand) for the carrot's contested rules.
  *
  * @param {number} [seed]
  * @param {number} [others]
@@ -49,7 +50,9 @@ export function raceState(seed = 7, others = 0) {
 	const effects = stubEffects();
 	startRace(state, effects, seed);
 	for (let i = 1; i <= others; i++) {
-		state.runners.push(makeRunner(i, `Bunny ${i}`, { type: 'brown', outfit: 'outfit5' }, 120));
+		state.runners.push(
+			makeRunner(i, `Bunny ${i}`, { type: 'brown', outfit: 'outfit5' }, 120, true),
+		);
 	}
 	state.countdownMs = 0;
 	state.mode = 'race';

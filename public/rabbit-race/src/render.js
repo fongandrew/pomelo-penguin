@@ -420,9 +420,9 @@ function drawSpots(ctx, state, x0, x1) {
 	const me = state.runners[0];
 	state.course.spots.forEach((sx, i) => {
 		if (sx < x0 - 60 || sx > x1 + 60) return;
-		const s = state.spots[i];
-		const searched = s?.searched ?? false;
-		const shake = s && s.rustleMs > 0 ? Math.sin(s.rustleMs / 25) * 4 : 0;
+		const searched = state.contest.searched[i] ?? false;
+		const rustle = state.rustle[i] ?? 0;
+		const shake = rustle > 0 ? Math.sin(rustle / 25) * 4 : 0;
 		const bx = sx + shake;
 		drawBush(ctx, bx, searched);
 		if (!searched) {
@@ -448,7 +448,7 @@ function drawSpots(ctx, state, x0, x1) {
 			!searched &&
 			me &&
 			state.mode === 'race' &&
-			state.carrot.at !== 'held' &&
+			state.contest.carrot.at !== 'held' &&
 			Math.abs(me.x - sx) <= REACH
 		) {
 			tapMe(ctx, sx, GROUND_Y - 62, state.clock);
@@ -569,6 +569,8 @@ function drawPrediction(ctx, state) {
  */
 function drawRunner(ctx, state, r) {
 	if (r.invulnMs > 0 && Math.floor(r.invulnMs / 90) % 2 === 0) return;
+	// A friend whose connection dropped stays on the track, faded, until they're back.
+	ctx.globalAlpha = r.stale ? 0.4 : 1;
 	// Ground shadow (none over a pit).
 	if (!pitAt(state.course, r.x)) {
 		const lift = Math.max(0, GROUND_Y - r.y);
@@ -598,6 +600,7 @@ function drawRunner(ctx, state, r) {
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 	ctx.fillText(label, r.x, tagY);
+	ctx.globalAlpha = 1;
 }
 
 /**
@@ -618,7 +621,7 @@ function drawCarrotInWorld(ctx, state) {
 	const pos = carrotPos(state);
 	if (!pos) return;
 	const bob = Math.sin(state.clock / 200) * 3;
-	if (state.carrot.at === 'ground') {
+	if (state.contest.carrot.at === 'ground') {
 		glow(ctx, pos.x, pos.y - 14);
 		drawCarrot(ctx, pos.x, pos.y - 12 + bob, -0.6, 1);
 		const me = state.runners[0];
@@ -627,7 +630,7 @@ function drawCarrotInWorld(ctx, state) {
 		}
 	} else {
 		// Held high over the name tag so everyone can see who's got it.
-		const lift = tagLift(state.carrot.holder) + 26;
+		const lift = tagLift(state.contest.carrot.holder) + 26;
 		drawCarrot(ctx, pos.x, pos.y - lift + bob, 0.2, 0.9);
 	}
 }
@@ -723,7 +726,7 @@ function drawProgress(ctx, state, cw, k) {
 		ctx.fillRect(px(ob.x0), y - 2 * u, Math.max(2, px(ob.x1) - px(ob.x0)), 4 * u);
 	}
 	state.course.spots.forEach((sx, i) => {
-		ctx.fillStyle = state.spots[i]?.searched ? '#aab9a2' : '#4caf50';
+		ctx.fillStyle = state.contest.searched[i] ? '#aab9a2' : '#4caf50';
 		ctx.beginPath();
 		ctx.arc(px(sx), y, 3.5 * u, 0, TAU);
 		ctx.fill();
