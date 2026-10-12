@@ -64,6 +64,8 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, styles.css, src/, vendor/matter.min.js, sw.js, site.webmanifest, favicon.*, icon-*.png
     duck-boat/             # canal courier game — ES modules, mirrors cheese-quest's layout
       index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
+    net-lab/               # multiplayer engine harness — not a game, not on the landing page
+      index.html, styles.css, src/ (+ generated src/net/), sw.js, _headers, version.json
   packages/netplay/src/    # the multiplayer engine — source of truth, not deployed
                            # protocol/codes/origin/rng/core (server) +
                            # client/clock/owned/events/pack/index (browser)
@@ -104,6 +106,7 @@ npm run dev:monkey-math       # serve public/monkey-math at http://localhost:300
 npm run dev:find-froggy       # serve public/find-froggy at http://localhost:3008
 npm run dev:hamster-islands   # serve public/hamster-islands at http://localhost:3009
 npm run dev:duck-boat         # serve public/duck-boat at http://localhost:3010
+npm run dev:net-lab           # serve public/net-lab at http://localhost:3011
 
 npm run lint                  # eslint --max-warnings 0 (warnings are fatal)
 npm run typecheck             # tsc --checkJs strict
@@ -144,6 +147,7 @@ npm run deploy:monkey-math
 npm run deploy:find-froggy
 npm run deploy:hamster-islands
 npm run deploy:duck-boat
+npm run deploy:net-lab            # harness; deliberately not in deploy:all
 # Drop `--prod` (or invoke `netlify deploy` directly) for a draft URL
 # without touching production.
 ```
@@ -167,6 +171,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | find-froggy   | find-froggy.pomelopenguin.com    | bce105da-0c3f-4cae-a6cd-1ae0dc738ea5 |
 | hamster-islands | hamster-islands.pomelopenguin.com | df2d7ec9-c971-46dc-adc9-040c46641222 |
 | duck-boat     | duck-boat.pomelopenguin.com      | 3cc69e5c-69dd-49b2-b520-13868969b3b3 |
+| net-lab       | net-lab.pomelopenguin.com (harness, unlisted) | a003920e-3d45-47f9-8142-d21985a72171 |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
 For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.

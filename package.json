@@ -49,6 +49,7 @@
 		"deploy:find-froggy": "npm run build -- find-froggy && netlify deploy --prod --dir=dist/find-froggy --site=bce105da-0c3f-4cae-a6cd-1ae0dc738ea5",
 		"deploy:hamster-islands": "npm run build -- hamster-islands && netlify deploy --prod --dir=dist/hamster-islands --site=df2d7ec9-c971-46dc-adc9-040c46641222",
 		"deploy:duck-boat": "npm run build -- duck-boat && netlify deploy --prod --dir=dist/duck-boat --site=3cc69e5c-69dd-49b2-b520-13868969b3b3",
+		"deploy:net-lab": "npm run build -- net-lab && netlify deploy --prod --dir=dist/net-lab --site=a003920e-3d45-47f9-8142-d21985a72171",
 		"deploy:all": "npm run deploy:www && npm run deploy:cheese-quest && npm run deploy:cheese-shop && npm run deploy:penguin-glide && npm run deploy:jumpy-chick && npm run deploy:bronty-notes && npm run deploy:monkey-math && npm run deploy:find-froggy && npm run deploy:hamster-islands && npm run deploy:duck-boat"
 	},
 	"devDependencies": {
