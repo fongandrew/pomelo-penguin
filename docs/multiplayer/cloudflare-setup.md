@@ -137,7 +137,14 @@ The subdomain belongs to the **account**, not the Worker, so it is not in
   `<something>.workers.dev` subdomain shown there → **Change**.
 
 The Worker is then served at `https://<name>.<subdomain>.workers.dev`, where
-`<name>` is `"name"` in `wrangler.jsonc` (`pomelo-play`). Pick the subdomain
+`<name>` is `"name"` in `wrangler.jsonc` (`pomelo-play`). Don't reuse the
+Worker's name as the account subdomain — you get `pomelo-play.pomelo-play…`.
+This account's subdomain is `pomelopenguin`, so the server is
+**`https://pomelo-play.pomelopenguin.workers.dev`**.
+
+Right after a subdomain is created or changed, HTTPS fails with a TLS
+handshake alert for a few minutes while Cloudflare issues the certificate for
+`*.<subdomain>.workers.dev`. Wait it out; nothing is misconfigured. Pick the subdomain
 once — changing it later changes every Worker's URL on the account, and every
 game's `net/config.js` with it.
 
@@ -247,11 +254,12 @@ not just implementation details:
 
 ## 10. Checklist
 
-- [ ] Cloudflare account (Account ID only needed with multiple accounts or CI)
-- [ ] `npx wrangler login` and `whoami` OK
+- [x] Cloudflare account (Account ID only needed with multiple accounts or CI)
+- [x] `npx wrangler login` and `whoami` OK
 - [x] `server/wrangler.jsonc` with `new_sqlite_classes: ["GameRoom"]` (in the repo)
-- [ ] `npm run dev:server` serves `/health` locally
-- [ ] First `npm run deploy:server`; workers.dev subdomain registered
+- [x] `npm run dev:server` serves `/health` locally (and `npm run test:do` passes)
+- [x] First `npm run deploy:server`; workers.dev subdomain `pomelopenguin` registered
+      → **https://pomelo-play.pomelopenguin.workers.dev**
 - [ ] `/health` reachable over `https://` from a phone on cellular
 - [ ] `wrangler tail` shows a real connect/disconnect
 - [ ] CI secret `CLOUDFLARE_API_TOKEN` set (only if CI should deploy)

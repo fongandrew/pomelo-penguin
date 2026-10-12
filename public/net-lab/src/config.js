@@ -9,8 +9,23 @@
 
 export const GAME_ID = 'net-lab';
 
-/** Fallback when nothing else says otherwise. */
-const DEFAULT_SERVER = 'http://127.0.0.1:8788';
+/** The deployed relay (Cloudflare Worker + Durable Objects). */
+const PRODUCTION_SERVER = 'https://pomelo-play.pomelopenguin.workers.dev';
+
+/** The Node adapter from `npm run dev:server:node`. */
+const LOCAL_SERVER = 'http://127.0.0.1:8788';
+
+/**
+ * Served from localhost means a dev machine: talk to the local relay so test
+ * rooms never land on the production server. Anywhere else is a real deploy.
+ *
+ * @returns {string}
+ */
+function defaultServer() {
+	const host = location.hostname;
+	const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
+	return local ? LOCAL_SERVER : PRODUCTION_SERVER;
+}
 
 /**
  * @returns {string}
@@ -24,7 +39,7 @@ export function serverUrl() {
 	} catch {
 		// private mode
 	}
-	return DEFAULT_SERVER;
+	return defaultServer();
 }
 
 /**

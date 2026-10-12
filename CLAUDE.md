@@ -77,7 +77,7 @@ Each app lives in its own directory under `public/` so we can later split them i
     phases/                # phased breakdown — read this first when working on cheese-quest
     pocs/                  # working POCs (don't edit these — they're frozen reference)
   docs/multi-domain-refactor.md  # plan for splitting into per-domain Netlify sites
-  docs/multiplayer/              # plan for the shared multiplayer engine (not built yet)
+  docs/multiplayer/              # plan for the shared multiplayer engine
     plan.md                      # architecture, protocol, phases
     cloudflare-setup.md          # Durable Objects / wrangler runbook
 ```
@@ -122,7 +122,7 @@ npm run dev:server:node       # the same core over plain `ws` (port 8788); what 
 npm run net:sync              # copy the client half of packages/netplay into each app's src/net/
 npm run net:check             # fail if a generated copy drifted (wired into `npm run check`)
 npm run test:do               # drive two clients through real workerd; ~15s, so not in `npm test`
-npm run deploy:server         # wrangler deploy (needs a Cloudflare account — not set up yet)
+npm run deploy:server         # wrangler deploy → https://pomelo-play.pomelopenguin.workers.dev (needs `npx wrangler login`)
 
 # One-shot PNG optimization (lossless oxipng, idempotent). Run when adding new
 # PNGs and commit the result — not part of the deploy pipeline.
