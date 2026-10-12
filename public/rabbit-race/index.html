@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+		/>
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<title>Rabbit Race</title>
+		<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+		<meta name="theme-color" content="#3f8f3a" />
+		<link rel="stylesheet" href="./styles.css" />
+	</head>
+	<body>
+		<div class="topbar">
+			<div class="title">Rabbit Race <small id="mode-label">CHANGING STATION</small></div>
+			<div class="hud">
+				<div class="carrotbox" id="carrotbox" title="Golden carrot">
+					<span class="q">?</span><span class="gc" id="carrot-icon"></span
+					><span class="q">?</span>
+					<span class="who" id="carrot-who">Find it!</span>
+				</div>
+				<div class="timer" id="timer">0:00.0</div>
+			</div>
+			<div class="topbtns">
+				<button class="btn icon" id="help-btn" aria-label="How to play">?</button>
+				<button class="btn" id="station-btn">Station</button>
+			</div>
+		</div>
+		<div class="stage">
+			<canvas id="game"></canvas>
+			<button class="hint gone" id="hint" type="button" aria-label="Hide this tip">
+				<span>Hold ‹ › to charge a hop · tap bushes to find the golden carrot</span>
+				<span class="x" aria-hidden="true">✕</span>
+			</button>
+			<div class="countdown" id="countdown"></div>
+			<div class="toast" id="toast"></div>
+		</div>
+		<div class="bottombar">
+			<button class="jbtn" id="jleft" aria-label="Hop left">
+				<span class="fill"></span><span class="glyph">‹</span>
+			</button>
+			<button class="takebtn" id="take-btn" aria-label="Take the golden carrot">Take!</button>
+			<button class="jbtn" id="jright" aria-label="Hop right">
+				<span class="fill"></span><span class="glyph">›</span>
+			</button>
+		</div>
+
+		<div class="overlay show" id="station-screen">
+			<div class="card station-card">
+				<h2>🐰 Rabbit Race</h2>
+				<p>Changing station — pick your bunny!</p>
+				<div class="station">
+					<canvas id="preview" width="200" height="200"></canvas>
+					<div class="pickers">
+						<div class="pick-label">Rabbit</div>
+						<div class="chips" id="type-chips"></div>
+						<div class="pick-label">Clothes</div>
+						<div class="chips" id="outfit-chips"></div>
+					</div>
+				</div>
+				<div class="cardbtns">
+					<button class="btn big" id="solo-btn">Start race</button>
+				</div>
+			</div>
+		</div>
+
+		<div class="overlay" id="help-screen">
+			<div class="card">
+				<h2>How to play</h2>
+				<ul class="help-list">
+					<li>
+						<b>Hop</b> — hold ‹ or › (or ← →) and let go. Longer = farther and higher.
+					</li>
+					<li><b>Aim</b> — or grab your bunny and pull the way you want to go.</li>
+					<li><b>Find</b> — tap bushes near you to search for the golden carrot.</li>
+					<li><b>Finish</b> — carry the golden carrot over the finish line to win!</li>
+					<li>
+						<b>Bonk</b> — touch spikes, fire, water, a tree or a smasher and you go back
+						one obstacle (and drop the carrot).
+					</li>
+					<li><b>Take</b> — get close to whoever has the carrot and tap Take!</li>
+				</ul>
+				<div class="cardbtns">
+					<button class="btn big" id="help-close">Got it</button>
+				</div>
+			</div>
+		</div>
+
+		<div class="overlay" id="end-screen">
+			<div class="card">
+				<h2 id="end-title">You win! 🎉</h2>
+				<p id="end-sub"></p>
+				<div class="cardbtns">
+					<button class="btn big" id="again-btn">Race again</button>
+					<button class="btn" id="end-station-btn">Changing station</button>
+				</div>
+			</div>
+		</div>
+
+		<script type="module">
+			import { start } from './src/main.js';
+
+			start();
+		</script>
+	</body>
+</html>

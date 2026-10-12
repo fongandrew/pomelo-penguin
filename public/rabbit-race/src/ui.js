@@ -1,0 +1,376 @@
+/**
+ * DOM effects: HUD (golden-carrot box + timer), toasts, countdown, Take
+ * button, charge fills, overlays (changing station, help, end card), saved
+ * prefs, and the audio passthrough. Everything the game pokes outside the
+ * canvas goes through the `Effects` object so game.js never touches the DOM
+ * directly (and tests can stub it with plain functions).
+ */
+
+import { createAudio } from './audio.js';
+import { drawBunny, OUTFIT_IDS, OUTFITS, RABBIT_IDS, RABBITS } from './bunny.js';
+
+/** @typedef {import('./state.js').State} State */
+/** @typedef {import('./state.js').RaceMode} RaceMode */
+/** @typedef {import('./bunny.js').Look} Look */
+/** @typedef {import('./audio.js').SoundName} SoundName */
+
+const LOOK_KEY = 'rabbit-race:look';
+const BEST_KEY = 'rabbit-race:best-solo';
+
+/**
+ * @typedef {object} UIElements
+ * @property {HTMLElement | null} modeLabel
+ * @property {HTMLElement | null} carrotbox
+ * @property {HTMLElement | null} carrotIcon
+ * @property {HTMLElement | null} carrotWho
+ * @property {HTMLElement | null} timer
+ * @property {HTMLElement | null} hint
+ * @property {HTMLElement | null} toast
+ * @property {HTMLElement | null} countdown
+ * @property {HTMLElement | null} jleft
+ * @property {HTMLElement | null} jright
+ * @property {HTMLElement | null} take
+ * @property {HTMLElement | null} stationScreen
+ * @property {HTMLCanvasElement | null} preview
+ * @property {HTMLElement | null} typeChips
+ * @property {HTMLElement | null} outfitChips
+ * @property {HTMLElement | null} helpScreen
+ * @property {HTMLElement | null} endScreen
+ * @property {HTMLElement | null} endTitle
+ * @property {HTMLElement | null} endSub
+ */
+
+/** @returns {UIElements} */
+export function findUIElements() {
+	const $ = (/** @type {string} */ id) => document.getElementById(id);
+	return {
+		modeLabel: $('mode-label'),
+		carrotbox: $('carrotbox'),
+		carrotIcon: $('carrot-icon'),
+		carrotWho: $('carrot-who'),
+		timer: $('timer'),
+		hint: $('hint'),
+		toast: $('toast'),
+		countdown: $('countdown'),
+		jleft: $('jleft'),
+		jright: $('jright'),
+		take: $('take-btn'),
+		stationScreen: $('station-screen'),
+		preview: /** @type {HTMLCanvasElement | null} */ ($('preview')),
+		typeChips: $('type-chips'),
+		outfitChips: $('outfit-chips'),
+		helpScreen: $('help-screen'),
+		endScreen: $('end-screen'),
+		endTitle: $('end-title'),
+		endSub: $('end-sub'),
+	};
+}
+
+/**
+ * @typedef {object} Effects
+ * @property {(state: State) => void} updateHud Carrot box + mode label.
+ * @property {(state: State) => void} updateTimer
+ * @property {(msg: string, ms?: number) => void} toast
+ * @property {(text: string) => void} setCountdown
+ * @property {(on: boolean) => void} setTake
+ * @property {(dir: number, c: number, cancel: boolean) => void} setChargeFill
+ * @property {() => void} showHint
+ * @property {() => void} hideHint
+ * @property {() => void} toggleHelp
+ * @property {() => void} hideHelp
+ * @property {(look: Look, onChange: (look: Look) => void) => void} showStation
+ * @property {(state: State) => void} showEndCard
+ * @property {() => void} hideOverlays
+ * @property {(ms: number) => void} saveBest
+ * @property {(name: SoundName) => void} play
+ * @property {() => void} unlockAudio
+ */
+
+/**
+ * @param {number} ms
+ */
+export function formatTime(ms) {
+	const s = Math.max(0, ms) / 1000;
+	const m = Math.floor(s / 60);
+	const rest = s - m * 60;
+	return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(1)}`;
+}
+
+/**
+ * Inline golden carrot for the HUD box.
+ *
+ * @param {boolean} lit
+ */
+export function carrotSVG(lit) {
+	const body = lit ? '#ffc928' : '#c9c2b4';
+	const edge = lit ? '#b87800' : '#9a9384';
+	const leaf = lit ? '#4caf50' : '#a9b3a0';
+	return (
+		`<svg viewBox="0 0 24 32" width="18" height="24" aria-hidden="true">` +
+		`<ellipse cx="9" cy="6" rx="2.5" ry="6" fill="${leaf}" transform="rotate(-25 9 6)"/>` +
+		`<ellipse cx="12" cy="5" rx="2.5" ry="6" fill="${leaf}"/>` +
+		`<ellipse cx="15" cy="6" rx="2.5" ry="6" fill="${leaf}" transform="rotate(25 15 6)"/>` +
+		`<path d="M4 11 Q12 8 20 11 L12 31 Z" fill="${body}" stroke="${edge}" stroke-width="1.5" stroke-linejoin="round"/>` +
+		`</svg>`
+	);
+}
+
+/** @returns {unknown} The saved look, unvalidated (see `parseLook`). */
+export function loadLook() {
+	try {
+		const raw = localStorage.getItem(LOOK_KEY);
+		return raw ? JSON.parse(raw) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** @returns {number | null} */
+export function loadBest() {
+	try {
+		const raw = localStorage.getItem(BEST_KEY);
+		const n = raw === null ? NaN : Number(raw);
+		return Number.isFinite(n) && n > 0 ? n : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * @param {UIElements} el
+ * @returns {Effects}
+ */
+export function createEffects(el) {
+	const audio = createAudio();
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let toastTimer = null;
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let endTimer = null;
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let hintTimer = null;
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let countTimer = null;
+	let lastCount = '';
+	let lastCarrot = '';
+	let hintSeen = false;
+
+	/** @param {Look} look */
+	function drawPreview(look) {
+		const c = el.preview;
+		const ctx = c?.getContext('2d');
+		if (!c || !ctx) return;
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.clearRect(0, 0, c.width, c.height);
+		ctx.fillStyle = '#e6f6ff';
+		ctx.fillRect(0, 0, c.width, c.height);
+		ctx.fillStyle = '#6cc04a';
+		ctx.fillRect(0, c.height * 0.8, c.width, c.height * 0.2);
+		drawBunny(ctx, c.width * 0.46, c.height * 0.8, look, { scale: 2.3, t: performance.now() });
+	}
+
+	return {
+		updateHud(state) {
+			if (el.modeLabel) {
+				el.modeLabel.textContent =
+					state.mode === 'station' ? 'CHANGING STATION' : 'TIME TRIAL';
+			}
+			const c = state.carrot;
+			const key = `${state.mode}|${c.at}|${c.holder}`;
+			if (key === lastCarrot) return;
+			lastCarrot = key;
+			const mine = c.at === 'held' && c.holder === 0;
+			if (el.carrotIcon) el.carrotIcon.innerHTML = carrotSVG(c.at !== 'hidden');
+			el.carrotbox?.classList.toggle('lit', mine);
+			el.carrotbox?.classList.toggle('lost', c.at === 'held' && c.holder !== 0);
+			if (el.carrotWho) {
+				el.carrotWho.textContent =
+					c.at === 'hidden'
+						? 'Find it!'
+						: c.at === 'ground'
+							? 'Dropped!'
+							: mine
+								? 'You! Go!'
+								: `${state.runners[c.holder]?.name ?? '?'} has it`;
+			}
+		},
+		updateTimer(state) {
+			if (el.timer) el.timer.textContent = formatTime(state.t);
+		},
+		toast(msg, ms = 2000) {
+			const t = el.toast;
+			if (!t) return;
+			t.textContent = msg;
+			t.classList.add('show');
+			if (toastTimer) clearTimeout(toastTimer);
+			toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+		},
+		setCountdown(text) {
+			const c = el.countdown;
+			if (!c || text === lastCount) return;
+			lastCount = text;
+			c.textContent = text;
+			c.classList.remove('pop');
+			void c.offsetWidth;
+			c.classList.add('pop', 'show');
+			if (countTimer) clearTimeout(countTimer);
+			if (text === 'Go!') {
+				countTimer = setTimeout(() => {
+					c.classList.remove('show');
+					lastCount = '';
+				}, 700);
+			}
+		},
+		setTake(on) {
+			el.take?.classList.toggle('show', on);
+		},
+		setChargeFill(dir, c, cancel) {
+			const btn = dir < 0 ? el.jleft : el.jright;
+			if (!btn) return;
+			const fill = /** @type {HTMLElement | null} */ (btn.querySelector('.fill'));
+			if (fill) fill.style.height = `${c * 100}%`;
+			btn.classList.toggle('cancel', cancel);
+		},
+		showHint() {
+			if (hintSeen) return;
+			hintSeen = true;
+			el.hint?.classList.remove('gone');
+			if (hintTimer) clearTimeout(hintTimer);
+			hintTimer = setTimeout(() => el.hint?.classList.add('gone'), 7000);
+		},
+		hideHint() {
+			if (hintTimer) clearTimeout(hintTimer);
+			hintTimer = null;
+			el.hint?.classList.add('gone');
+		},
+		toggleHelp() {
+			el.helpScreen?.classList.toggle('show');
+		},
+		hideHelp() {
+			el.helpScreen?.classList.remove('show');
+		},
+		showStation(look, onChange) {
+			let current = { ...look };
+			/**
+			 * @param {HTMLElement | null} box
+			 * @param {string[]} ids
+			 * @param {(id: string) => { label: string, swatch: string }} info
+			 * @param {(id: string) => boolean} selected
+			 * @param {(id: string) => void} pick
+			 */
+			const build = (box, ids, info, selected, pick) => {
+				if (!box) return;
+				box.innerHTML = '';
+				for (const id of ids) {
+					const b = document.createElement('button');
+					const { label, swatch } = info(id);
+					b.className = `chip${selected(id) ? ' on' : ''}`;
+					b.dataset['id'] = id;
+					b.innerHTML = `<span class="sw" style="background:${swatch}"></span>${label}`;
+					b.addEventListener('click', () => pick(id));
+					box.appendChild(b);
+				}
+			};
+			const render = () => {
+				build(
+					el.typeChips,
+					RABBIT_IDS,
+					(id) => {
+						const r = RABBITS[/** @type {Look['type']} */ (id)];
+						return {
+							label: r.name,
+							swatch: r.patch
+								? `linear-gradient(90deg, ${r.patch} 50%, ${r.fur} 50%)`
+								: r.fur,
+						};
+					},
+					(id) => id === current.type,
+					(id) => {
+						current = { ...current, type: /** @type {Look['type']} */ (id) };
+						onChange(current);
+						saveLook(current);
+						render();
+					},
+				);
+				build(
+					el.outfitChips,
+					OUTFIT_IDS,
+					(id) => {
+						const o = OUTFITS[/** @type {Look['outfit']} */ (id)];
+						return { label: o.name, swatch: o.color || 'transparent' };
+					},
+					(id) => id === current.outfit,
+					(id) => {
+						current = { ...current, outfit: /** @type {Look['outfit']} */ (id) };
+						onChange(current);
+						saveLook(current);
+						render();
+					},
+				);
+				drawPreview(current);
+			};
+			render();
+			if (endTimer) clearTimeout(endTimer);
+			endTimer = null;
+			el.endScreen?.classList.remove('show');
+			el.helpScreen?.classList.remove('show');
+			el.stationScreen?.classList.add('show');
+			el.take?.classList.remove('show');
+			el.countdown?.classList.remove('show');
+		},
+		showEndCard(state) {
+			const res = state.result;
+			if (!res) return;
+			const won = res.winner === 0;
+			if (el.endTitle) {
+				el.endTitle.textContent =
+					state.raceMode === 'solo'
+						? 'Finished! 🎉'
+						: won
+							? 'You win! 🎉'
+							: 'Rival wins!';
+			}
+			if (el.endSub) {
+				const time = formatTime(res.time);
+				el.endSub.textContent =
+					state.raceMode === 'solo'
+						? res.best
+							? `New best time: ${time}!`
+							: `Time: ${time} · Best: ${formatTime(state.bestSolo ?? res.time)}`
+						: won
+							? `You carried the golden carrot home in ${time}.`
+							: 'The rival got the golden carrot over the line. Try again!';
+			}
+			if (endTimer) clearTimeout(endTimer);
+			endTimer = setTimeout(() => el.endScreen?.classList.add('show'), 900);
+		},
+		hideOverlays() {
+			if (endTimer) clearTimeout(endTimer);
+			endTimer = null;
+			el.stationScreen?.classList.remove('show');
+			el.endScreen?.classList.remove('show');
+			el.helpScreen?.classList.remove('show');
+		},
+		saveBest(ms) {
+			try {
+				localStorage.setItem(BEST_KEY, String(Math.round(ms)));
+			} catch {
+				/* private mode — the best time just won't stick */
+			}
+		},
+		play(name) {
+			audio.play(name);
+		},
+		unlockAudio() {
+			audio.unlock();
+		},
+	};
+}
+
+/** @param {Look} look */
+function saveLook(look) {
+	try {
+		localStorage.setItem(LOOK_KEY, JSON.stringify(look));
+	} catch {
+		/* private mode — the look just won't stick */
+	}
+}

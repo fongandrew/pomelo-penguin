@@ -16,6 +16,8 @@ Guidance for Claude Code working in this repo.
 
 **Duck Boat** (`public/duck-boat/`) is an isometric canal-courier game — hold to paddle a duck (a relative "virtual stick": drag from wherever the finger lands, with an on-screen ring + knob indicator), ferrying gift parcels between critter docks across a procedurally generated canal maze. One-way current "highways" push the boat; a pinch-zoomable planning map pairs senders and receivers by color, and a corner minimap shows currents as darker water (deliberately no animated chevrons there — they made it unreadable). Critters are hand-drawn full-body chibis on canvas (`src/critters.js`, one parametric renderer for all 16 species) — not emoji, which only render as floating heads. Same architecture as Jumpy Chick / Bronty Notes: thin `index.html` + `styles.css`, ES modules under `src/`, threaded `state`, `loop.js`, JSDoc types, a `window.__game` hook with deterministic drivers (`begin`/`teleport`/`tick`), favicons, manifest, service worker, tests in `tests/duck-boat/` + `tests/e2e/duck-boat/`.
 
+**Rabbit Race** (`public/rabbit-race/`) is a side-view hop-racer from a kid's design sketch — hold-to-charge jumps (the Hamster Islands mechanic, with a dotted arc preview and drag-to-aim) over spikes, fire pits, water pits, trees and timed smashers. One golden carrot is hidden in one of five bushes (tap a bush in reach to search it); only the runner carrying it can win by crossing the finish line. Touching an obstacle sends you back one obstacle and drops the carrot right in front of the one you missed; a runner close to the holder can tap **Take!** to steal it. A pre-race changing station picks the rabbit type and clothes (cosmetic only). The only mode on screen is a solo time trial. The CPU rival (drawn on the same track, behind the player; `src/ai.js` plans hops through the same predictor the preview uses) is kept as a stand-in for a future multiplayer opponent but has no button — reach it with `window.__game.debug.begin('rival', seed)`. It's a **single-player look-and-feel test branch**: same architecture as Jumpy Chick / Bronty Notes (thin `index.html` + `styles.css`, ES modules under `src/`, threaded `state`, fixed-step `game.js`, `window.__game` hook with `begin`/`teleport`/`jump`/`search`/`tick` drivers, tests in `tests/rabbit-race/` + `tests/e2e/rabbit-race/`), but deliberately no manifest, service worker, deploy script, Netlify site or www card yet. State is laid out along the multiplayer engine's categories (`claude/multiplayer-durable-objects-7xccdx`): the course is seed-derived (smashers/flames are functions of the race clock), each runner is owned state driven by a controller (local input or the CPU brain — later a remote client), and the carrot + searched bushes are contested.
+
 **Panda Roll** (`panda-roll.pomelopenguin.com`) is a separate game that lives in its **own repository** — it is not in this repo, so there is no `public/panda-roll/` directory and no source here. The only trace of it in this repo is its card on the www landing page (`public/www/index.html`, art at `public/www/img/panda-roll.png`). Don't go looking for its source under `public/`.
 
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
@@ -34,6 +36,7 @@ Each app lives in its own directory under `public/` so we can later split them i
     find-froggy/*.test.js    # + helpers.js (shared stubs, not a test file)
     hamster-islands/*.test.js # + helpers.js (sets globalThis.Matter, not a test file)
     duck-boat/*.test.js      # + helpers.js (shared stubs, not a test file)
+    rabbit-race/*.test.js    # + helpers.js (shared stubs, not a test file)
     fixtures/                # shared level fixtures
     e2e/cheese-quest/*.spec.js   # playwright browser smokes, grouped by game
     e2e/jumpy-chick/*.spec.js
@@ -41,6 +44,7 @@ Each app lives in its own directory under `public/` so we can later split them i
     e2e/find-froggy/*.spec.js
     e2e/hamster-islands/*.spec.js
     e2e/duck-boat/*.spec.js
+    e2e/rabbit-race/*.spec.js
   public/                  # the deploy target
     _redirects             # / → /www/ (Netlify; trailing slashes handled by default pretty-URL behavior)
     serve.json             # trailingSlash:true + / → /www/ for dev (`serve` doesn't read _redirects)
@@ -62,6 +66,8 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, styles.css, src/, vendor/matter.min.js, sw.js, site.webmanifest, favicon.*, icon-*.png
     duck-boat/             # canal courier game — ES modules, mirrors cheese-quest's layout
       index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
+    rabbit-race/           # hop-racer test branch — ES modules; no manifest/SW/deploy yet
+      index.html, styles.css, src/, favicon.svg
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
     phases/                # phased breakdown — read this first when working on cheese-quest
@@ -91,6 +97,7 @@ npm run dev:monkey-math       # serve public/monkey-math at http://localhost:300
 npm run dev:find-froggy       # serve public/find-froggy at http://localhost:3008
 npm run dev:hamster-islands   # serve public/hamster-islands at http://localhost:3009
 npm run dev:duck-boat         # serve public/duck-boat at http://localhost:3010
+npm run dev:rabbit-race       # serve public/rabbit-race at http://localhost:3011
 
 npm run lint                  # eslint --max-warnings 0 (warnings are fatal)
 npm run typecheck             # tsc --checkJs strict

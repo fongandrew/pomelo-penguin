@@ -16,6 +16,7 @@
 		"dev:find-froggy": "serve public/find-froggy -l 3008",
 		"dev:hamster-islands": "serve public/hamster-islands -l 3009",
 		"dev:duck-boat": "serve public/duck-boat -l 3010",
+		"dev:rabbit-race": "serve public/rabbit-race -l 3011",
 		"eslint": "eslint --report-unused-disable-directives --max-warnings 0",
 		"lint": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\"",
 		"lint:fix": "npm run eslint -- \"public/**/*.{js,html}\" \"tests/**/*.js\" \"scripts/**/*.js\" --fix",
