@@ -16,9 +16,11 @@ Guidance for Claude Code working in this repo.
 
 **Duck Boat** (`public/duck-boat/`) is an isometric canal-courier game — hold to paddle a duck (a relative "virtual stick": drag from wherever the finger lands, with an on-screen ring + knob indicator), ferrying gift parcels between critter docks across a procedurally generated canal maze. One-way current "highways" push the boat; a pinch-zoomable planning map pairs senders and receivers by color, and a corner minimap shows currents as darker water (deliberately no animated chevrons there — they made it unreadable). Critters are hand-drawn full-body chibis on canvas (`src/critters.js`, one parametric renderer for all 16 species) — not emoji, which only render as floating heads. Same architecture as Jumpy Chick / Bronty Notes: thin `index.html` + `styles.css`, ES modules under `src/`, threaded `state`, `loop.js`, JSDoc types, a `window.__game` hook with deterministic drivers (`begin`/`teleport`/`tick`), favicons, manifest, service worker, tests in `tests/duck-boat/` + `tests/e2e/duck-boat/`.
 
-**Rabbit Race** (`public/rabbit-race/`) is a side-view hop-racer from a kid's design sketch — hold-to-charge jumps (the Hamster Islands mechanic, with a dotted arc preview and drag-to-aim) over spikes, fire pits, water pits, trees and timed smashers. One golden carrot is hidden in one of five bushes (tap a bush in reach to search it); only the runner carrying it can win by crossing the finish line. Touching an obstacle sends you back one obstacle and drops the carrot right in front of the one you missed (tap it, or land on it, to get it back). The **Take!** rule (a runner close to the holder can steal it) is implemented in `carrot.js` but never triggers until there's a second runner. A pre-race changing station picks the rabbit type and clothes (cosmetic only). The bunnies and outfits are the kid's hand-drawn PNGs: originals in `docs/rabbit-race/art/` are aligned layers on one shared canvas, and `docs/rabbit-race/art/process.py` (Pillow + numpy + scipy) cuts out the white backgrounds, despeckles, crops and shrinks them into `public/rabbit-race/assets/`. `src/bunny.js` draws a look as rabbit sprite + outfit sprite at the same spot, with squash/tilt done by canvas transforms. Rerun the script after changing the art; if the shared crop changes, update the `SPRITE_*`/`ANCHOR_X`/`FEET_Y` numbers it prints into `bunny.js`. It's single-player only: a solo time trial (no CPU rival — the opponent is the multiplayer branch's job). It's a **single-player look-and-feel test branch**: same architecture as Jumpy Chick / Bronty Notes (thin `index.html` + `styles.css`, ES modules under `src/`, threaded `state`, fixed-step `game.js`, `window.__game` hook with `begin`/`teleport`/`jump`/`search`/`pickUp`/`tick` drivers, tests in `tests/rabbit-race/` + `tests/e2e/rabbit-race/`), but deliberately no manifest, service worker, deploy script, Netlify site or www card yet. State is laid out along the multiplayer engine's categories (`claude/multiplayer-durable-objects-7xccdx`): the course is seed-derived (smashers/flames are functions of the race clock), each runner is owned state (`runners[0]` is the local player; game verbs take a runner id so a remote client can drive others), and the carrot + searched bushes are contested.
+**Rabbit Race** (`public/rabbit-race/`) is a side-view hop-racer from a kid's design sketch — hold-to-charge jumps (the Hamster Islands mechanic, with a dotted arc preview and drag-to-aim) over spikes, fire pits, water pits, trees and timed smashers. One golden carrot is hidden in one of five bushes (tap a bush in reach to search it); only the runner carrying it can win by crossing the finish line. Touching an obstacle sends you back one obstacle and drops the carrot right in front of the one you missed (tap it, or land on it, to get it back). The **Take!** rule (a runner close to the holder can steal it) is implemented in `carrot.js` but never triggers until there's a second runner. A pre-race changing station picks the rabbit type and clothes (cosmetic only). The bunnies and outfits are the kid's hand-drawn PNGs: originals in `docs/rabbit-race/art/` are aligned layers on one shared canvas, and `docs/rabbit-race/art/process.py` (Pillow + numpy + scipy) cuts out the white backgrounds, despeckles, crops and shrinks them into `public/rabbit-race/assets/`. `src/bunny.js` draws a look as rabbit sprite + outfit sprite at the same spot, with squash/tilt done by canvas transforms. Rerun the script after changing the art; if the shared crop changes, update the `SPRITE_*`/`ANCHOR_X`/`FEET_Y` numbers it prints into `bunny.js`. It's single-player only: a solo time trial (no CPU rival — the opponent is the multiplayer branch's job). It's a **single-player look-and-feel test branch**: same architecture as Jumpy Chick / Bronty Notes (thin `index.html` + `styles.css`, ES modules under `src/`, threaded `state`, fixed-step `game.js`, `window.__game` hook with `begin`/`teleport`/`jump`/`search`/`pickUp`/`tick` drivers, tests in `tests/rabbit-race/` + `tests/e2e/rabbit-race/`), but deliberately no manifest, service worker, deploy script, Netlify site or www card yet. State is laid out along the multiplayer engine's categories (`packages/netplay/`, see `docs/multiplayer/plan.md`): the course is seed-derived (smashers/flames are functions of the race clock), each runner is owned state (`runners[0]` is the local player; game verbs take a runner id so a remote client can drive others), and the carrot + searched bushes are contested.
 
 **Panda Roll** (`panda-roll.pomelopenguin.com`) is a separate game that lives in its **own repository** — it is not in this repo, so there is no `public/panda-roll/` directory and no source here. The only trace of it in this repo is its card on the www landing page (`public/www/index.html`, art at `public/www/img/panda-roll.png`). Don't go looking for its source under `public/`.
+
+**Net Lab** (`public/net-lab/`) is not a game — it's the test harness for the **multiplayer engine**, exercising all three state categories at once: a dot you drag (owned state), a ring of hazards computed from `seed + tick` and never transmitted (seed-derived), and coins two players can grab simultaneously (contested). Use it when changing anything under `packages/netplay/` or `server/`. See `docs/multiplayer/plan.md`.
 
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
 
@@ -68,12 +70,25 @@ Each app lives in its own directory under `public/` so we can later split them i
       index.html, styles.css, src/, sw.js, site.webmanifest, favicon.*, icon-*.png
     rabbit-race/           # hop-racer test branch — ES modules; no manifest/SW/deploy yet
       index.html, styles.css, src/, assets/ (sprite PNGs), favicon.svg
+    net-lab/               # multiplayer engine harness — not a game, not on the landing page
+      index.html, styles.css, src/ (+ generated src/net/), sw.js, _headers, version.json
+  packages/netplay/src/    # the multiplayer engine — source of truth, not deployed
+                           # protocol/codes/origin/rng/core (server) +
+                           # client/clock/owned/events/pack/index (browser)
+  server/                  # Cloudflare Worker + Durable Object. Never enters public/.
+    wrangler.jsonc, tsconfig.json   # own tsconfig: workers-types conflicts with lib.dom
+    src/worker.js          # routing, join codes, origin gate
+    src/room.js            # GameRoom Durable Object (hibernation WebSockets)
+    dev/node-server.js     # `ws` adapter — dev server, test harness, escape hatch
   docs/cheese-quest/
     spec.md                # master tech spec for Cheese Quest
     phases/                # phased breakdown — read this first when working on cheese-quest
     pocs/                  # working POCs (don't edit these — they're frozen reference)
   docs/multi-domain-refactor.md  # plan for splitting into per-domain Netlify sites
   docs/rabbit-race/art/    # original hand-drawn bunny/outfit PNGs + process.py → public/rabbit-race/assets/
+  docs/multiplayer/              # plan for the shared multiplayer engine
+    plan.md                      # architecture, protocol, phases
+    cloudflare-setup.md          # Durable Objects / wrangler runbook
 ```
 
 Dev tooling lives at the repo root, **outside** `public/`. That keeps `node_modules/`, `tests/`, and configs out of the Netlify upload automatically — no `.netlifyignore` needed for them.
@@ -98,7 +113,8 @@ npm run dev:monkey-math       # serve public/monkey-math at http://localhost:300
 npm run dev:find-froggy       # serve public/find-froggy at http://localhost:3008
 npm run dev:hamster-islands   # serve public/hamster-islands at http://localhost:3009
 npm run dev:duck-boat         # serve public/duck-boat at http://localhost:3010
-npm run dev:rabbit-race       # serve public/rabbit-race at http://localhost:3011
+npm run dev:net-lab           # serve public/net-lab at http://localhost:3011
+npm run dev:rabbit-race       # serve public/rabbit-race at http://localhost:3012
 
 npm run lint                  # eslint --max-warnings 0 (warnings are fatal)
 npm run typecheck             # tsc --checkJs strict
@@ -110,6 +126,14 @@ npm run check                 # everything: lint + typecheck + cq:validate-level
 # Cheese-quest-specific (prefix `cq:` since the package.json is shared with
 # the rest of public/ — cheese-shop, penguin-glide, the landing page).
 npm run cq:validate-levels    # node scripts/cheese-quest/validate-levels.js
+
+# Multiplayer engine
+npm run dev:server            # wrangler dev — real Durable Object, no Cloudflare account needed
+npm run dev:server:node       # the same core over plain `ws` (port 8788); what e2e uses
+npm run net:sync              # copy the client half of packages/netplay into each app's src/net/
+npm run net:check             # fail if a generated copy drifted (wired into `npm run check`)
+npm run test:do               # drive two clients through real workerd; ~15s, so not in `npm test`
+npm run deploy:server         # wrangler deploy → https://pomelo-play.pomelopenguin.workers.dev (needs `npx wrangler login`)
 
 # One-shot PNG optimization (lossless oxipng, idempotent). Run when adding new
 # PNGs and commit the result — not part of the deploy pipeline.
@@ -131,6 +155,7 @@ npm run deploy:monkey-math
 npm run deploy:find-froggy
 npm run deploy:hamster-islands
 npm run deploy:duck-boat
+npm run deploy:net-lab            # harness; deliberately not in deploy:all
 # Drop `--prod` (or invoke `netlify deploy` directly) for a draft URL
 # without touching production.
 ```
@@ -154,6 +179,7 @@ content. (Plan for the cutover lives in `docs/multi-domain-refactor.md`.)
 | find-froggy   | find-froggy.pomelopenguin.com    | bce105da-0c3f-4cae-a6cd-1ae0dc738ea5 |
 | hamster-islands | hamster-islands.pomelopenguin.com | df2d7ec9-c971-46dc-adc9-040c46641222 |
 | duck-boat     | duck-boat.pomelopenguin.com      | 3cc69e5c-69dd-49b2-b520-13868969b3b3 |
+| net-lab       | net-lab.pomelopenguin.com (harness, unlisted) | a003920e-3d45-47f9-8142-d21985a72171 |
 
 First-time setup: `netlify login` once (puts a token at `~/.netlify/config.json`).
 For CI / unattended deploys, set `NETLIFY_AUTH_TOKEN` instead.
@@ -195,4 +221,7 @@ The repo's `README.md` has a habit of getting re-saved as **UTF-16 with BOM** by
 - **Don't add `@types/node`** to silence missing-`Buffer` errors. Those errors come from `tsc` reaching into `node_modules/jsdom/lib/api.js`; the right fix is the existing `maxNodeModuleJsDepth: 0` in `jsconfig.json`.
 - **Don't reformat the POC HTML** under `docs/cheese-quest/pocs/`. It's frozen reference. `.prettierignore` already excludes `docs/`.
 - **Don't write canvas pixel-diff Playwright tests.** Inspect game state via `window.__game` instead.
+- **Don't hand-edit `public/*/src/net/`.** Those are generated copies of `packages/netplay/src/`; edit the source and run `npm run net:sync`. They're copied rather than shared because each app deploys from its own directory with no bundler, and because the copy keeps the service worker's build hash honest. `npm run net:check` fails CI on drift.
+- **The multiplayer server must never parse a game payload.** It stamps headers, assigns event order, and caches opaque bytes. That invariant is what makes "a new game needs zero server changes" true — defend it in review.
+- **Two typecheck projects.** `npm run typecheck` runs both: `jsconfig.json` (browser, DOM lib) and `server/tsconfig.json` (workers-types, no DOM). The shared netplay modules are checked by both, so they must stay free of DOM and Node types.
 - **Don't widen the deploy filter to upload tests/configs.** They live at repo root specifically to be excluded from `--dir=public`.

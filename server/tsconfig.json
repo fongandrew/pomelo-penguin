@@ -1,0 +1,32 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "ES2022",
+		"moduleResolution": "bundler",
+		// No DOM lib here. @cloudflare/workers-types and lib.dom define
+		// conflicting shapes for fetch/Response/WebSocket, so the Worker gets its
+		// own project rather than sharing the browser typecheck.
+		"lib": ["ES2022"],
+		"types": ["@cloudflare/workers-types"],
+		"allowJs": true,
+		"checkJs": true,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"maxNodeModuleJsDepth": 0,
+
+		"strict": true,
+		"allowUnreachableCode": false,
+		"exactOptionalPropertyTypes": true,
+		"forceConsistentCasingInFileNames": true,
+		"noFallthroughCasesInSwitch": true,
+		"noImplicitOverride": true,
+		"noUncheckedIndexedAccess": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true
+	},
+	// The shared netplay modules are pulled in transitively by the imports in
+	// src/. They must type-check under both this project and the browser one,
+	// which is the constraint that keeps them free of DOM and Node types.
+	"include": ["src/**/*.js"],
+	"exclude": ["node_modules"]
+}

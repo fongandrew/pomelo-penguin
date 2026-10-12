@@ -4,13 +4,27 @@
 // (excluding sw.js itself, dotfiles, and .DS_Store). Run from each
 // `deploy:<app>` script so the SW cache key changes iff the bundle does.
 //
+// That same hash is written to `version.json` as the multiplayer `buildId`.
+// Rooms pin it, and a client whose hash differs is told to update — so it has
+// to describe exactly the bytes we shipped, which is what this script already
+// computes. See docs/multiplayer/plan.md.
+//
+// Three files are excluded from both the hash and PRECACHE:
+//   - sw.js, because it contains the hash (chicken and egg)
+//   - version.json, for the same reason
+//   - _headers / _redirects, because Netlify consumes them as configuration
+//     and does NOT serve them. A precached `./_headers` 404s, and one 404
+//     fails the whole cache.addAll(), which silently breaks SW installation.
+//
 // Caveat: changes to sw.js *logic* alone (fetch handler, etc.) won't bump
 // VERSION, since sw.js is excluded from the hash. Touch any other file in the
 // app dir, or hand-edit VERSION, to force invalidation in that case.
 
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { basename, join, relative } from 'node:path';
+
+import { PROTO_VERSION } from '../packages/netplay/src/protocol.js';
 
 const appDir = process.argv[2];
 if (!appDir) {
@@ -48,8 +62,11 @@ function walk(dir) {
 	return out;
 }
 
+/** Files that ship (or don't) but must not be hashed or precached. */
+const EXCLUDED = new Set(['sw.js', 'version.json', '_headers', '_redirects']);
+
 const files = walk(appDir)
-	.filter((f) => relative(appDir, f) !== 'sw.js')
+	.filter((f) => !EXCLUDED.has(relative(appDir, f)))
 	.sort();
 
 // PRECACHE always includes the navigation URL ('./') so offline visits to the
@@ -78,3 +95,12 @@ if (updated === swSrc) {
 	writeFileSync(swPath, updated);
 	console.log(`prepare-sw: ${appDir} VERSION → ${version} (don't forget to commit ${swPath})`);
 }
+
+// version.json is written after hashing, and is excluded from the hash — the
+// multiplayer client reads it at boot to learn which build it is.
+const gameId = basename(appDir);
+writeFileSync(
+	join(appDir, 'version.json'),
+	`${JSON.stringify({ gameId, buildId: version, protocolVersion: PROTO_VERSION }, null, '\t')}\n`,
+);
+console.log(`prepare-sw: ${appDir} version.json → ${version}`);

@@ -16,11 +16,24 @@ export default defineConfig({
 			use: { ...devices['Desktop Chrome'] },
 		},
 	],
-	webServer: {
-		command: 'npm run dev',
-		url: 'http://localhost:3000',
-		reuseExistingServer: !process.env['CI'],
-		stdout: 'ignore',
-		stderr: 'pipe',
-	},
+	// Two servers: the static site, and the netplay relay the net-lab specs
+	// drive real sockets against. The Node adapter rather than `wrangler dev`
+	// because it starts in milliseconds instead of ~15s — the Durable Object
+	// adapter has its own coverage in `npm run test:do`.
+	webServer: [
+		{
+			command: 'npm run dev',
+			url: 'http://localhost:3000',
+			reuseExistingServer: !process.env['CI'],
+			stdout: 'ignore',
+			stderr: 'pipe',
+		},
+		{
+			command: 'npm run dev:server:node',
+			url: 'http://127.0.0.1:8788/health',
+			reuseExistingServer: !process.env['CI'],
+			stdout: 'ignore',
+			stderr: 'pipe',
+		},
+	],
 });
