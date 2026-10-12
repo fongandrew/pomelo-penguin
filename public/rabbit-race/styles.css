@@ -201,8 +201,19 @@ canvas#game {
 	font-size: 96px;
 	font-weight: 900;
 	color: #fff;
-	-webkit-text-stroke: 4px #3a2f2a;
-	text-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+	/* The outline is a ring of text shadows, not -webkit-text-stroke: rounded
+	   system fonts build digits from overlapping contours, and text-stroke
+	   outlines every one, leaving stray lines inside the "2" and "3". */
+	text-shadow:
+		3px 0 0 #3a2f2a,
+		-3px 0 0 #3a2f2a,
+		0 3px 0 #3a2f2a,
+		0 -3px 0 #3a2f2a,
+		2px 2px 0 #3a2f2a,
+		-2px 2px 0 #3a2f2a,
+		2px -2px 0 #3a2f2a,
+		-2px -2px 0 #3a2f2a,
+		0 8px 0 rgba(0, 0, 0, 0.25);
 	pointer-events: none;
 	opacity: 0;
 	z-index: 6;
