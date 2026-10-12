@@ -75,8 +75,8 @@ def despeckle(alpha, keep=1000, pad=12):
 def rabbit_layer(path):
     rgb = np.asarray(Image.open(path).convert('RGB'))
     lo, hi = rgb.min(axis=2), rgb.max(axis=2)
-    # Paper is neutral white; the white bunny's back ear is a very pale pink
-    # that a brightness-only test would mistake for paper.
+    # Paper is neutral white; very pale tinted fills (a light-pink inner ear)
+    # would pass a brightness-only test, so require near-grey too.
     near_white = (lo > 225) & (hi.astype(int) - lo < 12)
     # The white bunny's pencil outline has gaps (its back ear especially);
     # seal them so the background fill can't leak inside the fur.
