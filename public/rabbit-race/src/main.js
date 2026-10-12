@@ -353,7 +353,33 @@ export function start() {
 		},
 	);
 
+	registerServiceWorker(() => online !== null);
+
 	console.log('rabbit race booted');
+}
+
+/**
+ * Register the service worker (deployed builds only — on localhost a cache
+ * just gets in the way of editing), and keep it told whether we're in a friend
+ * room: an update that took over mid-race would reload the player out of it,
+ * so the worker holds its takeover until we leave.
+ *
+ * @param {() => boolean} inRoom
+ */
+function registerServiceWorker(inRoom) {
+	const host = location.hostname;
+	if (!('serviceWorker' in navigator) || host === 'localhost' || host === '127.0.0.1') return;
+	navigator.serviceWorker.register('./sw.js').catch(() => {
+		// The game works without a worker; it just won't play offline.
+	});
+	/** @type {boolean | null} */
+	let lastSent = null;
+	setInterval(() => {
+		const active = inRoom();
+		if (active === lastSent) return;
+		lastSent = active;
+		navigator.serviceWorker.controller?.postMessage({ type: 'ROOM_ACTIVE', active });
+	}, 1000);
 }
 
 /**
