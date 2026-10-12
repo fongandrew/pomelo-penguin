@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GROUND_Y, STEAL_GUARD_MS } from '../../public/rabbit-race/src/constants.js';
+import { generateCourse } from '../../public/rabbit-race/src/course.js';
 import { doPickUp, doSearch, doTake } from '../../public/rabbit-race/src/game.js';
 import {
 	decodeEvent,
@@ -9,6 +10,7 @@ import {
 	encodeSnap,
 	raceSeed,
 	Session,
+	X_MAX,
 } from '../../public/rabbit-race/src/multi.js';
 import { KIND } from '../../public/rabbit-race/src/net/protocol.js';
 import { createInitialState } from '../../public/rabbit-race/src/state.js';
@@ -176,6 +178,14 @@ describe('wire formats', () => {
 			5000,
 			0,
 		);
+	});
+
+	it('the position range covers the longest course', () => {
+		let longest = 0;
+		for (let seed = 1; seed <= 300; seed++) {
+			longest = Math.max(longest, generateCourse(seed).length);
+		}
+		expect(longest).toBeLessThan(X_MAX * 0.9);
 	});
 
 	it('every race in a room gets its own course', () => {

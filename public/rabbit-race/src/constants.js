@@ -16,11 +16,11 @@ export const GRAVITY = 2200;
 
 /**
  * Min/max jump velocity, interpolated by charge (0..1) — the Hamster Islands
- * hold-to-charge model. A tap is a ~60px hop; a full charge clears ~435px and
- * peaks ~190px up (enough to top the tallest tree).
+ * hold-to-charge model. A tap is a ~65px hop; a full charge clears ~510px and
+ * peaks ~220px up (comfortably over the tallest tree).
  */
-export const JUMP_VX = /** @type {[number, number]} */ ([150, 520]);
-export const JUMP_VY = /** @type {[number, number]} */ ([430, 920]);
+export const JUMP_VX = /** @type {[number, number]} */ ([160, 570]);
+export const JUMP_VY = /** @type {[number, number]} */ ([450, 980]);
 
 /** Time to charge from 0 to a full jump. */
 export const CHARGE_TIME = 1100;

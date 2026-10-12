@@ -91,14 +91,37 @@ export function attachInput(deps) {
 	/** @type {HTMLElement | null} */
 	let chargeBtn = null;
 	let aimStartX = 0;
+	/**
+	 * What's behind the bunny when an aim starts on top of something tappable.
+	 * Tapping the bunny itself does nothing, so a press that never turns into
+	 * a drag is passed through to this instead.
+	 *
+	 * @type {ReturnType<typeof tapTarget>}
+	 */
+	let tapThrough = null;
 	/** @type {number | null} */
 	let keyDir = null;
 
 	function release() {
+		const through = act === 'aim' && player(state).charge?.cancel ? tapThrough : null;
 		pid = null;
 		act = null;
 		chargeBtn = null;
+		tapThrough = null;
 		endCharge(state, player(state), effects);
+		if (through) tap(through);
+	}
+
+	/**
+	 * Act on a canvas tap target.
+	 *
+	 * @param {NonNullable<ReturnType<typeof tapTarget>>} hit
+	 */
+	function tap(hit) {
+		if (hit.kind === 'take') doTake(state, effects);
+		else if (hit.kind === 'pickup') {
+			if (!doPickUp(state, effects)) effects.toast('Hop closer to grab it!', 1200);
+		} else doSearch(state, effects, hit.spot);
 	}
 
 	/**
@@ -132,7 +155,9 @@ export function attachInput(deps) {
 		// picking it up beats starting a drag-to-aim.
 		if (hit?.kind === 'pickup' && doPickUp(state, effects)) return;
 		// Grabbing the bunny starts a drag-to-aim hop: pull toward where you want
-		// to go, farther = bigger. Tiny drags cancel.
+		// to go, farther = bigger. Tiny drags cancel — and if there's a bush (or
+		// the carrot holder) behind the bunny, a press that never became a drag
+		// counts as a tap on that instead.
 		if (canJump(state, me) && Math.hypot(w.x - me.x, w.y - (me.y - BUNNY_H / 2)) < 42) {
 			if (!startCharge(state, me, me.facing) || !me.charge) return;
 			me.charge.aim = true;
@@ -140,13 +165,10 @@ export function attachInput(deps) {
 			pid = e.pointerId;
 			act = 'aim';
 			aimStartX = w.x;
+			tapThrough = hit;
 			return;
 		}
-		if (!hit) return;
-		if (hit.kind === 'take') doTake(state, effects);
-		else if (hit.kind === 'pickup') {
-			if (!doPickUp(state, effects)) effects.toast('Hop closer to grab it!', 1200);
-		} else doSearch(state, effects, hit.spot);
+		if (hit) tap(hit);
 	}
 
 	/** @param {PointerEvent} e */

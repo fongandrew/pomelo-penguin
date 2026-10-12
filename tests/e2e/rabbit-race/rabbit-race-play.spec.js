@@ -123,3 +123,36 @@ test('a dropped carrot under the bunny still picks up on tap', async ({ page }) 
 		await page.evaluate(() => /** @type {any} */ (window).__game.state.runners[0].charge),
 	).toBe(null);
 });
+
+test('tapping a bush through the bunny standing in front of it searches the bush', async ({
+	page,
+}) => {
+	await page.goto('/rabbit-race/');
+	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
+
+	// Stand the bunny squarely in front of the first bush.
+	const at = await page.evaluate(() => {
+		const g = /** @type {any} */ (window).__game;
+		g.debug.begin(1234);
+		const x = g.debug.course().spots[0];
+		g.debug.teleport(0, x);
+		g.state.cam.x = x - 300;
+		g.pause();
+		return { x: x - g.state.cam.x, y: 440 - 24 - g.state.cam.y, view: g.state.view };
+	});
+
+	// Tap the bunny's middle — which is also the middle of the bush behind it.
+	const box = await page.locator('canvas#game').boundingBox();
+	if (!box) throw new Error('no canvas');
+	await page.mouse.click(
+		box.x + (at.x / at.view.w) * box.width,
+		box.y + (at.y / at.view.h) * box.height,
+	);
+	expect(
+		await page.evaluate(() => /** @type {any} */ (window).__game.state.contest.searched[0]),
+	).toBe(true);
+	// No hop came out of it either.
+	expect(
+		await page.evaluate(() => /** @type {any} */ (window).__game.debug.runner(0).grounded),
+	).toBe(true);
+});

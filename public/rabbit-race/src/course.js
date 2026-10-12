@@ -44,8 +44,8 @@ import { mulberry32, range } from './rng.js';
 
 /** @typedef {{ x0: number, y0: number, x1: number, y1: number }} Box */
 
-export const OBSTACLE_COUNT = 24;
-export const SPOT_COUNT = 7;
+export const OBSTACLE_COUNT = 36;
+export const SPOT_COUNT = 9;
 
 /** @type {ObstacleKind[]} */
 const KINDS = ['spikes', 'fire', 'water', 'tree', 'smasher'];

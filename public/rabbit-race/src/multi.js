@@ -93,7 +93,11 @@ const START_SLACK_MS = 600;
 /** Unconfirmed claims older than this are dropped (their echo was lost). */
 const PENDING_TIMEOUT_MS = 5000;
 
-const X_MAX = 20000;
+/**
+ * Wire range for x positions (q16: ~0.5px steps). Must stay above the longest
+ * course — a test checks it — or bunnies past it would pin at the edge.
+ */
+export const X_MAX = 32000;
 const Y_MIN = GROUND_Y - 400;
 const Y_MAX = GROUND_Y + 200;
 
