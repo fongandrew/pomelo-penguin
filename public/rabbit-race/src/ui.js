@@ -7,7 +7,7 @@
  */
 
 import { createAudio } from './audio.js';
-import { drawBunny, OUTFIT_IDS, OUTFITS, RABBIT_IDS, RABBITS } from './bunny.js';
+import { drawBunny, loadSprites, OUTFIT_IDS, OUTFITS, RABBIT_IDS, RABBITS } from './bunny.js';
 
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./bunny.js').Look} Look */
@@ -164,7 +164,21 @@ export function createEffects(el) {
 		ctx.fillRect(0, 0, c.width, c.height);
 		ctx.fillStyle = '#6cc04a';
 		ctx.fillRect(0, c.height * 0.8, c.width, c.height * 0.2);
-		drawBunny(ctx, c.width * 0.46, c.height * 0.8, look, { scale: 2.3, t: performance.now() });
+		drawBunny(ctx, c.width * 0.5, c.height * 0.9, look, { scale: 2 });
+	}
+
+	/**
+	 * A little portrait for a picker chip: the whole bunny, scaled to fit.
+	 *
+	 * @param {Look} look
+	 */
+	function thumb(look) {
+		const c = document.createElement('canvas');
+		c.width = 96;
+		c.height = 112;
+		const ctx = c.getContext('2d');
+		if (ctx) drawBunny(ctx, 46, 106, look, { scale: 1.1 });
+		return c;
 	}
 
 	return {
@@ -252,7 +266,7 @@ export function createEffects(el) {
 			/**
 			 * @param {HTMLElement | null} box
 			 * @param {string[]} ids
-			 * @param {(id: string) => { label: string, swatch: string }} info
+			 * @param {(id: string) => { label: string, look: Look }} info
 			 * @param {(id: string) => boolean} selected
 			 * @param {(id: string) => void} pick
 			 */
@@ -261,10 +275,14 @@ export function createEffects(el) {
 				box.innerHTML = '';
 				for (const id of ids) {
 					const b = document.createElement('button');
-					const { label, swatch } = info(id);
+					const { label, look: chipLook } = info(id);
 					b.className = `chip${selected(id) ? ' on' : ''}`;
 					b.dataset['id'] = id;
-					b.innerHTML = `<span class="sw" style="background:${swatch}"></span>${label}`;
+					b.setAttribute('aria-label', label);
+					b.appendChild(thumb(chipLook));
+					const name = document.createElement('span');
+					name.textContent = label;
+					b.appendChild(name);
 					b.addEventListener('click', () => pick(id));
 					box.appendChild(b);
 				}
@@ -274,13 +292,8 @@ export function createEffects(el) {
 					el.typeChips,
 					RABBIT_IDS,
 					(id) => {
-						const r = RABBITS[/** @type {Look['type']} */ (id)];
-						return {
-							label: r.name,
-							swatch: r.patch
-								? `linear-gradient(90deg, ${r.patch} 50%, ${r.fur} 50%)`
-								: r.fur,
-						};
+						const type = /** @type {Look['type']} */ (id);
+						return { label: RABBITS[type].name, look: { ...current, type } };
 					},
 					(id) => id === current.type,
 					(id) => {
@@ -294,8 +307,8 @@ export function createEffects(el) {
 					el.outfitChips,
 					OUTFIT_IDS,
 					(id) => {
-						const o = OUTFITS[/** @type {Look['outfit']} */ (id)];
-						return { label: o.name, swatch: o.color || 'transparent' };
+						const outfit = /** @type {Look['outfit']} */ (id);
+						return { label: OUTFITS[outfit].name, look: { ...current, outfit } };
 					},
 					(id) => id === current.outfit,
 					(id) => {
@@ -308,6 +321,8 @@ export function createEffects(el) {
 				drawPreview(current);
 			};
 			render();
+			// The art may still be downloading on first open; redraw once it's in.
+			void loadSprites().then(render);
 			if (endTimer) clearTimeout(endTimer);
 			endTimer = null;
 			el.endScreen?.classList.remove('show');

@@ -35,9 +35,23 @@ for (const url of URLS) {
 		const mode = await page.evaluate(() => /** @type {any} */ (window).__game.debug.mode());
 		expect(mode).toBe('station');
 		await expect(page.locator('#station-screen')).toBeVisible();
-		await expect(page.locator('#type-chips .chip')).toHaveCount(6);
-		await expect(page.locator('#outfit-chips .chip')).toHaveCount(6);
+		await expect(page.locator('#type-chips .chip')).toHaveCount(3);
+		await expect(page.locator('#outfit-chips .chip')).toHaveCount(7);
 
 		expect(consoleErrors).toEqual([]);
 	});
 }
+
+test('every bunny and outfit sprite is served', async ({ request }) => {
+	const names = [
+		'rabbit-white',
+		'rabbit-brown',
+		'rabbit-patches',
+		...[1, 2, 3, 4, 5, 6].map((i) => `outfit${i}`),
+	];
+	for (const name of names) {
+		const res = await request.get(`/rabbit-race/assets/${name}.png`);
+		expect(res.status(), name).toBe(200);
+		expect(res.headers()['content-type']).toContain('image/png');
+	}
+});

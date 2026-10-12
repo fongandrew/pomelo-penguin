@@ -35,12 +35,12 @@ function run(state, effects, ms) {
 
 describe('startRace', () => {
 	it('builds the player, bushes and a hidden carrot, then counts down to go', () => {
-		const state = createInitialState(1, { type: 'lop', outfit: 'dress' });
+		const state = createInitialState(1, { type: 'patches', outfit: 'outfit4' });
 		const effects = stubEffects();
 		startRace(state, effects, 99);
 		expect(state.mode).toBe('countdown');
 		expect(state.runners).toHaveLength(1);
-		expect(state.runners[0]?.look).toEqual({ type: 'lop', outfit: 'dress' });
+		expect(state.runners[0]?.look).toEqual({ type: 'patches', outfit: 'outfit4' });
 		expect(state.spots).toHaveLength(state.course.spots.length);
 		expect(state.carrot.at).toBe('hidden');
 		update(state, 3100, effects);

@@ -385,7 +385,7 @@ canvas#game {
 }
 #preview {
 	width: 150px;
-	height: 150px;
+	height: 180px;
 	border-radius: 18px;
 	flex: 0 0 auto;
 	border: 3px solid #e3ead9;
@@ -410,27 +410,27 @@ canvas#game {
 }
 .chip {
 	display: flex;
+	flex-direction: column;
 	align-items: center;
-	gap: 5px;
+	gap: 1px;
 	border: 2px solid #e3ead9;
 	background: #f7faf3;
-	border-radius: 999px;
-	padding: 4px 10px 4px 5px;
+	border-radius: 14px;
+	padding: 3px 4px 4px;
 	font: inherit;
-	font-size: 12.5px;
+	font-size: 11.5px;
 	font-weight: 800;
 	color: #4a3f36;
 	cursor: pointer;
+	width: 68px;
 }
 .chip.on {
 	border-color: #ffc928;
 	background: #fff4cc;
 }
-.chip .sw {
-	width: 16px;
-	height: 16px;
-	border-radius: 50%;
-	border: 1.5px solid rgba(0, 0, 0, 0.2);
+.chip canvas {
+	width: 48px;
+	height: 56px;
 }
 .help-list {
 	margin: 0 0 14px;
@@ -504,8 +504,8 @@ canvas#game {
 		font-size: 19px;
 	}
 	#preview {
-		width: 110px;
-		height: 110px;
+		width: 100px;
+		height: 120px;
 	}
 	.countdown {
 		font-size: 64px;

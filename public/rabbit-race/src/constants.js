@@ -37,8 +37,8 @@ export const AIM_MAX_DRAG = 240;
 export const STEP_MS = 1000 / 120;
 
 /** Runner collision box: half-width and height above the feet (ears excluded). */
-export const BUNNY_HW = 13;
-export const BUNNY_H = 36;
+export const BUNNY_HW = 14;
+export const BUNNY_H = 48;
 
 /** How far down into a pit counts as fallen in. */
 export const PIT_FALL = 28;

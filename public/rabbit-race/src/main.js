@@ -4,7 +4,7 @@
  * `window.__game` test hook with deterministic drivers.
  */
 
-import { parseLook } from './bunny.js';
+import { DEFAULT_LOOK, loadSprites, parseLook } from './bunny.js';
 import { H, START_X, W } from './constants.js';
 import { generateCourse } from './course.js';
 import {
@@ -42,7 +42,8 @@ export function start() {
 	const gameCanvas = canvas;
 	const renderCtx = ctx;
 
-	const look = parseLook(loadLook()) ?? { type: 'snow', outfit: 'tee' };
+	const look = parseLook(loadLook()) ?? DEFAULT_LOOK;
+	void loadSprites();
 	const state = createInitialState(randomSeed(), look);
 	state.bestSolo = loadBest();
 	const effects = createEffects(findUIElements());

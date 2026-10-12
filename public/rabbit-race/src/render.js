@@ -4,7 +4,7 @@
  * coordinates, then the progress strip on top in screen space.
  */
 
-import { drawBunny, RABBITS } from './bunny.js';
+import { BUNNY_TALL, drawBunny, RABBITS } from './bunny.js';
 import { carrotPos } from './carrot.js';
 import {
 	BUNNY_H,
@@ -577,7 +577,7 @@ function drawRunner(ctx, state, r) {
  * @param {number} id
  */
 function tagLift(id) {
-	return id === 0 ? 78 : 96;
+	return BUNNY_TALL + (id === 0 ? 10 : 28);
 }
 
 /**

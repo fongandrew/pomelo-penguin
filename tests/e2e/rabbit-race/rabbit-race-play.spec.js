@@ -11,16 +11,16 @@ test('changing station picks carry into a race, and holding › hops', async ({ 
 	await page.goto('/rabbit-race/');
 	await page.waitForFunction(() => typeof (/** @type {any} */ (window).__game) !== 'undefined');
 
-	await page.locator('#type-chips .chip[data-id="ginger"]').click();
-	await page.locator('#outfit-chips .chip[data-id="cape"]').click();
-	await expect(page.locator('#type-chips .chip.on')).toHaveAttribute('data-id', 'ginger');
+	await page.locator('#type-chips .chip[data-id="brown"]').click();
+	await page.locator('#outfit-chips .chip[data-id="outfit6"]').click();
+	await expect(page.locator('#type-chips .chip.on')).toHaveAttribute('data-id', 'brown');
 
 	await page.locator('#start-btn').click();
 	await expect(page.locator('#station-screen')).toBeHidden();
 	const look = await page.evaluate(
 		() => /** @type {any} */ (window).__game.state.runners[0].look,
 	);
-	expect(look).toEqual({ type: 'ginger', outfit: 'cape' });
+	expect(look).toEqual({ type: 'brown', outfit: 'outfit6' });
 	expect(await page.evaluate(() => /** @type {any} */ (window).__game.state.runners.length)).toBe(
 		1,
 	);
@@ -43,8 +43,8 @@ test('changing station picks carry into a race, and holding › hops', async ({ 
 
 	// The picks survive a reload.
 	await page.reload();
-	await expect(page.locator('#type-chips .chip.on')).toHaveAttribute('data-id', 'ginger');
-	await expect(page.locator('#outfit-chips .chip.on')).toHaveAttribute('data-id', 'cape');
+	await expect(page.locator('#type-chips .chip.on')).toHaveAttribute('data-id', 'brown');
+	await expect(page.locator('#outfit-chips .chip.on')).toHaveAttribute('data-id', 'outfit6');
 });
 
 test('a run: find the carrot, drop it, get it back, finish', async ({ page }) => {

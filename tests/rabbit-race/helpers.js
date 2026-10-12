@@ -44,12 +44,12 @@ export function stubEffects(overrides = {}) {
  * @returns {{ state: State, effects: Effects }}
  */
 export function raceState(seed = 7, others = 0) {
-	const state = createInitialState(seed, { type: 'snow', outfit: 'tee' });
+	const state = createInitialState(seed, { type: 'white', outfit: 'outfit1' });
 	state.rng = () => 0.5;
 	const effects = stubEffects();
 	startRace(state, effects, seed);
 	for (let i = 1; i <= others; i++) {
-		state.runners.push(makeRunner(i, `Bunny ${i}`, { type: 'cocoa', outfit: 'cape' }, 120));
+		state.runners.push(makeRunner(i, `Bunny ${i}`, { type: 'brown', outfit: 'outfit5' }, 120));
 	}
 	state.countdownMs = 0;
 	state.mode = 'race';
@@ -86,6 +86,7 @@ export function stubCtx() {
 		'clearRect',
 		'fillText',
 		'clip',
+		'drawImage',
 	];
 	const gradient = { addColorStop() {} };
 	/** @type {any} */
