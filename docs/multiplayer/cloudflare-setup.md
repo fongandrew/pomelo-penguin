@@ -19,9 +19,13 @@ devDependency rather than installing globally, so CI and local agree.
 
 1. Sign up / sign in at <https://dash.cloudflare.com>. A personal account is
    fine; no domain needs to be added yet.
-2. Note the **Account ID** — Dashboard → Workers & Pages → right sidebar. It
-   goes in `server/wrangler.jsonc` as `account_id` (not a secret, safe to
-   commit).
+2. You do **not** need to put the Account ID in `server/wrangler.jsonc`.
+   `wrangler login` ties the CLI to your account, and wrangler uses it. Only
+   add `"account_id"` if your login can see more than one Cloudflare account
+   (wrangler then prompts, and fails in non-interactive runs), or for CI, where
+   `CLOUDFLARE_ACCOUNT_ID` does the same job without a commit. It's not a
+   secret either way. The ID is under Dashboard → Workers & Pages, right
+   sidebar.
 3. **Plan: stay on Free to start.** Durable Objects are available on the Workers
    Free plan when the class uses the **SQLite storage backend** (which is what
    we use, and what Cloudflare recommends for new classes anyway). See
@@ -45,14 +49,15 @@ Workers** template. Export it as `CLOUDFLARE_API_TOKEN` (plus
 
 ## 3. Worker + Durable Object config
 
-`server/wrangler.jsonc`:
+`server/wrangler.jsonc` is already in the repo and needs no edits for a first
+deploy. `npx wrangler deploy --config server/wrangler.jsonc --dry-run` validates
+it without an account. For reference:
 
 ```jsonc
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "pomelo-play",
 	"main": "src/worker.js",
-	"account_id": "<your account id>",
 	"compatibility_date": "2026-08-01",
 	"observability": { "enabled": true },
 	"durable_objects": {
@@ -221,9 +226,9 @@ not just implementation details:
 
 ## 10. Checklist
 
-- [ ] Cloudflare account, Account ID noted
+- [ ] Cloudflare account (Account ID only needed with multiple accounts or CI)
 - [ ] `npx wrangler login` and `whoami` OK
-- [ ] `server/wrangler.jsonc` with `new_sqlite_classes: ["GameRoom"]`
+- [x] `server/wrangler.jsonc` with `new_sqlite_classes: ["GameRoom"]` (in the repo)
 - [ ] `npm run dev:server` serves `/health` locally
 - [ ] First `npm run deploy:server`; workers.dev subdomain registered
 - [ ] `/health` reachable over `https://` from a phone on cellular
