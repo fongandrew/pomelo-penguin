@@ -5,7 +5,7 @@
  */
 
 import { BUNNY_TALL, drawBunny, RABBITS } from './bunny.js';
-import { carrotPos } from './carrot.js';
+import { canSearch, carrotPos } from './carrot.js';
 import {
 	BUNNY_H,
 	GROUND_Y,
@@ -15,12 +15,14 @@ import {
 	START_X,
 	TREE_TRUNK_HW,
 } from './constants.js';
-import { flameHeight, pitAt, smasherLift } from './course.js';
-import { predict } from './physics.js';
+import { flameHeight, groundAt, segAt, smasherLift, TILE } from './course.js';
+import { floorBelow, predict } from './physics.js';
 
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./state.js').Runner} Runner */
 /** @typedef {import('./course.js').Obstacle} Obstacle */
+/** @typedef {import('./course.js').Block} Block */
+/** @typedef {import('./course.js').Seg} Seg */
 
 const TAU = Math.PI * 2;
 
@@ -46,6 +48,7 @@ export function draw(ctx, state) {
 	drawSky(ctx, state, x0, x1, bottom);
 	drawGround(ctx, state, x0, x1, bottom);
 	drawStartFinish(ctx, state);
+	drawBlocks(ctx, state, x0, x1);
 	for (const ob of state.course.obstacles) {
 		if (ob.x1 < x0 - 60 || ob.x0 > x1 + 60) continue;
 		drawObstacle(ctx, ob, state.t, now);
@@ -142,6 +145,10 @@ function cloud(ctx, x, y) {
 }
 
 /**
+ * The ground: every height-map segment in view. Ground above the base line is
+ * built from Mario-style blocks; slides get a shiny blue ramp; pits are drawn
+ * by `drawPit`.
+ *
  * @param {CanvasRenderingContext2D} ctx
  * @param {State} state
  * @param {number} x0
@@ -149,39 +156,103 @@ function cloud(ctx, x, y) {
  * @param {number} bottom
  */
 function drawGround(ctx, state, x0, x1, bottom) {
-	const pits = state.course.obstacles.filter((o) => o.kind === 'fire' || o.kind === 'water');
-	// Solid ground between pits.
-	let from = Math.max(0, x0 - 4);
-	const segs = [];
-	for (const p of pits) {
-		if (p.x1 < from) continue;
-		if (p.x0 > x1 + 4) break;
-		segs.push([from, p.x0]);
-		from = p.x1;
-	}
-	segs.push([from, x1 + 4]);
-
-	for (const p of pits) {
-		if (p.x1 < x0 - 4 || p.x0 > x1 + 4) continue;
-		drawPit(ctx, p, state.clock, bottom);
-	}
-	for (const [a, b] of segs) {
-		const sa = /** @type {number} */ (a);
-		const sb = /** @type {number} */ (b);
-		if (sb <= sa) continue;
+	const course = state.course;
+	for (const seg of course.ground) {
+		if (seg.x1 < x0 - 4 || seg.x0 > x1 + 4) continue;
+		if (seg.pit) {
+			const ob = course.obstacles.find((o) => o.x0 === seg.x0);
+			if (ob) drawPit(ctx, ob, state.clock, bottom);
+			continue;
+		}
+		const slide = seg.y0 !== seg.y1;
+		// Dirt below the base line, as before.
 		ctx.fillStyle = '#c99a63';
-		ctx.fillRect(sa, GROUND_Y, sb - sa, bottom - GROUND_Y + 2);
+		ctx.fillRect(seg.x0 - 0.5, GROUND_Y, seg.x1 - seg.x0 + 1, bottom - GROUND_Y + 2);
 		ctx.fillStyle = '#b3854f';
-		for (let x = Math.ceil(sa / 46) * 46; x < sb - 6; x += 46) {
+		for (let x = Math.ceil(seg.x0 / 46) * 46; x < seg.x1 - 6; x += 46) {
 			ctx.beginPath();
 			ctx.ellipse(x + 10, GROUND_Y + 34 + ((x * 7) % 40), 5, 3, 0, 0, TAU);
 			ctx.fill();
 		}
-		ctx.fillStyle = '#6cc04a';
-		ctx.fillRect(sa, GROUND_Y - 2, sb - sa, 12);
-		ctx.fillStyle = '#5aa83c';
-		ctx.fillRect(sa, GROUND_Y + 8, sb - sa, 3);
+		// Anything above the base line is stacked blocks.
+		if (Math.min(seg.y0, seg.y1) < GROUND_Y) {
+			ctx.save();
+			ctx.beginPath();
+			// Half a pixel of overlap hides seams between segments.
+			ctx.moveTo(seg.x0 - 0.5, seg.y0);
+			ctx.lineTo(seg.x1 + 0.5, seg.y1);
+			ctx.lineTo(seg.x1 + 0.5, GROUND_Y + 1);
+			ctx.lineTo(seg.x0 - 0.5, GROUND_Y + 1);
+			ctx.closePath();
+			ctx.clip();
+			drawBricks(ctx, seg.x0 - 0.5, Math.min(seg.y0, seg.y1), seg.x1 + 0.5, GROUND_Y + 1);
+			ctx.restore();
+		}
+		if (slide) {
+			// A playground slide: a blue ramp with a white shine.
+			ctx.lineCap = 'round';
+			ctx.strokeStyle = '#2f8fd0';
+			ctx.lineWidth = 12;
+			ctx.beginPath();
+			ctx.moveTo(seg.x0, seg.y0 + 4);
+			ctx.lineTo(seg.x1, seg.y1 + 4);
+			ctx.stroke();
+			ctx.strokeStyle = '#6ec6ff';
+			ctx.lineWidth = 7;
+			ctx.stroke();
+			ctx.strokeStyle = 'rgba(255,255,255,.8)';
+			ctx.lineWidth = 2;
+			ctx.beginPath();
+			ctx.moveTo(seg.x0 + 6, seg.y0 + 1);
+			ctx.lineTo(seg.x1 - 6, seg.y1 + 1);
+			ctx.stroke();
+			ctx.lineCap = 'butt';
+		} else {
+			ctx.fillStyle = '#6cc04a';
+			ctx.fillRect(seg.x0 - 0.5, seg.y0 - 2, seg.x1 - seg.x0 + 1, 12);
+			ctx.fillStyle = '#5aa83c';
+			ctx.fillRect(seg.x0 - 0.5, seg.y0 + 8, seg.x1 - seg.x0 + 1, 3);
+		}
 	}
+}
+
+/**
+ * Brick tiles filling a rectangle, on a grid anchored to the base line so
+ * neighbouring steps line up.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ */
+function drawBricks(ctx, x0, y0, x1, y1) {
+	ctx.fillStyle = '#d8874e';
+	ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+	ctx.strokeStyle = '#8f4f26';
+	ctx.lineWidth = 2;
+	const rowH = TILE / 2;
+	ctx.beginPath();
+	for (let y = GROUND_Y; y > y0 - rowH; y -= rowH) {
+		ctx.moveTo(x0, y);
+		ctx.lineTo(x1, y);
+		const row = Math.round((GROUND_Y - y) / rowH);
+		const off = row % 2 ? TILE / 2 : 0;
+		for (let x = Math.floor((x0 - off) / TILE) * TILE + off; x < x1; x += TILE) {
+			ctx.moveTo(x, y);
+			ctx.lineTo(x, y - rowH);
+		}
+	}
+	ctx.stroke();
+	// A light top edge on each brick reads as a bevel.
+	ctx.strokeStyle = 'rgba(255,220,180,.45)';
+	ctx.lineWidth = 2;
+	ctx.beginPath();
+	for (let y = GROUND_Y - rowH + 2; y > y0 - rowH; y -= rowH) {
+		ctx.moveTo(x0, y);
+		ctx.lineTo(x1, y);
+	}
+	ctx.stroke();
 }
 
 /**
@@ -192,10 +263,11 @@ function drawGround(ctx, state, x0, x1, bottom) {
  */
 function drawPit(ctx, p, now, bottom) {
 	const w = p.x1 - p.x0;
+	const top = p.y;
 	ctx.fillStyle = '#5a3d2a';
-	ctx.fillRect(p.x0, GROUND_Y, w, bottom - GROUND_Y + 2);
+	ctx.fillRect(p.x0, top, w, bottom - top + 2);
 	if (p.kind === 'water') {
-		const wy = GROUND_Y + 16;
+		const wy = top + 16;
 		ctx.fillStyle = '#4fb3e8';
 		ctx.fillRect(p.x0, wy, w, bottom - wy + 2);
 		ctx.strokeStyle = 'rgba(255,255,255,.75)';
@@ -216,18 +288,108 @@ function drawPit(ctx, p, now, bottom) {
 			ctx.stroke();
 		}
 	} else {
-		const g = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 60);
+		const g = ctx.createLinearGradient(0, top, 0, top + 60);
 		g.addColorStop(0, '#5a3d2a');
 		g.addColorStop(1, '#ff7a1a');
 		ctx.fillStyle = g;
-		ctx.fillRect(p.x0, GROUND_Y, w, 62);
+		ctx.fillRect(p.x0, top, w, 62);
 		ctx.fillStyle = '#ff7a1a';
-		ctx.fillRect(p.x0, GROUND_Y + 60, w, bottom - GROUND_Y - 58);
+		ctx.fillRect(p.x0, top + 60, w, bottom - top - 58);
 	}
 	// Grassy lips overhang a hair.
 	ctx.fillStyle = '#5aa83c';
-	ctx.fillRect(p.x0 - 2, GROUND_Y - 2, 6, 12);
-	ctx.fillRect(p.x1 - 4, GROUND_Y - 2, 6, 12);
+	ctx.fillRect(p.x0 - 2, top - 2, 6, 12);
+	ctx.fillRect(p.x1 - 4, top - 2, 6, 12);
+}
+
+/**
+ * Floating platforms (golden blocks) and trees. Trees are solid now — you
+ * bounce off them or stand on top — and they're hiding places: a searched
+ * tree shakes.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {State} state
+ * @param {number} x0
+ * @param {number} x1
+ */
+function drawBlocks(ctx, state, x0, x1) {
+	for (const b of state.course.blocks) {
+		if (b.x1 < x0 - 80 || b.x0 > x1 + 80) continue;
+		if (b.kind === 'platform') {
+			drawPlatform(ctx, b);
+			continue;
+		}
+		const cx = (b.x0 + b.x1) / 2;
+		const i = state.course.spots.findIndex((s) => s.kind === 'tree' && s.x === cx);
+		const rustle = state.rustle[i] ?? 0;
+		const shake = rustle > 0 ? Math.sin(rustle / 25) * 4 : 0;
+		drawTree(ctx, cx, b.y1, b.y1 - b.y0, shake, state.contest.searched[i] ?? false);
+	}
+}
+
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Block} b
+ */
+function drawPlatform(ctx, b) {
+	const h = b.y1 - b.y0;
+	for (let x = b.x0; x < b.x1 - 1; x += 40) {
+		ctx.fillStyle = '#f2b33d';
+		ctx.strokeStyle = '#9a5b12';
+		ctx.lineWidth = 2.5;
+		roundRect(ctx, x + 1, b.y0, 38, h, 4);
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = 'rgba(255,240,190,.55)';
+		ctx.fillRect(x + 5, b.y0 + 3, 30, 4);
+		ctx.fillStyle = '#9a5b12';
+		for (const [dx, dy] of [
+			[6, 6],
+			[33, 6],
+			[6, h - 6],
+			[33, h - 6],
+		]) {
+			ctx.beginPath();
+			ctx.arc(x + /** @type {number} */ (dx), b.y0 + /** @type {number} */ (dy), 1.6, 0, TAU);
+			ctx.fill();
+		}
+	}
+}
+
+/**
+ * A pine standing on ground `base`, `h` tall.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} c
+ * @param {number} base
+ * @param {number} h
+ * @param {number} shake
+ * @param {boolean} searched
+ */
+function drawTree(ctx, c, base, h, shake, searched) {
+	ctx.fillStyle = '#8a5a34';
+	ctx.fillRect(c - TREE_TRUNK_HW, base - h * 0.34, TREE_TRUNK_HW * 2, h * 0.34 + 2);
+	const tiers = [
+		[0.3, 0.64, 0.2],
+		[0.55, 0.86, 0.16],
+		[0.78, 1.04, 0.1],
+	];
+	for (const [lo, hi, hw] of tiers) {
+		const l = /** @type {number} */ (lo);
+		const u = /** @type {number} */ (hi);
+		const wdt = /** @type {number} */ (hw);
+		const sway = shake * u;
+		ctx.fillStyle = searched ? '#5eae69' : '#3e9a4f';
+		ctx.strokeStyle = '#2d7a3b';
+		ctx.lineWidth = 2;
+		ctx.beginPath();
+		ctx.moveTo(c + sway, base - h * u);
+		ctx.lineTo(c + sway + h * wdt, base - h * l);
+		ctx.lineTo(c + sway - h * wdt, base - h * l);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	}
 }
 
 /**
@@ -247,17 +409,17 @@ function drawObstacle(ctx, ob, t, now) {
 			for (let i = 0; i < n; i++) {
 				const x = ob.x0 + i * w;
 				ctx.beginPath();
-				ctx.moveTo(x, GROUND_Y + 2);
-				ctx.lineTo(x + w / 2, GROUND_Y - SPIKE_H);
-				ctx.lineTo(x + w, GROUND_Y + 2);
+				ctx.moveTo(x, ob.y + 2);
+				ctx.lineTo(x + w / 2, ob.y - SPIKE_H);
+				ctx.lineTo(x + w, ob.y + 2);
 				ctx.closePath();
 				ctx.fill();
 				ctx.stroke();
 				ctx.fillStyle = '#e8edf2';
 				ctx.beginPath();
-				ctx.moveTo(x + w / 2, GROUND_Y - SPIKE_H);
-				ctx.lineTo(x + w / 2 + 2, GROUND_Y - 4);
-				ctx.lineTo(x + w / 2 - 2, GROUND_Y - 4);
+				ctx.moveTo(x + w / 2, ob.y - SPIKE_H);
+				ctx.lineTo(x + w / 2 + 2, ob.y - 4);
+				ctx.lineTo(x + w / 2 - 2, ob.y - 4);
 				ctx.fill();
 				ctx.fillStyle = '#a9b1bc';
 			}
@@ -269,49 +431,22 @@ function drawObstacle(ctx, ob, t, now) {
 			for (let i = 0; i < n; i++) {
 				const x = ob.x0 + 16 + ((ob.x1 - ob.x0 - 32) * (i + 0.5)) / n;
 				const h = fh * (0.75 + 0.25 * Math.sin(now / 90 + i * 1.7));
-				flame(ctx, x, GROUND_Y + 14, 13, h + 14, '#ff8a1f');
-				flame(ctx, x, GROUND_Y + 14, 8, h * 0.6 + 10, '#ffd34a');
+				flame(ctx, x, ob.y + 14, 13, h + 14, '#ff8a1f');
+				flame(ctx, x, ob.y + 14, 8, h * 0.6 + 10, '#ffd34a');
 			}
 			break;
 		}
 		case 'water':
 			break;
-		case 'tree': {
-			const c = (ob.x0 + ob.x1) / 2;
-			const h = ob.h;
-			ctx.fillStyle = '#8a5a34';
-			ctx.fillRect(c - TREE_TRUNK_HW, GROUND_Y - h * 0.34, TREE_TRUNK_HW * 2, h * 0.34 + 2);
-			const tiers = [
-				[0.3, 0.64, 0.33],
-				[0.55, 0.86, 0.24],
-				[0.78, 1.04, 0.14],
-			];
-			for (const [lo, hi, hw] of tiers) {
-				const l = /** @type {number} */ (lo);
-				const u = /** @type {number} */ (hi);
-				const wdt = /** @type {number} */ (hw);
-				ctx.fillStyle = '#3e9a4f';
-				ctx.strokeStyle = '#2d7a3b';
-				ctx.lineWidth = 2;
-				ctx.beginPath();
-				ctx.moveTo(c, GROUND_Y - h * u);
-				ctx.lineTo(c + h * wdt, GROUND_Y - h * l);
-				ctx.lineTo(c - h * wdt, GROUND_Y - h * l);
-				ctx.closePath();
-				ctx.fill();
-				ctx.stroke();
-			}
-			break;
-		}
 		case 'smasher': {
 			const lift = smasherLift(ob, t);
-			const bottomY = GROUND_Y - lift;
+			const bottomY = ob.y - lift;
 			const topY = bottomY - SMASHER_BLOCK_H;
 			const cx = (ob.x0 + ob.x1) / 2;
 			// Warning shadow grows as the block comes down.
 			ctx.fillStyle = `rgba(0,0,0,${0.12 + 0.25 * (1 - lift / 170)})`;
 			ctx.beginPath();
-			ctx.ellipse(cx, GROUND_Y + 3, (ob.x1 - ob.x0) * 0.55, 6, 0, 0, TAU);
+			ctx.ellipse(cx, ob.y + 3, (ob.x1 - ob.x0) * 0.55, 6, 0, 0, TAU);
 			ctx.fill();
 			// Chain up off the top of the screen.
 			ctx.strokeStyle = '#6c7480';
@@ -389,27 +524,29 @@ function roundRect(ctx, x, y, w, h, r) {
 function drawStartFinish(ctx, state) {
 	// Start line.
 	ctx.fillStyle = 'rgba(255,255,255,.85)';
-	ctx.fillRect(START_X + 30, GROUND_Y - 1, 6, 12);
-	// Finish: two poles and a chequered banner.
+	ctx.fillRect(START_X + 30, groundAt(state.course, START_X + 30) - 1, 6, 12);
+	// Finish: two poles and a chequered banner, on whatever level the course ends.
 	const fx = state.course.finishX;
+	const FY = segAt(state.course, fx + 50).y0;
 	ctx.fillStyle = '#7a5134';
-	ctx.fillRect(fx - 4, GROUND_Y - 150, 6, 152);
-	ctx.fillRect(fx + 96, GROUND_Y - 150, 6, 152);
+	ctx.fillRect(fx - 4, FY - 150, 6, 152);
+	ctx.fillRect(fx + 96, FY - 150, 6, 152);
 	const sq = 10;
 	for (let r = 0; r < 3; r++) {
 		for (let c = 0; c < 10; c++) {
 			ctx.fillStyle = (r + c) % 2 ? '#222' : '#fff';
-			ctx.fillRect(fx + 2 + c * sq, GROUND_Y - 150 + r * sq, sq, sq);
+			ctx.fillRect(fx + 2 + c * sq, FY - 150 + r * sq, sq, sq);
 		}
 	}
 	ctx.fillStyle = '#fff';
-	ctx.fillRect(fx - 2, GROUND_Y - 1, 104, 10);
+	ctx.fillRect(fx - 2, FY - 1, 104, 10);
 	ctx.fillStyle = '#222';
-	for (let c = 0; c < 10; c += 2) ctx.fillRect(fx + c * sq, GROUND_Y - 1, sq, 5);
+	for (let c = 0; c < 10; c += 2) ctx.fillRect(fx + c * sq, FY - 1, sq, 5);
 }
 
 /**
- * Hiding bushes. The one in reach of the player gets a bouncing "tap me".
+ * Hiding places: bushes here (trees are drawn with the blocks). Any unsearched
+ * hiding place in reach of the player gets a bouncing "tap me".
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {State} state
@@ -418,30 +555,32 @@ function drawStartFinish(ctx, state) {
  */
 function drawSpots(ctx, state, x0, x1) {
 	const me = state.runners[0];
-	state.course.spots.forEach((sx, i) => {
-		if (sx < x0 - 60 || sx > x1 + 60) return;
+	state.course.spots.forEach((s, i) => {
+		if (s.x < x0 - 60 || s.x > x1 + 60 || s.kind === 'open') return;
 		const searched = state.contest.searched[i] ?? false;
-		const rustle = state.rustle[i] ?? 0;
-		const shake = rustle > 0 ? Math.sin(rustle / 25) * 4 : 0;
-		const bx = sx + shake;
-		drawBush(ctx, bx, searched);
-		if (!searched) {
-			ctx.fillStyle = '#e8546b';
-			for (const [dx, dy] of [
-				[-14, -30],
-				[10, -36],
-				[22, -16],
-				[-26, -14],
-			]) {
-				ctx.beginPath();
-				ctx.arc(
-					bx + /** @type {number} */ (dx),
-					GROUND_Y + /** @type {number} */ (dy),
-					3,
-					0,
-					TAU,
-				);
-				ctx.fill();
+		if (s.kind === 'bush') {
+			const rustle = state.rustle[i] ?? 0;
+			const shake = rustle > 0 ? Math.sin(rustle / 25) * 4 : 0;
+			const bx = s.x + shake;
+			drawBush(ctx, bx, s.y, searched);
+			if (!searched) {
+				ctx.fillStyle = '#e8546b';
+				for (const [dx, dy] of [
+					[-14, -30],
+					[10, -36],
+					[22, -16],
+					[-26, -14],
+				]) {
+					ctx.beginPath();
+					ctx.arc(
+						bx + /** @type {number} */ (dx),
+						s.y + /** @type {number} */ (dy),
+						3,
+						0,
+						TAU,
+					);
+					ctx.fill();
+				}
 			}
 		}
 		if (
@@ -449,9 +588,9 @@ function drawSpots(ctx, state, x0, x1) {
 			me &&
 			state.mode === 'race' &&
 			state.contest.carrot.at !== 'held' &&
-			Math.abs(me.x - sx) <= REACH
+			canSearch(state, 0, i)
 		) {
-			tapMe(ctx, sx, GROUND_Y - 62, state.clock);
+			tapMe(ctx, s.x, s.y - (s.kind === 'tree' ? s.h + 18 : 62), state.clock);
 		}
 	});
 }
@@ -471,17 +610,18 @@ const BUSH_LUMPS = [
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} bx
+ * @param {number} gy Ground height under the bush.
  * @param {boolean} searched
  */
-function drawBush(ctx, bx, searched) {
+function drawBush(ctx, bx, gy, searched) {
 	ctx.save();
 	ctx.beginPath();
-	ctx.rect(bx - 60, GROUND_Y - 80, 120, 82);
+	ctx.rect(bx - 60, gy - 80, 120, 82);
 	ctx.clip();
 	ctx.beginPath();
 	for (const [dx, dy, r] of BUSH_LUMPS) {
 		const x = bx + /** @type {number} */ (dx);
-		const y = GROUND_Y - /** @type {number} */ (dy);
+		const y = gy - /** @type {number} */ (dy);
 		ctx.moveTo(x + /** @type {number} */ (r), y);
 		ctx.arc(x, y, /** @type {number} */ (r), 0, TAU);
 	}
@@ -493,7 +633,7 @@ function drawBush(ctx, bx, searched) {
 	// A soft highlight on the top lump.
 	ctx.fillStyle = searched ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.16)';
 	ctx.beginPath();
-	ctx.ellipse(bx - 6, GROUND_Y - 38, 9, 5, -0.4, 0, TAU);
+	ctx.ellipse(bx - 6, gy - 38, 9, 5, -0.4, 0, TAU);
 	ctx.fill();
 	ctx.restore();
 }
@@ -528,7 +668,7 @@ function tapMe(ctx, x, y, now) {
 function drawPrediction(ctx, state) {
 	const me = state.runners[0];
 	if (!me || !me.charge || state.mode !== 'race') return;
-	const p = predict(state.course, me.x, me.charge.c, me.charge.dir, state.t, 4);
+	const p = predict(state.course, me.x, me.y, me.charge.c, me.charge.dir, state.t, 4);
 	const bad = p.end && !p.end.ok;
 	ctx.fillStyle = me.charge.cancel
 		? 'rgba(120,120,120,.5)'
@@ -546,7 +686,7 @@ function drawPrediction(ctx, state) {
 			ctx.strokeStyle = '#3fbf5f';
 			ctx.lineWidth = 3;
 			ctx.beginPath();
-			ctx.ellipse(e.x, GROUND_Y + 2, 16, 5, 0, 0, TAU);
+			ctx.ellipse(e.x, e.y + 2, 16, 5, 0, 0, TAU);
 			ctx.stroke();
 		} else {
 			ctx.strokeStyle = '#e04646';
@@ -571,12 +711,13 @@ function drawRunner(ctx, state, r) {
 	if (r.invulnMs > 0 && Math.floor(r.invulnMs / 90) % 2 === 0) return;
 	// A friend whose connection dropped stays on the track, faded, until they're back.
 	ctx.globalAlpha = r.stale ? 0.4 : 1;
-	// Ground shadow (none over a pit).
-	if (!pitAt(state.course, r.x)) {
-		const lift = Math.max(0, GROUND_Y - r.y);
+	// Shadow on whatever is underneath (none over a pit).
+	const under = floorBelow(state.course, r.x, r.y);
+	if (under !== Infinity) {
+		const lift = Math.max(0, under - r.y);
 		ctx.fillStyle = `rgba(0,0,0,${0.18 * Math.max(0.3, 1 - lift / 200)})`;
 		ctx.beginPath();
-		ctx.ellipse(r.x, GROUND_Y + 2, 16 * Math.max(0.5, 1 - lift / 300), 4, 0, 0, TAU);
+		ctx.ellipse(r.x, under + 2, 16 * Math.max(0.5, 1 - lift / 300), 4, 0, 0, TAU);
 		ctx.fill();
 	}
 	const crouch = r.charge ? 0.3 + r.charge.c * 0.7 : r.landMs > 0 ? r.landMs / 140 : 0;
@@ -621,13 +762,16 @@ function drawCarrotInWorld(ctx, state) {
 	const pos = carrotPos(state);
 	if (!pos) return;
 	const bob = Math.sin(state.clock / 200) * 3;
-	if (state.contest.carrot.at === 'ground') {
+	const at = state.contest.carrot.at;
+	if (at === 'ground' || at === 'hidden') {
 		glow(ctx, pos.x, pos.y - 14);
 		drawCarrot(ctx, pos.x, pos.y - 12 + bob, -0.6, 1);
 		const me = state.runners[0];
-		if (me && state.mode === 'race' && Math.abs(me.x - pos.x) <= REACH) {
-			tapMe(ctx, pos.x, pos.y - 46, state.clock);
-		}
+		const reach =
+			at === 'ground'
+				? me && Math.abs(me.x - pos.x) <= REACH && Math.abs(me.y - pos.y) <= 90
+				: me && canSearch(state, 0, state.course.carrotSpot);
+		if (reach && state.mode === 'race') tapMe(ctx, pos.x, pos.y - 46, state.clock);
 	} else {
 		// Held high over the name tag so everyone can see who's got it.
 		const lift = tagLift(state.contest.carrot.holder) + 26;
@@ -725,10 +869,11 @@ function drawProgress(ctx, state, cw, k) {
 	for (const ob of state.course.obstacles) {
 		ctx.fillRect(px(ob.x0), y - 2 * u, Math.max(2, px(ob.x1) - px(ob.x0)), 4 * u);
 	}
-	state.course.spots.forEach((sx, i) => {
+	state.course.spots.forEach((s, i) => {
+		if (s.kind === 'open') return;
 		ctx.fillStyle = state.contest.searched[i] ? '#aab9a2' : '#4caf50';
 		ctx.beginPath();
-		ctx.arc(px(sx), y, 3.5 * u, 0, TAU);
+		ctx.arc(px(s.x), y, 3.5 * u, 0, TAU);
 		ctx.fill();
 	});
 	ctx.font = `${12 * u}px system-ui, sans-serif`;
@@ -745,6 +890,6 @@ function drawProgress(ctx, state, cw, k) {
 		ctx.fill();
 		ctx.stroke();
 	}
-	const pos = carrotPos(state);
+	const pos = state.contest.carrot.at === 'hidden' ? null : carrotPos(state);
 	if (pos) drawCarrot(ctx, px(pos.x), y + 14 * u, 0, 0.45 * u);
 }

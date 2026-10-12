@@ -98,7 +98,7 @@ const PENDING_TIMEOUT_MS = 5000;
  * course — a test checks it — or bunnies past it would pin at the edge.
  */
 export const X_MAX = 32000;
-const Y_MIN = GROUND_Y - 400;
+const Y_MIN = GROUND_Y - 800;
 const Y_MAX = GROUND_Y + 200;
 
 /** Event type bytes. */

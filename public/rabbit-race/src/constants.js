@@ -40,6 +40,20 @@ export const STEP_MS = 1000 / 120;
 export const BUNNY_HW = 14;
 export const BUNNY_H = 48;
 
+/**
+ * Terrain feel. Slides pull you downhill (SLIDE_ACC scaled by the slope, up
+ * to SLIDE_MAX); on flat ground leftover slide speed fades by FRICTION, so a
+ * fast slide coasts ~100px — sometimes right into whatever comes next.
+ * Bumping a wall sends you back at BOUNCE × your speed. Lips up to STEP_SNAP
+ * high are stepped onto; ground more than WALL_TOL above your feet is a wall.
+ */
+export const SLIDE_ACC = 1400;
+export const SLIDE_MAX = 520;
+export const FRICTION = 1400;
+export const BOUNCE = 0.35;
+export const STEP_SNAP = 12;
+export const WALL_TOL = 14;
+
 /** How far down into a pit counts as fallen in. */
 export const PIT_FALL = 28;
 

@@ -10,19 +10,8 @@ import {
 	freshContest,
 } from '../../public/rabbit-race/src/carrot.js';
 import { GROUND_Y, REACH, STEAL_GUARD_MS } from '../../public/rabbit-race/src/constants.js';
-import { raceState } from './helpers.js';
-
-/**
- * @param {import('../../public/rabbit-race/src/state.js').State} state
- * @param {number} id
- * @param {number} x
- */
-function put(state, id, x) {
-	const r = state.runners[id];
-	if (!r) throw new Error(`no runner ${id}`);
-	r.x = x;
-	r.y = GROUND_Y;
-}
+import { dropX, groundAt } from '../../public/rabbit-race/src/course.js';
+import { atSpot, put, raceState } from './helpers.js';
 
 const SPOT = 2;
 
@@ -92,21 +81,54 @@ describe('applyClaim', () => {
 describe('local reach checks', () => {
 	it('searching needs the bush within reach', () => {
 		const { state } = raceState();
-		const x = /** @type {number} */ (state.course.spots[0]);
-		put(state, 0, x - REACH - 10);
+		const s = /** @type {any} */ (state.course.spots[0]);
+		put(state, 0, s.x - REACH - 10);
 		expect(canSearch(state, 0, 0)).toBe(false);
-		put(state, 0, x - 20);
+		atSpot(state, 0, 0);
+		/** @type {any} */ (state.runners[0]).x -= 20;
 		expect(canSearch(state, 0, 0)).toBe(true);
+	});
+
+	it('a bush has to be reached at its own level; a tree from beside it or on top', () => {
+		const { state } = raceState();
+		state.course.spots = [
+			{ kind: 'bush', x: 1000, y: GROUND_Y, h: 0 },
+			{ kind: 'tree', x: 1400, y: GROUND_Y, h: 130 },
+		];
+		const me = /** @type {any} */ (state.runners[0]);
+		me.x = 1000;
+		me.y = GROUND_Y - 150;
+		expect(canSearch(state, 0, 0)).toBe(false);
+		me.x = 1350;
+		me.y = GROUND_Y;
+		expect(canSearch(state, 0, 1)).toBe(true);
+		me.x = 1400;
+		me.y = GROUND_Y - 130;
+		expect(canSearch(state, 0, 1)).toBe(true);
+	});
+
+	it('a carrot lying out in the open is visible before anyone grabs it', () => {
+		const { state } = raceState();
+		state.course.spots = [
+			{ kind: 'bush', x: 1000, y: GROUND_Y, h: 0 },
+			{ kind: 'open', x: 1300, y: GROUND_Y - 120, h: 0 },
+		];
+		state.course.carrotSpot = 1;
+		expect(carrotPos(state)).toEqual({ x: 1300, y: GROUND_Y - 120 });
+		state.course.carrotSpot = 0;
+		expect(carrotPos(state)).toBeNull();
 	});
 
 	it('picking up needs the dropped carrot within reach', () => {
 		const { state } = raceState();
-		state.contest.carrot = { at: 'ground', x: 1000, holder: -1, since: 0 };
-		put(state, 0, 1000 + REACH + 5);
+		// Dropped carrots always land on the flat in front of an obstacle.
+		const x = dropX(state.course, 3);
+		state.contest.carrot = { at: 'ground', x, holder: -1, since: 0 };
+		put(state, 0, x - REACH - 5);
 		expect(canPickUp(state, 0)).toBe(false);
-		put(state, 0, 1030);
+		put(state, 0, x - 30);
 		expect(canPickUp(state, 0)).toBe(true);
-		expect(carrotPos(state)).toEqual({ x: 1000, y: GROUND_Y });
+		expect(carrotPos(state)).toEqual({ x, y: groundAt(state.course, x) });
 	});
 
 	it('take needs the holder close, after the guard', () => {
@@ -121,7 +143,7 @@ describe('local reach checks', () => {
 		expect(canTake(state, 1)).toBe(false);
 		put(state, 1, 2300);
 		expect(canTake(state, 0)).toBe(false);
-		expect(carrotPos(state)).toEqual({ x: 2300, y: GROUND_Y });
+		expect(carrotPos(state)).toEqual({ x: 2300, y: groundAt(state.course, 2300) });
 	});
 
 	it("can't take from (or as) a bonked bunny", () => {

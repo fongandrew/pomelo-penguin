@@ -7,7 +7,7 @@ import {
 	START_X,
 	STEP_MS,
 } from '../../public/rabbit-race/src/constants.js';
-import { dropX, respawnX } from '../../public/rabbit-race/src/course.js';
+import { dropX, respawnAt } from '../../public/rabbit-race/src/course.js';
 import {
 	bonk,
 	doJump,
@@ -120,7 +120,7 @@ describe('bonks', () => {
 			holder: -1,
 		});
 		run(state, effects, HURT_MS + 50);
-		expect(me.x).toBe(respawnX(state.course, 3));
+		expect(me).toMatchObject(respawnAt(state.course, 3));
 	});
 });
 
@@ -128,7 +128,7 @@ describe('dropped carrot', () => {
 	it('landing right on it picks it up without a tap', () => {
 		const { state, effects } = raceState();
 		const me = player(state);
-		const target = predict(state.course, me.x, 0.3, 1, 0, 0).end;
+		const target = predict(state.course, me.x, me.y, 0.3, 1, 0, 0).end;
 		if (!target) throw new Error('no landing');
 		dropAt(state, target.x + 10);
 		doJump(state, me, effects, 0.3, 1);
@@ -140,7 +140,7 @@ describe('dropped carrot', () => {
 	it('a landing farther off leaves it on the ground', () => {
 		const { state, effects } = raceState();
 		const me = player(state);
-		const target = predict(state.course, me.x, 0.3, 1, 0, 0).end;
+		const target = predict(state.course, me.x, me.y, 0.3, 1, 0, 0).end;
 		if (!target) throw new Error('no landing');
 		dropAt(state, target.x + 60);
 		doJump(state, me, effects, 0.3, 1);
@@ -153,7 +153,8 @@ describe('the action key', () => {
 	it('searches the nearest bush in reach', () => {
 		const { state, effects } = raceState();
 		const me = player(state);
-		me.x = /** @type {number} */ (state.course.spots[0]) - 50;
+		me.x = /** @type {any} */ (state.course.spots[0]).x - 50;
+		me.y = /** @type {any} */ (state.course.spots[0]).y;
 		expect(playerAction(state, effects)).toBe(true);
 		expect(state.contest.searched[0]).toBe(true);
 	});

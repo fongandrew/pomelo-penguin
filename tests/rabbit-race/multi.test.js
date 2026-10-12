@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GROUND_Y, STEAL_GUARD_MS } from '../../public/rabbit-race/src/constants.js';
-import { generateCourse } from '../../public/rabbit-race/src/course.js';
+import { dropX, generateCourse, respawnAt } from '../../public/rabbit-race/src/course.js';
 import { doPickUp, doSearch, doTake } from '../../public/rabbit-race/src/game.js';
 import {
 	decodeEvent,
@@ -14,7 +14,7 @@ import {
 } from '../../public/rabbit-race/src/multi.js';
 import { KIND } from '../../public/rabbit-race/src/net/protocol.js';
 import { createInitialState } from '../../public/rabbit-race/src/state.js';
-import { stubEffects } from './helpers.js';
+import { atSpot, put, stubEffects } from './helpers.js';
 
 /** @typedef {import('../../public/rabbit-race/src/state.js').State} State */
 
@@ -121,18 +121,6 @@ function racing() {
 	return { relay, a, b };
 }
 
-/**
- * @param {State} state
- * @param {number} id
- * @param {number} x
- */
-function put(state, id, x) {
-	const r = state.runners[id];
-	if (!r) throw new Error(`no runner ${id}`);
-	r.x = x;
-	r.y = GROUND_Y;
-}
-
 describe('wire formats', () => {
 	it('snapshots round-trip within quantization', () => {
 		const snap = {
@@ -223,7 +211,7 @@ describe('a two-player race', () => {
 	it('finding the carrot shows at once, and on the other screen once relayed', () => {
 		const { relay, a, b } = racing();
 		const k = a.state.course.carrotSpot;
-		put(a.state, 0, /** @type {number} */ (a.state.course.spots[k]));
+		atSpot(a.state, 0, k);
 		expect(doSearch(a.state, a.effects, k)).toBe('found');
 		expect(a.state.contest.carrot).toMatchObject({ at: 'held', holder: 0 });
 		expect(b.state.contest.carrot.at).toBe('hidden');
@@ -238,9 +226,10 @@ describe('a two-player race', () => {
 	it('both grabbing a dropped carrot at once: the first in relay order keeps it', () => {
 		const { relay, a, b } = racing();
 		for (const p of [a, b]) {
-			p.session.confirmed.carrot = { at: 'ground', x: 3000, holder: -1, since: 0 };
+			const x = dropX(p.state.course, 6);
+			p.session.confirmed.carrot = { at: 'ground', x, holder: -1, since: 0 };
 			p.session.rebuild();
-			put(p.state, 0, 3000);
+			put(p.state, 0, x);
 		}
 		// Bo's claim reaches the relay first.
 		expect(doPickUp(b.state, b.effects)).toBe(true);
@@ -259,15 +248,16 @@ describe('a two-player race', () => {
 	it('taking the carrot, then finishing with it, ends the race for both', () => {
 		const { relay, a, b } = racing();
 		const k = a.state.course.carrotSpot;
-		put(a.state, 0, /** @type {number} */ (a.state.course.spots[k]));
+		atSpot(a.state, 0, k);
 		doSearch(a.state, a.effects, k);
 		relay.flush();
 
 		// Bo catches up and takes it once the guard is over.
 		relay.now += STEAL_GUARD_MS + 100;
 		b.state.t = b.session.raceTime();
-		put(b.state, 0, 5000);
-		put(b.state, 1, 5040);
+		const x = respawnAt(b.state.course, 9).x;
+		put(b.state, 0, x);
+		put(b.state, 1, x + 40);
 		expect(doTake(b.state, b.effects)).toBe(true);
 		relay.flush();
 		expect(a.state.contest.carrot.holder).toBe(1);
@@ -294,7 +284,7 @@ describe('a two-player race', () => {
 	it('a rejoiner rebuilds the carrot from the replayed events', () => {
 		const { relay, a } = racing();
 		const k = a.state.course.carrotSpot;
-		put(a.state, 0, /** @type {number} */ (a.state.course.spots[k]));
+		atSpot(a.state, 0, k);
 		doSearch(a.state, a.effects, k);
 		const log = [...relay.queue];
 		relay.flush();
@@ -326,7 +316,7 @@ describe('a two-player race', () => {
 	it('a keyframe carries the confirmed carrot to a fresh client', () => {
 		const { relay, a } = racing();
 		const k = a.state.course.carrotSpot;
-		put(a.state, 0, /** @type {number} */ (a.state.course.spots[k]));
+		atSpot(a.state, 0, k);
 		doSearch(a.state, a.effects, k);
 		relay.flush();
 		const bytes = a.session.encodeKeyframe();

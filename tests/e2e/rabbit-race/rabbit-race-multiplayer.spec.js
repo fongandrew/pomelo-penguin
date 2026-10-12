@@ -83,7 +83,8 @@ test('two friends race: lobby, shared course, carrot changes hands, one winner',
 		a,
 		`(() => {
 			const c = g.debug.course();
-			g.debug.teleport(0, c.spots[c.carrotSpot] - 40);
+			const s = c.spots[c.carrotSpot];
+			g.debug.teleport(0, s.x - 40, s.y);
 			return g.debug.search(c.carrotSpot);
 		})()`,
 	);
@@ -91,8 +92,9 @@ test('two friends race: lobby, shared course, carrot changes hands, one winner',
 	await expect.poll(() => game(b, 'g.debug.carrot()')).toMatchObject({ at: 'held', holder: 1 });
 
 	// Bo runs over, waits out the steal guard, and takes it.
-	const adaX = await game(a, 'g.debug.runner(0).x');
-	await game(b, `g.debug.teleport(0, ${adaX - 30})`);
+	const ada = await game(a, 'g.debug.runner(0)');
+	const adaX = ada.x;
+	await game(b, `g.debug.teleport(0, ${adaX}, ${ada.y})`);
 	await expect.poll(() => game(b, 'g.debug.runner(1).x'), { timeout: 5000 }).toBeCloseTo(adaX, 0);
 	await b.waitForTimeout(1600);
 	expect(await game(b, 'g.debug.take()')).toBe(true);

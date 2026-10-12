@@ -14,7 +14,8 @@
  * cheating is out of scope.
  */
 
-import { GROUND_Y, REACH, STEAL_GUARD_MS, TAKE_RANGE } from './constants.js';
+import { REACH, STEAL_GUARD_MS, TAKE_RANGE } from './constants.js';
+import { groundAt } from './course.js';
 
 /** @typedef {import('./state.js').State} State */
 /** @typedef {import('./state.js').Runner} Runner */
@@ -139,7 +140,18 @@ function canAct(r) {
 }
 
 /**
- * Is bush `spot` within reach of runner `id`?
+ * How far above or below a hiding place a runner can still reach it: a tree
+ * can be searched from the ground beside it or from on top of it; a bush or a
+ * carrot lying on a platform has to be reached at its own level.
+ *
+ * @param {import('./course.js').Spot} s
+ */
+function reachY(s) {
+	return s.kind === 'tree' ? s.h + 30 : 90;
+}
+
+/**
+ * Is hiding place `spot` within reach of runner `id`?
  *
  * @param {State} state
  * @param {number} id
@@ -147,8 +159,9 @@ function canAct(r) {
  */
 export function canSearch(state, id, spot) {
 	const r = runner(state, id);
-	const x = state.course.spots[spot];
-	return canAct(r) && x !== undefined && Math.abs(r.x - x) <= REACH;
+	const s = state.course.spots[spot];
+	if (!canAct(r) || !s) return false;
+	return Math.abs(r.x - s.x) <= REACH && Math.abs(r.y - s.y) <= reachY(s);
 }
 
 /**
@@ -160,7 +173,8 @@ export function canSearch(state, id, spot) {
 export function canPickUp(state, id) {
 	const r = runner(state, id);
 	const c = state.contest.carrot;
-	return canAct(r) && c.at === 'ground' && Math.abs(r.x - c.x) <= REACH;
+	if (!canAct(r) || c.at !== 'ground') return false;
+	return Math.abs(r.x - c.x) <= REACH && Math.abs(r.y - groundAt(state.course, c.x)) <= 90;
 }
 
 /**
@@ -186,7 +200,12 @@ export function canTake(state, id) {
  */
 export function carrotPos(state) {
 	const c = state.contest.carrot;
-	if (c.at === 'ground') return { x: c.x, y: GROUND_Y };
+	if (c.at === 'ground') return { x: c.x, y: groundAt(state.course, c.x) };
+	if (c.at === 'hidden') {
+		// A carrot lying out in the open is visible before anyone grabs it.
+		const s = state.course.spots[state.course.carrotSpot];
+		return s && s.kind === 'open' ? { x: s.x, y: s.y } : null;
+	}
 	if (c.at === 'held') {
 		const r = runner(state, c.holder);
 		return r ? { x: r.x, y: r.y } : null;

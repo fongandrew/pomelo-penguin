@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 
+import { groundAt } from '../../public/rabbit-race/src/course.js';
 import { makeRunner, startRace } from '../../public/rabbit-race/src/game.js';
 import { createInitialState } from '../../public/rabbit-race/src/state.js';
 
@@ -57,6 +58,36 @@ export function raceState(seed = 7, others = 0) {
 	state.countdownMs = 0;
 	state.mode = 'race';
 	return { state, effects };
+}
+
+/**
+ * Stand runner `id` on the ground at `x`.
+ *
+ * @param {State} state
+ * @param {number} id
+ * @param {number} x
+ */
+export function put(state, id, x) {
+	const r = state.runners[id];
+	if (!r) throw new Error(`no runner ${id}`);
+	r.x = x;
+	r.y = groundAt(state.course, x);
+}
+
+/**
+ * Stand runner `id` right at hiding place `k` (on its level — up on the
+ * platform or hilltop for a carrot lying in the open).
+ *
+ * @param {State} state
+ * @param {number} id
+ * @param {number} k
+ */
+export function atSpot(state, id, k) {
+	const r = state.runners[id];
+	const s = state.course.spots[k];
+	if (!r || !s) throw new Error(`no runner ${id} or spot ${k}`);
+	r.x = s.x;
+	r.y = s.y;
 }
 
 /**

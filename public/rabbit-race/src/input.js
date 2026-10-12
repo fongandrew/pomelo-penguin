@@ -6,7 +6,8 @@
  * everything the renderer needs (the charge) lives on the player's runner.
  */
 
-import { AIM_MAX_DRAG, AIM_MIN_DRAG, BUNNY_H, GROUND_Y } from './constants.js';
+import { AIM_MAX_DRAG, AIM_MIN_DRAG, BUNNY_H } from './constants.js';
+import { groundAt } from './course.js';
 import {
 	canJump,
 	doPickUp,
@@ -64,13 +65,18 @@ export function tapTarget(state, x, y) {
 		const h = state.runners[c.holder];
 		if (h && Math.abs(x - h.x) < 40 && y > h.y - 120 && y < h.y + 10) return { kind: 'take' };
 	}
-	if (c.at === 'ground' && Math.abs(x - c.x) < 34 && y > GROUND_Y - 60 && y < GROUND_Y + 14) {
-		return { kind: 'pickup' };
+	if (c.at === 'ground') {
+		const gy = groundAt(state.course, c.x);
+		if (Math.abs(x - c.x) < 34 && y > gy - 60 && y < gy + 14) return { kind: 'pickup' };
 	}
 	const spots = state.course.spots;
 	for (let i = 0; i < spots.length; i++) {
-		const sx = /** @type {number} */ (spots[i]);
-		if (Math.abs(x - sx) < 44 && y > GROUND_Y - 64 && y < GROUND_Y + 14) {
+		const s = /** @type {import('./course.js').Spot} */ (spots[i]);
+		// An open spot only exists while its carrot is still lying there.
+		if (s.kind === 'open' && (c.at !== 'hidden' || i !== state.course.carrotSpot)) continue;
+		const hw = s.kind === 'tree' ? 50 : 44;
+		const top = s.kind === 'tree' ? s.h + 20 : 64;
+		if (Math.abs(x - s.x) < hw && y > s.y - top && y < s.y + 14) {
 			return { kind: 'search', spot: i };
 		}
 	}

@@ -14,11 +14,10 @@ import {
 	GROUND_Y,
 	HURT_MS,
 	INVULN_MS,
-	REACH,
 	START_X,
 	STEP_MS,
 } from './constants.js';
-import { dropX, generateCourse, respawnX } from './course.js';
+import { dropX, generateCourse, respawnAt } from './course.js';
 import { hitTest, jumpVelocity, step } from './physics.js';
 
 /** @typedef {import('./state.js').State} State */
@@ -161,7 +160,7 @@ export function doJump(state, r, effects, c, dir) {
 		effects.play('jump');
 		effects.hideHint();
 	}
-	puff(state, r.x, GROUND_Y, '#d9c7a3', 5);
+	puff(state, r.x, r.y, '#d9c7a3', 5);
 }
 
 /**
@@ -200,7 +199,8 @@ export function contestChanged(state, effects, prev, beaten = false) {
 	cur.searched.forEach((done, i) => {
 		if (done && !prev.searched[i]) {
 			state.rustle[i] = 450;
-			puff(state, state.course.spots[i] ?? 0, GROUND_Y - 30, '#7cc46a', 8);
+			const s = state.course.spots[i];
+			if (s && s.kind !== 'open') puff(state, s.x, s.y - 30, '#7cc46a', 8);
 		}
 	});
 	const a = prev.carrot;
@@ -258,9 +258,9 @@ export function playerAction(state, effects) {
 	if (canPickUp(state, 0)) return doPickUp(state, effects);
 	let best = -1;
 	let bestD = Infinity;
-	state.course.spots.forEach((x, i) => {
-		const d = Math.abs(x - me.x);
-		if (d <= REACH && d < bestD) {
+	state.course.spots.forEach((s, i) => {
+		const d = Math.abs(s.x - me.x);
+		if (canSearch(state, 0, i) && d < bestD) {
 			best = i;
 			bestD = d;
 		}
@@ -282,8 +282,9 @@ export function playerAction(state, effects) {
  */
 export function doSearch(state, effects, spot) {
 	if (state.mode !== 'race') return 'far';
+	const kind = state.course.spots[spot]?.kind;
 	if (!canSearch(state, 0, spot)) {
-		effects.toast('Hop closer to search!', 1200);
+		effects.toast(kind === 'open' ? 'Hop up there to grab it!' : 'Hop closer to search!', 1200);
 		return 'far';
 	}
 	state.rustle[spot] = 450;
@@ -292,7 +293,7 @@ export function doSearch(state, effects, spot) {
 	const c = state.contest.carrot;
 	if (c.at === 'held' && c.holder === 0 && spot === state.course.carrotSpot) return 'found';
 	effects.play('rustle');
-	effects.toast('Nothing in this bush…', 1200);
+	effects.toast(kind === 'tree' ? 'Nothing up this tree…' : 'Nothing in this bush…', 1200);
 	return 'empty';
 }
 
@@ -357,8 +358,9 @@ export function bonk(state, effects, r, k) {
  * @param {Runner} r
  */
 function respawn(state, r) {
-	r.x = respawnX(state.course, r.hurtOb);
-	r.y = GROUND_Y;
+	const at = respawnAt(state.course, r.hurtOb);
+	r.x = at.x;
+	r.y = at.y;
 	r.vx = 0;
 	r.vy = 0;
 	r.grounded = true;
@@ -452,11 +454,22 @@ export function fixedStep(state, effects) {
 		const carrot = state.contest.carrot;
 		if (!wasGrounded && r.grounded) {
 			r.landMs = 140;
-			puff(state, r.x, GROUND_Y, '#d9c7a3', 4);
+			puff(state, r.x, r.y, '#d9c7a3', 4);
 			if (r.id === 0) effects.play('land');
-			// Landing right on a dropped carrot scoops it up.
+			// Landing right on a dropped carrot — or one lying out in the open —
+			// scoops it up.
 			if (r.id === 0 && carrot.at === 'ground' && Math.abs(r.x - carrot.x) <= AUTO_GRAB) {
 				doPickUp(state, effects);
+			}
+			const open = state.course.spots[state.course.carrotSpot];
+			if (
+				r.id === 0 &&
+				carrot.at === 'hidden' &&
+				open?.kind === 'open' &&
+				Math.abs(r.x - open.x) <= AUTO_GRAB * 2 &&
+				Math.abs(r.y - open.y) < 4
+			) {
+				doSearch(state, effects, state.course.carrotSpot);
 			}
 		}
 		if (r.id !== 0 || state.mode !== 'race') continue;
@@ -503,7 +516,7 @@ export function finish(state, effects, winner) {
 	effects.setTake(false);
 	effects.play(winner === 0 ? 'win' : 'ouch');
 	const r = state.runners[winner];
-	if (r) for (let i = 0; i < 4; i++) sparkle(state, r.x + (i - 1.5) * 30, GROUND_Y - 60);
+	if (r) for (let i = 0; i < 4; i++) sparkle(state, r.x + (i - 1.5) * 30, r.y - 60);
 	effects.updateHud(state);
 	effects.showEndCard(state, state.link?.endInfo());
 }
@@ -519,8 +532,12 @@ export function follow(state) {
 	const target = me.x - state.view.w * 0.36;
 	state.cam.x += (target - state.cam.x) * 0.12;
 	state.cam.x = clampCamX(state, state.cam.x);
-	// Extra height from a tall screen shows more sky, not more dirt.
-	state.cam.y = 600 - state.view.h;
+	// Extra height from a tall screen shows more sky, not more dirt; climb
+	// with a bunny that's high up on a hill, platform or treetop.
+	const lowest = 600 - state.view.h;
+	const want = Math.min(lowest, me.y - state.view.h * 0.62);
+	state.cam.y += (want - state.cam.y) * 0.1;
+	state.cam.y = Math.min(lowest, state.cam.y);
 }
 
 /**

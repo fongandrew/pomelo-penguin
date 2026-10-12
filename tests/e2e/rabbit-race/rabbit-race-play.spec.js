@@ -58,13 +58,14 @@ test('a run: find the carrot, drop it, get it back, finish', async ({ page }) =>
 		const course = g.debug.course();
 		const k = course.carrotSpot;
 
-		// The right bush hands over the carrot.
-		g.debug.teleport(0, course.spots[k] - 40);
+		// The right hiding place hands over the carrot.
+		const spot = course.spots[k];
+		g.debug.teleport(0, spot.x - 40, spot.y);
 		const found = g.debug.search(k);
 		const held = g.debug.carrot().at;
 
 		// Hop straight into the next obstacle: bonk, drop it in front.
-		const next = course.obstacles.findIndex((/** @type {any} */ o) => o.x0 > course.spots[k]);
+		const next = course.obstacles.findIndex((/** @type {any} */ o) => o.x0 > spot.x);
 		const ob = course.obstacles[next];
 		g.debug.teleport(0, ob.x0 - 30);
 		g.debug.jump(0, 0, 1);
@@ -134,11 +135,18 @@ test('tapping a bush through the bunny standing in front of it searches the bush
 	const at = await page.evaluate(() => {
 		const g = /** @type {any} */ (window).__game;
 		g.debug.begin(1234);
-		const x = g.debug.course().spots[0];
-		g.debug.teleport(0, x);
-		g.state.cam.x = x - 300;
+		const spots = g.debug.course().spots;
+		const k = spots.findIndex((/** @type {any} */ s) => s.kind === 'bush');
+		const bush = spots[k];
+		g.debug.teleport(0, bush.x);
+		g.state.cam.x = bush.x - 300;
 		g.pause();
-		return { x: x - g.state.cam.x, y: 440 - 24 - g.state.cam.y, view: g.state.view };
+		return {
+			k,
+			x: bush.x - g.state.cam.x,
+			y: bush.y - 24 - g.state.cam.y,
+			view: g.state.view,
+		};
 	});
 
 	// Tap the bunny's middle — which is also the middle of the bush behind it.
@@ -149,7 +157,10 @@ test('tapping a bush through the bunny standing in front of it searches the bush
 		box.y + (at.y / at.view.h) * box.height,
 	);
 	expect(
-		await page.evaluate(() => /** @type {any} */ (window).__game.state.contest.searched[0]),
+		await page.evaluate(
+			(k) => /** @type {any} */ (window).__game.state.contest.searched[k],
+			at.k,
+		),
 	).toBe(true);
 	// No hop came out of it either.
 	expect(

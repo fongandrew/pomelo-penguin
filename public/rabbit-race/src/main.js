@@ -10,7 +10,7 @@ import { DEFAULT_LOOK, loadSprites, parseLook, RABBITS } from './bunny.js';
 import { freshContest } from './carrot.js';
 import { buildId, GAME_ID, rememberServer, serverUrl } from './config.js';
 import { H, START_X, W } from './constants.js';
-import { generateCourse } from './course.js';
+import { generateCourse, groundAt } from './course.js';
 import {
 	clampCamX,
 	doJump,
@@ -430,13 +430,17 @@ function exposeDebug(state, effects, online, stop) {
 				state.mode = 'race';
 			},
 			/**
+			 * Stand runner `i` at `x`: on the ground there, or at height `y`
+			 * (a platform or treetop).
+			 *
 			 * @param {number} i
 			 * @param {number} x
+			 * @param {number} [y]
 			 */
-			teleport(i, x) {
+			teleport(i, x, y) {
 				const r = runner(i);
 				r.x = x;
-				r.y = 440;
+				r.y = y ?? groundAt(state.course, x);
 				r.vx = 0;
 				r.vy = 0;
 				r.grounded = true;
