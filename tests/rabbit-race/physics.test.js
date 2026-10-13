@@ -203,6 +203,26 @@ describe('step', () => {
 		}
 	});
 
+	it('a backward slide carries you back down; a big enough hop gets you up it', () => {
+		const top = GROUND_Y - 96;
+		const c = course({
+			ground: [
+				{ x0: 600, x1: 840, y0: GROUND_Y, y1: top, pit: false },
+				{ x0: 840, x1: 1100, y0: top, y1: top, pit: false },
+			],
+		});
+		// Land halfway up: slide back to the bottom and stop on the flat.
+		const body = { x: 720, y: GROUND_Y - 60, vx: 0, vy: 0, grounded: false };
+		run(c, body, () => false, 500);
+		expect(body.grounded).toBe(true);
+		expect(body.vx).toBe(0);
+		expect(body.x).toBeLessThan(600);
+		expect(body.y).toBe(GROUND_Y);
+		// A full hop from the bottom clears it to the flat top.
+		const end = predict(c, 560, GROUND_Y, 0.9, 1, 0).end;
+		expect(end).toMatchObject({ ok: true, y: top });
+	});
+
 	it('comes to rest on flat ground after a slide with nothing in the way', () => {
 		const top = GROUND_Y - 48;
 		const c = course({

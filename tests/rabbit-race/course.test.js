@@ -23,6 +23,7 @@ import {
 	segAt,
 	slopeAt,
 	smasherLift,
+	TILE,
 } from '../../public/rabbit-race/src/course.js';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
@@ -67,8 +68,11 @@ describe('generateCourse', () => {
 				// Any step up is one a full hop can clear.
 				expect(s.y1 - next.y0).toBeLessThan(apex - 40);
 			}
-			// Slides only ever go downhill (left to right) and are walkable.
-			for (const s of c.ground) if (s.y0 !== s.y1) expect(s.y1).toBeGreaterThan(s.y0);
+			// Slides are gentle enough to hop up or ride down.
+			for (const s of c.ground) {
+				if (s.y0 === s.y1) continue;
+				expect(Math.abs(s.y1 - s.y0) / (s.x1 - s.x0)).toBeLessThan(0.5);
+			}
 			// Hazards sit on flat ground; trees and platforms are reachable.
 			for (const ob of c.obstacles) expect(groundAt(c, ob.x0 - 1)).toBe(ob.y);
 			for (const b of c.blocks)
@@ -80,11 +84,22 @@ describe('generateCourse', () => {
 		const seen = new Set();
 		for (const seed of SEEDS.slice(0, 10)) {
 			const c = generateCourse(seed);
-			if (c.ground.some((s) => s.y0 !== s.y1)) seen.add('slide');
+			if (c.ground.some((s) => s.y1 > s.y0)) seen.add('slide');
+			if (c.ground.some((s) => s.y1 < s.y0)) seen.add('backslide');
+			if (c.ground.some((s) => s.y1 - s.y0 >= 3 * TILE)) seen.add('big slide');
+			if (c.ground.some((s) => s.y0 <= GROUND_Y - 4 * TILE)) seen.add('big hill');
 			if (c.ground.some((s) => s.y0 < GROUND_Y)) seen.add('raised');
 			for (const b of c.blocks) seen.add(b.kind);
 		}
-		expect([...seen].sort()).toEqual(['platform', 'raised', 'slide', 'tree']);
+		expect([...seen].sort()).toEqual([
+			'backslide',
+			'big hill',
+			'big slide',
+			'platform',
+			'raised',
+			'slide',
+			'tree',
+		]);
 	});
 
 	it('hides the carrot in a bush or tree (never the first), or leaves it out in the open', () => {
@@ -160,7 +175,7 @@ describe('course queries', () => {
 	});
 
 	it('interpolates slides', () => {
-		const s = c.ground.find((g) => g.y0 !== g.y1);
+		const s = c.ground.find((g) => g.y1 > g.y0);
 		if (!s) throw new Error('seed 5 should have a slide');
 		const mid = (s.x0 + s.x1) / 2;
 		expect(groundAt(c, mid)).toBeCloseTo((s.y0 + s.y1) / 2);

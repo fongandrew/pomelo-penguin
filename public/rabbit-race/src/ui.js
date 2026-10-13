@@ -138,15 +138,26 @@ export function formatTime(ms) {
  * @param {boolean} lit
  */
 export function carrotSVG(lit) {
-	const body = lit ? '#ffc928' : '#c9c2b4';
-	const edge = lit ? '#b87800' : '#9a9384';
-	const leaf = lit ? '#4caf50' : '#a9b3a0';
+	const edge = lit ? '#8a6000' : '#9a9384';
+	const body = lit ? 'url(#gc-body)' : '#c9c2b4';
+	const leaf = lit ? 'url(#gc-leaf)' : '#a9b3a0';
+	const defs = lit
+		? `<defs><linearGradient id="gc-body" x1="0" x2="1">` +
+			`<stop offset="0" stop-color="#b8860b"/><stop offset=".25" stop-color="#ffd700"/>` +
+			`<stop offset=".42" stop-color="#fffbd0"/><stop offset=".6" stop-color="#ffd700"/>` +
+			`<stop offset="1" stop-color="#a87400"/></linearGradient>` +
+			`<linearGradient id="gc-leaf" x1="0" y1="0" x2="0" y2="1">` +
+			`<stop offset="0" stop-color="#fff3a0"/><stop offset="1" stop-color="#d4a20e"/>` +
+			`</linearGradient></defs>`
+		: '';
 	return (
 		`<svg viewBox="0 0 24 32" width="18" height="24" aria-hidden="true">` +
-		`<ellipse cx="9" cy="6" rx="2.5" ry="6" fill="${leaf}" transform="rotate(-25 9 6)"/>` +
-		`<ellipse cx="12" cy="5" rx="2.5" ry="6" fill="${leaf}"/>` +
-		`<ellipse cx="15" cy="6" rx="2.5" ry="6" fill="${leaf}" transform="rotate(25 15 6)"/>` +
+		defs +
+		`<ellipse cx="9" cy="6" rx="2.5" ry="6" fill="${leaf}" stroke="${edge}" stroke-width=".8" transform="rotate(-25 9 6)"/>` +
+		`<ellipse cx="12" cy="5" rx="2.5" ry="6" fill="${leaf}" stroke="${edge}" stroke-width=".8"/>` +
+		`<ellipse cx="15" cy="6" rx="2.5" ry="6" fill="${leaf}" stroke="${edge}" stroke-width=".8" transform="rotate(25 15 6)"/>` +
 		`<path d="M4 11 Q12 8 20 11 L12 31 Z" fill="${body}" stroke="${edge}" stroke-width="1.5" stroke-linejoin="round"/>` +
+		(lit ? `<ellipse cx="9.5" cy="15" rx="1.2" ry="2.6" fill="#fff"/>` : '') +
 		`</svg>`
 	);
 }

@@ -3,7 +3,9 @@
  *
  * - **Ground** is a height map: contiguous segments left → right. A flat
  *   segment is level ground; a sloped one is a **slide** (you can't stand on
- *   it — you slide downhill); a jump in height between segments is a step,
+ *   it — you slide downhill). Most slides run downhill the way you're going;
+ *   a **backward slide** climbs instead, so it keeps sliding you back until
+ *   you hop up it. A jump in height between segments is a step,
  *   drawn as Mario-style blocks, and its face is a wall you bounce off. A
  *   `pit` segment has no floor (fire or water at the bottom).
  * - **Blocks** are solid boxes standing on or floating above the ground:
@@ -94,7 +96,7 @@ export const BUSH_COUNT = 8;
 export const TILE = 48;
 
 /** The highest the ground ever climbs above the base line. */
-export const MAX_RAISE = 3 * TILE;
+export const MAX_RAISE = 6 * TILE;
 
 /** Tree collision half-width (trunk plus the dense middle of the canopy). */
 export const TREE_HW = 20;
@@ -108,10 +110,10 @@ const SLIDE_APPROACH = /** @type {[number, number]} */ ([90, 130]);
 /** @type {ObstacleKind[]} */
 const KINDS = ['spikes', 'fire', 'water', 'smasher'];
 
-/** @typedef {'none' | 'steps' | 'hill' | 'slide' | 'tree' | 'platform'} Feature */
+/** @typedef {'none' | 'steps' | 'hill' | 'slide' | 'backslide' | 'tree' | 'platform'} Feature */
 
 /** @type {Feature[]} */
-const FEATURES = ['none', 'steps', 'hill', 'slide', 'tree', 'platform'];
+const FEATURES = ['none', 'steps', 'hill', 'slide', 'backslide', 'tree', 'platform'];
 
 /**
  * @param {number} seed
@@ -155,6 +157,23 @@ export function generateCourse(seed) {
 	const step = (tiles) => {
 		h = Math.max(GROUND_Y - MAX_RAISE, Math.min(GROUND_Y, h - tiles * TILE));
 	};
+	/**
+	 * A staircase up `tiles` blocks, one or two blocks per step (any single
+	 * step is one a full hop clears), with a landing on each.
+	 *
+	 * @param {number} tiles
+	 */
+	const climb = (tiles) => {
+		let left = Math.min(tiles, Math.round((h - (GROUND_Y - MAX_RAISE)) / TILE));
+		while (left > 0) {
+			const up = left >= 2 && rng() < 0.6 ? 2 : 1;
+			step(up);
+			left -= up;
+			flat(range(rng, 90, 140));
+		}
+	};
+	/** How many blocks the ground sits above the base line. */
+	const level = () => Math.round((GROUND_Y - h) / TILE);
 	/** A flat stretch, remembered as a place a bush could grow. */
 	const runout = () => {
 		const l = range(rng, 150, 220);
@@ -184,10 +203,15 @@ export function generateCourse(seed) {
 				return false;
 			}
 			case 'hill': {
-				// Climb up, a flat top (the carrot may sit up here), slide down.
+				// Climb a staircase, a flat top (the carrot may sit up here), then
+				// one long slide all the way down. Some hills are big.
 				const base = h;
-				step(rng() < 0.5 ? 1 : 2);
-				if (h === base) step(-1);
+				const big = rng() < 0.4;
+				climb(big ? 3 + Math.floor(rng() * 3) : 1 + Math.floor(rng() * 2));
+				if (h === base) {
+					// Already as high as it goes: just slide down from here.
+					step(-1);
+				}
 				const top = range(rng, 110, 160);
 				opens.push({ kind: 'open', x: Math.round(x + top / 2), y: h, h: 0 });
 				flat(top);
@@ -196,14 +220,32 @@ export function generateCourse(seed) {
 				return drop > 0;
 			}
 			case 'slide': {
-				// A slide down to a lower level; climb first if already at the bottom.
-				if (h >= GROUND_Y) {
-					step(2);
-					flat(range(rng, 90, 130));
-				}
-				const to = Math.min(GROUND_Y, h + TILE * (rng() < 0.5 ? 1 : 2));
+				// A slide down to a lower level; climb first if there's no room.
+				// Sometimes a big one, two to four blocks tall.
+				const want = rng() < 0.4 ? 2 + Math.floor(rng() * 3) : 1 + Math.floor(rng() * 2);
+				if (level() < want) climb(want - level());
+				const to = Math.min(GROUND_Y, h + TILE * Math.min(want, level()));
 				slide(to, (to - h) * range(rng, 2.2, 2.8));
 				return true;
+			}
+			case 'backslide': {
+				// A slide that climbs the way you're going: stand on it and it
+				// carries you back. Hop up it (or clear it in one go) to the top,
+				// then drop off a ledge on the far side.
+				const rise = 1 + Math.floor(rng() * 3);
+				if (level() + rise > MAX_RAISE / TILE) {
+					step(-(level() + rise - MAX_RAISE / TILE));
+					flat(range(rng, 100, 140));
+				}
+				slide(h - rise * TILE, rise * TILE * range(rng, 2.2, 2.8));
+				const top = range(rng, 100, 150);
+				opens.push({ kind: 'open', x: Math.round(x + top / 2), y: h, h: 0 });
+				flat(top);
+				if (rng() < 0.6) {
+					step(-rise);
+					flat(range(rng, 90, 130));
+				}
+				return false;
 			}
 			case 'tree': {
 				const th = Math.round(range(rng, 110, 150));

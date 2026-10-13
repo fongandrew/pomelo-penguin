@@ -764,8 +764,9 @@ function drawCarrotInWorld(ctx, state) {
 	const bob = Math.sin(state.clock / 200) * 3;
 	const at = state.contest.carrot.at;
 	if (at === 'ground' || at === 'hidden') {
-		glow(ctx, pos.x, pos.y - 14);
+		glow(ctx, pos.x, pos.y - 14, state.clock, 1);
 		drawCarrot(ctx, pos.x, pos.y - 12 + bob, -0.6, 1);
+		sparkles(ctx, pos.x, pos.y - 14 + bob, state.clock, 1);
 		const me = state.runners[0];
 		const reach =
 			at === 'ground'
@@ -775,27 +776,67 @@ function drawCarrotInWorld(ctx, state) {
 	} else {
 		// Held high over the name tag so everyone can see who's got it.
 		const lift = tagLift(state.contest.carrot.holder) + 26;
-		drawCarrot(ctx, pos.x, pos.y - lift + bob, 0.2, 0.9);
+		const y = pos.y - lift + bob;
+		glow(ctx, pos.x, y, state.clock, 0.7);
+		drawCarrot(ctx, pos.x, y, 0.2, 0.9);
+		sparkles(ctx, pos.x, y, state.clock, 0.8);
 	}
 }
 
 /**
+ * A soft golden halo that breathes.
+ *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} x
  * @param {number} y
+ * @param {number} now
+ * @param {number} s Size.
  */
-function glow(ctx, x, y) {
-	const g = ctx.createRadialGradient(x, y, 2, x, y, 34);
-	g.addColorStop(0, 'rgba(255,230,120,.8)');
-	g.addColorStop(1, 'rgba(255,230,120,0)');
+function glow(ctx, x, y, now, s) {
+	const r = (38 + Math.sin(now / 260) * 5) * s;
+	const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+	g.addColorStop(0, 'rgba(255,236,130,.95)');
+	g.addColorStop(0.45, 'rgba(255,210,60,.45)');
+	g.addColorStop(1, 'rgba(255,200,40,0)');
 	ctx.fillStyle = g;
 	ctx.beginPath();
-	ctx.arc(x, y, 34, 0, TAU);
+	ctx.arc(x, y, r, 0, TAU);
 	ctx.fill();
 }
 
 /**
- * The golden carrot, centred at (x, y), pointing down when `rot` is 0.
+ * Twinkling four-point stars around the carrot.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x
+ * @param {number} y
+ * @param {number} now
+ * @param {number} s Size.
+ */
+function sparkles(ctx, x, y, now, s) {
+	ctx.fillStyle = '#fffbe0';
+	for (let i = 0; i < 4; i++) {
+		const t = now / 700 + i * 1.7;
+		const tw = Math.max(0, Math.sin(t * 2.3));
+		if (tw <= 0.05) continue;
+		const a = i * 1.9 + Math.floor(t / Math.PI) * 0.8;
+		const d = (18 + (i % 2) * 8) * s;
+		const r = (2 + tw * 5) * s;
+		const sx = x + Math.cos(a) * d;
+		const sy = y + Math.sin(a) * d;
+		ctx.beginPath();
+		ctx.moveTo(sx, sy - r);
+		ctx.quadraticCurveTo(sx, sy, sx + r, sy);
+		ctx.quadraticCurveTo(sx, sy, sx, sy + r);
+		ctx.quadraticCurveTo(sx, sy, sx - r, sy);
+		ctx.quadraticCurveTo(sx, sy, sx, sy - r);
+		ctx.fill();
+	}
+}
+
+/**
+ * The golden carrot, centred at (x, y), pointing down when `rot` is 0. Solid
+ * gold, leaves and all, with a metal shine down one side.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} x
@@ -808,7 +849,13 @@ export function drawCarrot(ctx, x, y, rot, s) {
 	ctx.translate(x, y);
 	ctx.rotate(rot);
 	ctx.scale(s, s);
-	ctx.fillStyle = '#4caf50';
+	const leaf = ctx.createLinearGradient(-6, -30, 6, -12);
+	leaf.addColorStop(0, '#fff3a0');
+	leaf.addColorStop(0.5, '#f2c418');
+	leaf.addColorStop(1, '#b8860b');
+	ctx.fillStyle = leaf;
+	ctx.strokeStyle = '#9a6e00';
+	ctx.lineWidth = 1.2;
 	for (const a of [-0.5, 0, 0.5]) {
 		ctx.save();
 		ctx.translate(0, -12);
@@ -816,15 +863,19 @@ export function drawCarrot(ctx, x, y, rot, s) {
 		ctx.beginPath();
 		ctx.ellipse(0, -8, 3.5, 9, 0, 0, TAU);
 		ctx.fill();
+		ctx.stroke();
 		ctx.restore();
 	}
-	const g = ctx.createLinearGradient(-8, 0, 8, 0);
-	g.addColorStop(0, '#ffe680');
-	g.addColorStop(0.5, '#ffc928');
-	g.addColorStop(1, '#e09a00');
+	const g = ctx.createLinearGradient(-9, 0, 9, 0);
+	g.addColorStop(0, '#b8860b');
+	g.addColorStop(0.2, '#ffd700');
+	g.addColorStop(0.38, '#fffbd0');
+	g.addColorStop(0.55, '#ffd700');
+	g.addColorStop(0.85, '#e0a800');
+	g.addColorStop(1, '#a87400');
 	ctx.fillStyle = g;
-	ctx.strokeStyle = '#b87800';
-	ctx.lineWidth = 1.5;
+	ctx.strokeStyle = '#8a6000';
+	ctx.lineWidth = 1.6;
 	ctx.beginPath();
 	ctx.moveTo(-9, -12);
 	ctx.quadraticCurveTo(0, -16, 9, -12);
@@ -832,16 +883,17 @@ export function drawCarrot(ctx, x, y, rot, s) {
 	ctx.closePath();
 	ctx.fill();
 	ctx.stroke();
-	ctx.strokeStyle = 'rgba(184,120,0,.7)';
+	ctx.strokeStyle = 'rgba(138,96,0,.6)';
+	ctx.lineWidth = 1.2;
 	ctx.beginPath();
 	ctx.moveTo(-5, -4);
-	ctx.lineTo(1, -3);
+	ctx.lineTo(2, -3);
 	ctx.moveTo(-2, 5);
 	ctx.lineTo(3, 6);
 	ctx.stroke();
 	ctx.fillStyle = '#fff';
 	ctx.beginPath();
-	ctx.arc(-4, -8, 1.6, 0, TAU);
+	ctx.ellipse(-3.5, -7, 1.4, 3.2, 0.25, 0, TAU);
 	ctx.fill();
 	ctx.restore();
 }
