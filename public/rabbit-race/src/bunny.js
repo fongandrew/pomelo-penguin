@@ -28,7 +28,7 @@ export const OUTFITS = {
 	none: { name: 'No clothes' },
 	outfit1: { name: 'Sun hat' },
 	outfit2: { name: 'Bow tie' },
-	outfit3: { name: 'Stripes' },
+	outfit3: { name: 'Two piece' },
 	outfit4: { name: 'Pink bow' },
 	outfit5: { name: 'Ball cap' },
 	outfit6: { name: 'Mushroom' },
