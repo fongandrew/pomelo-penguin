@@ -456,28 +456,56 @@ function drawObstacle(ctx, ob, t, now) {
 				ctx.ellipse(cx, y, 3, 6, 0, 0, TAU);
 				ctx.stroke();
 			}
-			// Stone block with a row of teeth along its bottom edge.
+			// Stone block, spiky all the way round — no standing on this one.
+			const w = ob.x1 - ob.x0;
+			ctx.fillStyle = '#5d636c';
+			ctx.beginPath();
+			spikeRow(ctx, ob.x1 - 5, bottomY - 1, ob.x0 + 5, bottomY - 1, 5, 8); // bottom
+			spikeRow(ctx, ob.x0 + 5, topY + 1, ob.x1 - 5, topY + 1, 5, 8, cx); // top
+			spikeRow(ctx, ob.x0 + 1, bottomY - 5, ob.x0 + 1, topY + 5, 3, 8); // left
+			spikeRow(ctx, ob.x1 - 1, topY + 5, ob.x1 - 1, bottomY - 5, 3, 8); // right
+			ctx.fill();
 			ctx.fillStyle = '#8d939c';
 			ctx.strokeStyle = '#5d636c';
 			ctx.lineWidth = 3;
-			roundRect(ctx, ob.x0, topY, ob.x1 - ob.x0, SMASHER_BLOCK_H, 6);
+			roundRect(ctx, ob.x0, topY, w, SMASHER_BLOCK_H, 6);
 			ctx.fill();
 			ctx.stroke();
-			// Evenly spaced across the block, inset from the rounded corners.
-			ctx.fillStyle = '#5d636c';
-			const teeth = 5;
-			const inset = 5;
-			const tw = (ob.x1 - ob.x0 - inset * 2) / teeth;
-			ctx.beginPath();
-			for (let i = 0; i < teeth; i++) {
-				const x = ob.x0 + inset + i * tw;
-				ctx.moveTo(x, bottomY - 1);
-				ctx.lineTo(x + tw / 2, bottomY + 7);
-				ctx.lineTo(x + tw, bottomY - 1);
-			}
-			ctx.fill();
 			break;
 		}
+	}
+}
+
+/**
+ * Spikes along the edge from (x0, y0) to (x1, y1), pointing out to the left
+ * of the direction of travel (so walk a box clockwise for outward spikes).
+ * Adds to the current path. A spike whose middle is within 7px of `skipX`
+ * on a horizontal edge is left out (where the chain hooks on).
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} n
+ * @param {number} len
+ * @param {number} [skipX]
+ */
+function spikeRow(ctx, x0, y0, x1, y1, n, len, skipX) {
+	const dx = (x1 - x0) / n;
+	const dy = (y1 - y0) / n;
+	const d = Math.hypot(dx, dy);
+	// Outward normal: left of travel in screen coordinates (y down).
+	const nx = (dy / d) * len;
+	const ny = (-dx / d) * len;
+	for (let i = 0; i < n; i++) {
+		const ax = x0 + dx * i;
+		const ay = y0 + dy * i;
+		const mx = ax + dx / 2;
+		if (skipX !== undefined && Math.abs(mx - skipX) < 7) continue;
+		ctx.moveTo(ax, ay);
+		ctx.lineTo(mx + nx, ay + dy / 2 + ny);
+		ctx.lineTo(ax + dx, ay + dy);
 	}
 }
 
@@ -764,22 +792,22 @@ function drawCarrotInWorld(ctx, state) {
 	const bob = Math.sin(state.clock / 200) * 3;
 	const at = state.contest.carrot.at;
 	if (at === 'ground' || at === 'hidden') {
-		glow(ctx, pos.x, pos.y - 14, state.clock, 1);
-		drawCarrot(ctx, pos.x, pos.y - 12 + bob, -0.6, 1);
-		sparkles(ctx, pos.x, pos.y - 14 + bob, state.clock, 1);
+		glow(ctx, pos.x, pos.y - 18, state.clock, 1.3);
+		drawCarrot(ctx, pos.x, pos.y - 16 + bob, -0.6, 1.35);
+		sparkles(ctx, pos.x, pos.y - 18 + bob, state.clock, 1.3);
 		const me = state.runners[0];
 		const reach =
 			at === 'ground'
 				? me && Math.abs(me.x - pos.x) <= REACH && Math.abs(me.y - pos.y) <= 90
 				: me && canSearch(state, 0, state.course.carrotSpot);
-		if (reach && state.mode === 'race') tapMe(ctx, pos.x, pos.y - 46, state.clock);
+		if (reach && state.mode === 'race') tapMe(ctx, pos.x, pos.y - 56, state.clock);
 	} else {
 		// Held high over the name tag so everyone can see who's got it.
-		const lift = tagLift(state.contest.carrot.holder) + 26;
+		const lift = tagLift(state.contest.carrot.holder) + 32;
 		const y = pos.y - lift + bob;
-		glow(ctx, pos.x, y, state.clock, 0.7);
-		drawCarrot(ctx, pos.x, y, 0.2, 0.9);
-		sparkles(ctx, pos.x, y, state.clock, 0.8);
+		glow(ctx, pos.x, y, state.clock, 0.9);
+		drawCarrot(ctx, pos.x, y, 0.2, 1.15);
+		sparkles(ctx, pos.x, y, state.clock, 1);
 	}
 }
 
@@ -835,8 +863,8 @@ function sparkles(ctx, x, y, now, s) {
 }
 
 /**
- * The golden carrot, centred at (x, y), pointing down when `rot` is 0. Solid
- * gold, leaves and all, with a metal shine down one side.
+ * The golden carrot, centred at (x, y), pointing down when `rot` is 0: a
+ * solid gold root with a metal shine down one side, under fresh green leaves.
  *
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} x
@@ -850,11 +878,10 @@ export function drawCarrot(ctx, x, y, rot, s) {
 	ctx.rotate(rot);
 	ctx.scale(s, s);
 	const leaf = ctx.createLinearGradient(-6, -30, 6, -12);
-	leaf.addColorStop(0, '#fff3a0');
-	leaf.addColorStop(0.5, '#f2c418');
-	leaf.addColorStop(1, '#b8860b');
+	leaf.addColorStop(0, '#7fd66a');
+	leaf.addColorStop(1, '#3a9a3e');
 	ctx.fillStyle = leaf;
-	ctx.strokeStyle = '#9a6e00';
+	ctx.strokeStyle = '#2c7a30';
 	ctx.lineWidth = 1.2;
 	for (const a of [-0.5, 0, 0.5]) {
 		ctx.save();

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { GROUND_Y, JUMP_VX, JUMP_VY, STEP_MS } from '../../public/rabbit-race/src/constants.js';
+import {
+	BUNNY_HW,
+	GROUND_Y,
+	JUMP_VX,
+	JUMP_VY,
+	SMASHER_BLOCK_H,
+	SMASHER_LIFT,
+	STEP_MS,
+} from '../../public/rabbit-race/src/constants.js';
 import { generateCourse } from '../../public/rabbit-race/src/course.js';
 import {
 	floorBelow,
@@ -121,6 +129,17 @@ describe('predict', () => {
 		const c = course({ obstacles: [hazard('smasher', 600, 664, 3000)] });
 		expect(predict(c, 560, GROUND_Y, 0.15, 1, 0).end?.ok).toBe(true);
 		expect(predict(c, 560, GROUND_Y, 0.15, 1, 1300).end?.ok).toBe(false);
+	});
+
+	it("a raised smasher's top is spiky too: landing on it bonks", () => {
+		const c = course({ obstacles: [hazard('smasher', 600, 664, 3000)] });
+		const top = GROUND_Y - SMASHER_LIFT - SMASHER_BLOCK_H;
+		// Drop straight onto it while it waits at the top of its swing.
+		const body = { x: 632, y: top - 60, vx: 0, vy: 0, grounded: false };
+		expect(run(c, body, (ev) => ev !== 'none')).toBe('hit');
+		expect(body.y).toBeLessThan(top + 5);
+		// And brushing its side does too.
+		expect(hitTest(c, 600 - BUNNY_HW - 2, top + 30, 0)).toBe(0);
 	});
 
 	it('lands on a raised step from below', () => {

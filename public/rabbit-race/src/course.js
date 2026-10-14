@@ -476,7 +476,9 @@ export function obstacleBoxes(ob, t) {
 			return [];
 		case 'smasher': {
 			const bottom = ob.y - smasherLift(ob, t);
-			return [{ x0: ob.x0 + 3, y0: bottom - SMASHER_BLOCK_H, x1: ob.x1 - 3, y1: bottom }];
+			// Spiky on every side, so the box takes in the side and top spikes
+			// (the bottom ones are a little deadlier than drawn — fine).
+			return [{ x0: ob.x0 - 4, y0: bottom - SMASHER_BLOCK_H - 5, x1: ob.x1 + 4, y1: bottom }];
 		}
 	}
 }
