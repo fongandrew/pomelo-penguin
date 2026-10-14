@@ -9,7 +9,7 @@
  *   drawn as Mario-style blocks, and its face is a wall you bounce off. A
  *   `pit` segment has no floor (fire or water at the bottom).
  * - **Blocks** are solid boxes standing on or floating above the ground:
- *   floating platforms and trees. Land on top, bounce off the sides, bump
+ *   floating planks and trees. Land on top, bounce off the sides, bump
  *   your head from below — none of it hurts.
  * - **Obstacles** are the hazards that bonk you back one obstacle: spikes,
  *   fire and water pits, smashers. Each sits on flat ground with a flat
@@ -264,15 +264,16 @@ export function generateCourse(seed) {
 				return false;
 			}
 			case 'platform': {
+				// A floating plank.
 				const lift = Math.round(range(rng, 100, 140));
-				const w = 40 * (3 + Math.floor(rng() * 3));
+				const w = Math.round(range(rng, 90, 140));
 				flat(range(rng, 60, 90));
 				blocks.push({
 					kind: 'platform',
 					x0: x,
 					y0: h - lift,
 					x1: x + w,
-					y1: h - lift + 26,
+					y1: h - lift + 16,
 				});
 				opens.push({ kind: 'open', x: Math.round(x + w / 2), y: h - lift, h: 0 });
 				flat(w);

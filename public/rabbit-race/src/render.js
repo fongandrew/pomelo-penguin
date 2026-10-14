@@ -11,6 +11,7 @@ import {
 	GROUND_Y,
 	REACH,
 	SMASHER_BLOCK_H,
+	SMASHER_BRANCH,
 	SPIKE_H,
 	START_X,
 	TREE_TRUNK_HW,
@@ -46,6 +47,10 @@ export function draw(ctx, state) {
 	const now = state.clock;
 
 	drawSky(ctx, state, x0, x1, bottom);
+	for (const ob of state.course.obstacles) {
+		if (ob.kind !== 'smasher' || ob.x1 < x0 - 200 || ob.x0 > x1 + 200) continue;
+		drawHangTree(ctx, ob);
+	}
 	drawGround(ctx, state, x0, x1, bottom);
 	drawStartFinish(ctx, state);
 	drawBlocks(ctx, state, x0, x1);
@@ -303,7 +308,7 @@ function drawPit(ctx, p, now, bottom) {
 }
 
 /**
- * Floating platforms (golden blocks) and trees. Trees are solid now — you
+ * Floating planks and trees. Trees are solid now — you
  * bounce off them or stand on top — and they're hiding places: a searched
  * tree shakes.
  *
@@ -328,32 +333,92 @@ function drawBlocks(ctx, state, x0, x1) {
 }
 
 /**
+ * A floating wooden plank: one solid board with a little grain and a nail
+ * at each end.
+ *
  * @param {CanvasRenderingContext2D} ctx
  * @param {Block} b
  */
 function drawPlatform(ctx, b) {
+	const w = b.x1 - b.x0;
 	const h = b.y1 - b.y0;
-	for (let x = b.x0; x < b.x1 - 1; x += 40) {
-		ctx.fillStyle = '#f2b33d';
-		ctx.strokeStyle = '#9a5b12';
-		ctx.lineWidth = 2.5;
-		roundRect(ctx, x + 1, b.y0, 38, h, 4);
+	ctx.fillStyle = '#c98a4b';
+	ctx.strokeStyle = '#7a4a22';
+	ctx.lineWidth = 2.5;
+	roundRect(ctx, b.x0, b.y0, w, h, 4);
+	ctx.fill();
+	ctx.stroke();
+	// A lighter top edge and a darker underside give it some thickness.
+	ctx.fillStyle = 'rgba(255,225,170,.6)';
+	ctx.fillRect(b.x0 + 4, b.y0 + 2.5, w - 8, 3);
+	ctx.fillStyle = 'rgba(90,50,20,.25)';
+	ctx.fillRect(b.x0 + 3, b.y1 - 5, w - 6, 3);
+	// Wood grain.
+	ctx.strokeStyle = 'rgba(122,74,34,.55)';
+	ctx.lineWidth = 1.2;
+	ctx.beginPath();
+	ctx.moveTo(b.x0 + 14, b.y0 + h * 0.45);
+	ctx.quadraticCurveTo(b.x0 + w * 0.4, b.y0 + h * 0.3, b.x0 + w * 0.62, b.y0 + h * 0.5);
+	ctx.moveTo(b.x0 + w * 0.35, b.y0 + h * 0.7);
+	ctx.quadraticCurveTo(b.x0 + w * 0.6, b.y0 + h * 0.82, b.x1 - 14, b.y0 + h * 0.62);
+	ctx.stroke();
+	ctx.fillStyle = '#5b5f66';
+	for (const nx of [b.x0 + 7, b.x1 - 7]) {
+		ctx.beginPath();
+		ctx.arc(nx, b.y0 + h / 2, 1.8, 0, TAU);
 		ctx.fill();
-		ctx.stroke();
-		ctx.fillStyle = 'rgba(255,240,190,.55)';
-		ctx.fillRect(x + 5, b.y0 + 3, 30, 4);
-		ctx.fillStyle = '#9a5b12';
-		for (const [dx, dy] of [
-			[6, 6],
-			[33, 6],
-			[6, h - 6],
-			[33, h - 6],
-		]) {
-			ctx.beginPath();
-			ctx.arc(x + /** @type {number} */ (dx), b.y0 + /** @type {number} */ (dy), 1.6, 0, TAU);
-			ctx.fill();
-		}
 	}
+}
+
+/**
+ * A big faint tree in the background with a branch reaching over a smasher,
+ * so its chain has something to hang from.
+ *
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {Obstacle} ob
+ */
+function drawHangTree(ctx, ob) {
+	const cx = (ob.x0 + ob.x1) / 2;
+	const trunkX = ob.x0 - 70;
+	const branchY = ob.y - SMASHER_BRANCH;
+	// Pale, solid colours (not transparency) keep it faint without the
+	// overlapping shapes showing through each other.
+	ctx.save();
+	ctx.fillStyle = '#c3b6a6';
+	// Trunk, flaring a little at the foot.
+	ctx.beginPath();
+	ctx.moveTo(trunkX - 14, ob.y + 2);
+	ctx.lineTo(trunkX - 9, branchY - 40);
+	ctx.lineTo(trunkX + 9, branchY - 40);
+	ctx.lineTo(trunkX + 14, ob.y + 2);
+	ctx.closePath();
+	ctx.fill();
+	// The branch, out over the smasher.
+	ctx.strokeStyle = '#c3b6a6';
+	ctx.lineCap = 'round';
+	ctx.lineWidth = 11;
+	ctx.beginPath();
+	ctx.moveTo(trunkX, branchY + 18);
+	ctx.quadraticCurveTo(trunkX + 40, branchY - 2, cx + 34, branchY);
+	ctx.stroke();
+	ctx.lineCap = 'butt';
+	// Leafy clumps over the top of the trunk and along the branch.
+	ctx.fillStyle = '#b4d4ab';
+	ctx.beginPath();
+	for (const [dx, dy, r] of [
+		[0, -70, 46],
+		[-34, -44, 34],
+		[30, -48, 34],
+		[cx + 40 - trunkX, -14, 28],
+		[cx - trunkX - 6, -26, 24],
+	]) {
+		const ax = trunkX + /** @type {number} */ (dx);
+		const ay = branchY + /** @type {number} */ (dy);
+		ctx.moveTo(ax + /** @type {number} */ (r), ay);
+		ctx.arc(ax, ay, /** @type {number} */ (r), 0, TAU);
+	}
+	ctx.fill();
+	ctx.restore();
 }
 
 /**
@@ -448,10 +513,10 @@ function drawObstacle(ctx, ob, t, now) {
 			ctx.beginPath();
 			ctx.ellipse(cx, ob.y + 3, (ob.x1 - ob.x0) * 0.55, 6, 0, 0, TAU);
 			ctx.fill();
-			// Chain up off the top of the screen.
+			// Chain up to the branch of the tree behind.
 			ctx.strokeStyle = '#6c7480';
 			ctx.lineWidth = 3;
-			for (let y = topY - 6; y > topY - 900; y -= 12) {
+			for (let y = topY - 6; y > ob.y - SMASHER_BRANCH + 2; y -= 12) {
 				ctx.beginPath();
 				ctx.ellipse(cx, y, 3, 6, 0, 0, TAU);
 				ctx.stroke();

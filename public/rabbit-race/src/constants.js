@@ -89,3 +89,5 @@ export const TREE_TRUNK_HW = 9;
 export const SMASHER_W = 64;
 export const SMASHER_BLOCK_H = 44;
 export const SMASHER_LIFT = 170;
+/** How high above the ground the branch a smasher hangs from is. */
+export const SMASHER_BRANCH = 270;
