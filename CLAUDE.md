@@ -20,6 +20,8 @@ Guidance for Claude Code working in this repo.
 
 **Panda Roll** (`panda-roll.pomelopenguin.com`) is a separate game that lives in its **own repository** — it is not in this repo, so there is no `public/panda-roll/` directory and no source here. The only trace of it in this repo is its card on the www landing page (`public/www/index.html`, art at `public/www/img/panda-roll.png`). Don't go looking for its source under `public/`.
 
+**Penguin Push** (`penguin-push.pomelopenguin.com`) is another game that lives in its **own repository** (`fongandrew/penguin-push`), like Panda Roll. It's a 3D penguin sumo party game for up to 4 players that runs on this repo's multiplayer engine: its `public/src/net/` and its dev relay are synced copies of `packages/netplay/` (its `npm run net:sync` reads from a sibling `pomelo-penguin` checkout). It uses the production relay unchanged, under game id `penguin-push`. Its only trace here is the www card (`public/www/index.html`, art at `public/www/img/penguin-push.png`). There's no `public/penguin-push/`. Changes to `packages/netplay/` affect it, so re-sync it after engine changes.
+
 **Net Lab** (`public/net-lab/`) is not a game — it's the test harness for the **multiplayer engine**, exercising all three state categories at once: a dot you drag (owned state), a ring of hazards computed from `seed + tick` and never transmitted (seed-derived), and coins two players can grab simultaneously (contested). Use it when changing anything under `packages/netplay/` or `server/`. See `docs/multiplayer/plan.md`.
 
 Each app lives in its own directory under `public/` so we can later split them into separate Netlify sites with their own domains. See `docs/multi-domain-refactor.md` for the migration plan.
