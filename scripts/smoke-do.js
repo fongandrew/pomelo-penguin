@@ -166,6 +166,10 @@ const wrangler = spawn(
 		String(PORT),
 		'--ip',
 		'127.0.0.1',
+		// Reap empty rooms after 1.5s instead of 30 minutes, so the reap check
+		// below can watch one happen.
+		'--var',
+		'IDLE_REAP_MS:1500',
 	],
 	{ stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CLOUDFLARE_API_TOKEN: '' } },
 );
@@ -273,6 +277,27 @@ try {
 	late.close();
 	back.close();
 	await sleep(100);
+
+	// An abandoned room must delete itself. Timeline with IDLE_REAP_MS=1500:
+	// the creation alarm fires at +5s and records the room as idle, the next one
+	// is scheduled straight for idle+1.5s and reaps. After that the code must be
+	// refused like any unknown code — including if the runtime kept the object
+	// warm, which is the in-memory resurrection case.
+	const abandoned = await (
+		await fetch(`${BASE}/rooms`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+			body: JSON.stringify({ gameId: 'smoke', buildId: 'build-1' }),
+		})
+	).json();
+	await sleep(9000);
+	const ghostOfAbandoned = new Client(abandoned.code);
+	let reaped = false;
+	await ghostOfAbandoned.open().catch(() => {
+		reaped = true;
+	});
+	check('an abandoned room deletes itself and its code stops working', reaped);
+	if (!reaped) ghostOfAbandoned.close();
 } catch (err) {
 	failures++;
 	console.error('smoke failed:', err instanceof Error ? err.message : err);

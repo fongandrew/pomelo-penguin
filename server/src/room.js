@@ -18,15 +18,29 @@ import { LIVENESS_MS, RoomCore, TO_ALL, TO_OTHERS } from '../../packages/netplay
 const STORAGE_KEY = 'room';
 
 /**
- * Alarm cadence. Serves four jobs at once: flush dirty state, notice sockets
- * that died without a close frame, expire the reconnect grace window, and
- * reclaim an idle room's storage. Alarms are billed as requests, but a handful
- * per minute is nothing beside the message traffic.
+ * Alarm cadence while anyone is attached or still inside their reconnect grace
+ * window: flush dirty state, notice sockets that died without a close frame,
+ * expire grace windows. An empty room does not poll at all — its next alarm is
+ * scheduled for the moment it becomes reapable (see `scheduleNext`). Alarms are
+ * billed as full requests, with no WebSocket 20:1 discount, so an abandoned room
+ * should cost two or three of them, not one every five seconds.
  */
 const ALARM_MS = 5000;
 
-/** Delete an empty room's storage after this long with nobody in it. */
+/**
+ * Delete an empty room's storage after this long with nobody in it.
+ * Overridable via the `IDLE_REAP_MS` var so the smoke test can watch a reap
+ * happen in seconds.
+ */
 const IDLE_REAP_MS = 30 * 60_000;
+
+/**
+ * When the room last became completely empty — no sockets, no players in
+ * grace. Persisted rather than held in memory: an empty room is exactly the
+ * kind of object the runtime evicts, and an in-memory clock would restart at
+ * every wake, so the room might never be reaped.
+ */
+const IDLE_KEY = 'idleSince';
 
 /**
  * What we attach to each socket. It has to be enough to rebuild the `Conn`
@@ -53,7 +67,7 @@ export class GameRoom {
 		/** @type {Map<WebSocket, number>} When each socket attached, for the first liveness window. */
 		this.attachedAt = new Map();
 		this.dirty = false;
-		this.lastActive = Date.now();
+		this.idleReapMs = Number(env['IDLE_REAP_MS']) || IDLE_REAP_MS;
 
 		// A text-frame keepalive the runtime answers on our behalf. This is why
 		// the protocol keeps binary frames for itself: an auto-response payload is
@@ -136,7 +150,7 @@ export class GameRoom {
 		server.serializeAttachment({ slot: -1, token: '' });
 		this.conns.set(server, { slot: -1, token: '', windowStart: Date.now(), windowCount: 0 });
 		this.attachedAt.set(server, Date.now());
-		this.lastActive = Date.now();
+		await this.ctx.storage.delete(IDLE_KEY);
 		await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
 
 		return new Response(null, { status: 101, webSocket: client });
@@ -160,7 +174,6 @@ export class GameRoom {
 		const before = conn.slot;
 		const actions = core.handle(conn, message);
 		this.dispatch(actions, ws);
-		this.lastActive = Date.now();
 		this.dirty = true;
 
 		// Identity only changes on a successful hello, and that's the one moment
@@ -192,8 +205,8 @@ export class GameRoom {
 	}
 
 	/**
-	 * Flush, sweep, reap. One alarm rather than three timers, because an alarm is
-	 * a billed request and rooms are cheap only if we keep them that way.
+	 * Flush, sweep, reap. One alarm rather than several timers, because each
+	 * firing is a billed request.
 	 */
 	async alarm() {
 		const core = await this.hydrate();
@@ -205,12 +218,49 @@ export class GameRoom {
 		}
 		await this.flush();
 
-		const idle = this.conns.size === 0 && core.isEmpty();
-		if (idle && Date.now() - this.lastActive > IDLE_REAP_MS) {
-			await this.ctx.storage.deleteAll();
+		if (this.conns.size === 0 && core.isEmpty()) {
+			const now = Date.now();
+			const since = /** @type {number | undefined} */ (await this.ctx.storage.get(IDLE_KEY));
+			if (since === undefined) {
+				await this.ctx.storage.put(IDLE_KEY, now);
+			} else if (now - since >= this.idleReapMs) {
+				await this.reap();
+				return;
+			}
+		}
+		await this.scheduleNext(core);
+	}
+
+	/**
+	 * Poll while there is something to watch; otherwise sleep straight through to
+	 * the reap deadline.
+	 *
+	 * @param {RoomCore} core
+	 */
+	async scheduleNext(core) {
+		if (this.conns.size > 0 || !core.isEmpty()) {
+			await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
 			return;
 		}
-		await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
+		const since = /** @type {number | undefined} */ (await this.ctx.storage.get(IDLE_KEY));
+		await this.ctx.storage.setAlarm((since ?? Date.now()) + this.idleReapMs);
+	}
+
+	/**
+	 * Delete the room. A Durable Object with no stored data costs nothing and
+	 * effectively stops existing; the next request for this code gets a fresh,
+	 * uninitialized object and is refused as `no_room`.
+	 */
+	async reap() {
+		await this.ctx.storage.deleteAlarm();
+		await this.ctx.storage.deleteAll();
+		// Drop the in-memory copy too. If the runtime keeps this instance warm, a
+		// late join would otherwise find the old room in memory and flush it
+		// straight back to storage.
+		this.core = null;
+		this.conns.clear();
+		this.attachedAt.clear();
+		this.dirty = false;
 	}
 
 	/**
