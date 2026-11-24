@@ -8,7 +8,14 @@
  * wake, and flushing state to storage on a schedule rather than per message.
  */
 
-import { LIVENESS_MS, RoomCore, TO_ALL, TO_OTHERS } from '../../packages/netplay/src/core.js';
+import {
+	CLOSE_FLOODING,
+	LIVENESS_MS,
+	newConn,
+	RoomCore,
+	TO_OTHERS,
+	TO_SENDER,
+} from '../../packages/netplay/src/core.js';
 
 /** @typedef {import('../../packages/netplay/src/core.js').Conn} Conn */
 /** @typedef {import('../../packages/netplay/src/core.js').Action} Action */
@@ -92,12 +99,7 @@ export class GameRoom {
 		for (const ws of this.ctx.getWebSockets()) {
 			const att = /** @type {SocketAttachment | null} */ (ws.deserializeAttachment());
 			if (!att) continue;
-			this.conns.set(ws, {
-				slot: att.slot,
-				token: att.token,
-				windowStart: Date.now(),
-				windowCount: 0,
-			});
+			this.conns.set(ws, newConn(Date.now(), att.slot, att.token));
 			this.attachedAt.set(ws, Date.now());
 			const player = this.core.players.get(att.slot);
 			if (player) player.connected = true;
@@ -148,7 +150,7 @@ export class GameRoom {
 		const server = pair[1];
 		this.ctx.acceptWebSocket(server, ['room']);
 		server.serializeAttachment({ slot: -1, token: '' });
-		this.conns.set(server, { slot: -1, token: '', windowStart: Date.now(), windowCount: 0 });
+		this.conns.set(server, newConn(Date.now()));
 		this.attachedAt.set(server, Date.now());
 		await this.ctx.storage.delete(IDLE_KEY);
 		await this.ctx.storage.setAlarm(Date.now() + ALARM_MS);
@@ -166,21 +168,54 @@ export class GameRoom {
 	 * @param {ArrayBuffer | string} message
 	 */
 	async webSocketMessage(ws, message) {
-		if (typeof message === 'string') return; // keepalive; auto-responded
 		const core = await this.hydrate();
 		const conn = this.conns.get(ws);
 		if (!conn) return;
+
+		if (typeof message === 'string') {
+			// The real keepalive is auto-responded and never gets here. Any other
+			// text frame means nothing to us, but it did wake us, so it counts.
+			core.charge(conn);
+			if (conn.kick) this.kick(core, ws, conn);
+			return;
+		}
 
 		const before = conn.slot;
 		const actions = core.handle(conn, message);
 		this.dispatch(actions, ws);
 		this.dirty = true;
+		if (conn.kick) {
+			this.kick(core, ws, conn);
+			return;
+		}
 
 		// Identity only changes on a successful hello, and that's the one moment
 		// worth a synchronous write: it is what a rejoin after eviction depends on.
 		if (conn.slot !== before) {
 			ws.serializeAttachment({ slot: conn.slot, token: conn.token });
 			await this.flush(true);
+		}
+	}
+
+	/**
+	 * Hang up on a flooding socket. Forgetting the connection first means anything
+	 * still in flight is ignored, and the close event that follows is a no-op. The
+	 * player keeps their slot for the usual grace window, so if it was a runaway
+	 * loop rather than an attack, a reconnect puts them back where they were.
+	 *
+	 * @param {RoomCore} core
+	 * @param {WebSocket} ws
+	 * @param {Conn} conn
+	 */
+	kick(core, ws, conn) {
+		this.conns.delete(ws);
+		this.attachedAt.delete(ws);
+		this.dispatch(core.disconnect(conn), ws);
+		this.dirty = true;
+		try {
+			ws.close(CLOSE_FLOODING, 'flooding');
+		} catch {
+			// already gone
 		}
 	}
 
@@ -328,7 +363,7 @@ export class GameRoom {
 			for (const [ws, conn] of this.conns) {
 				if (action.to === TO_OTHERS && ws === sender) continue;
 				if (action.to >= 0 && conn.slot !== action.to) continue;
-				if (action.to < 0 && action.to !== TO_ALL && action.to !== TO_OTHERS) continue;
+				if (action.to === TO_SENDER && ws !== sender) continue;
 				try {
 					ws.send(action.bytes);
 				} catch {

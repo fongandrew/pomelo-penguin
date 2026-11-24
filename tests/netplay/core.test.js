@@ -4,10 +4,13 @@ import {
 	ERR,
 	GRACE_MS,
 	MAX_EVENT_LOG,
+	RATE_KICK_MESSAGES,
 	RATE_MAX_MESSAGES,
+	RATE_MAX_STRIKES,
 	RoomCore,
 	TO_ALL,
 	TO_OTHERS,
+	TO_SENDER,
 } from '../../packages/netplay/src/core.js';
 import { decodeJson, encode, KIND, MAX_SLOT } from '../../packages/netplay/src/protocol.js';
 import {
@@ -418,6 +421,82 @@ describe('abuse limits', () => {
 		expect(
 			firstOfKind(room.handle(a, encode({ kind: KIND.INPUT })), KIND.ERROR),
 		).toBeUndefined();
+	});
+
+	/**
+	 * @param {import('../../packages/netplay/src/core.js').RoomCore} room
+	 * @param {import('../../packages/netplay/src/core.js').Conn} conn
+	 * @param {number} count
+	 */
+	function flood(room, conn, count) {
+		const actions = [];
+		for (let i = 0; i < count; i++) {
+			actions.push(...room.handle(conn, encode({ kind: KIND.INPUT }, payload([1]))));
+		}
+		return actions;
+	}
+
+	it('reports a flood once per window rather than once per message', () => {
+		const room = makeRoom();
+		const a = makeConn();
+		join(room, a);
+		expect(allOfKind(flood(room, a, RATE_MAX_MESSAGES + 50), KIND.ERROR)).toHaveLength(1);
+	});
+
+	it('kicks a connection that stays over budget window after window', () => {
+		const clock = fakeClock();
+		const room = makeRoom({ now: clock.now });
+		const a = makeConn(clock.now());
+		join(room, a);
+		for (let i = 1; i <= RATE_MAX_STRIKES; i++) {
+			expect(a.kick).toBe(false);
+			flood(room, a, RATE_MAX_MESSAGES + 10);
+			expect(a.strikes).toBe(i);
+			clock.advance(1100);
+		}
+		expect(a.kick).toBe(true);
+	});
+
+	it('forgives a burst once the connection calms down', () => {
+		const clock = fakeClock();
+		const room = makeRoom({ now: clock.now });
+		const a = makeConn(clock.now());
+		join(room, a);
+		for (let i = 0; i < RATE_MAX_STRIKES * 2; i++) {
+			flood(room, a, RATE_MAX_MESSAGES + 10);
+			clock.advance(1100);
+			flood(room, a, 40);
+			clock.advance(1100);
+		}
+		expect(a.kick).toBe(false);
+	});
+
+	it('kicks an extreme burst straight away', () => {
+		const room = makeRoom();
+		const a = makeConn();
+		join(room, a);
+		flood(room, a, RATE_KICK_MESSAGES - 1);
+		expect(a.kick).toBe(false);
+		flood(room, a, 2);
+		expect(a.kick).toBe(true);
+	});
+
+	it('kicks a socket that floods without ever saying hello, telling only that socket', () => {
+		const room = makeRoom();
+		join(room, makeConn());
+		const a = makeConn();
+		const actions = flood(room, a, RATE_KICK_MESSAGES + 1);
+		expect(a.kick).toBe(true);
+		expect(actions.every((action) => action.to === TO_SENDER)).toBe(true);
+	});
+
+	it('refuses a mismatched build mid-race without telling the racers', () => {
+		const room = makeRoom();
+		join(room, makeConn());
+		room.phase = 'playing';
+		const actions = join(room, makeConn(), { buildId: 'stale-build' });
+		expect(errorPayload(actions).code).toBe(ERR.VERSION);
+		expect(actions.map((action) => action.to)).toEqual([TO_SENDER]);
 	});
 });
 

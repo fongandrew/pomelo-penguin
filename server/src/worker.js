@@ -35,6 +35,21 @@ function cors(extra = {}) {
 	};
 }
 
+/**
+ * Spend one request from a client's budget. Keyed by IP because players have no
+ * accounts — there is nothing better to key on — so the limits in wrangler.jsonc
+ * are sized for a shared household connection.
+ *
+ * @param {any} limiter
+ * @param {Request} request
+ * @returns {Promise<boolean>}
+ */
+async function withinLimit(limiter, request) {
+	const key = request.headers.get('cf-connecting-ip') ?? 'unknown';
+	const { success } = await limiter.limit({ key });
+	return success;
+}
+
 export default {
 	/**
 	 * @param {Request} request
@@ -56,6 +71,9 @@ export default {
 		if (url.pathname === '/rooms' && request.method === 'POST') {
 			if (!originAllowed(request.headers.get('origin'), allowed)) {
 				return Response.json({ error: 'origin' }, { status: 403, headers: cors() });
+			}
+			if (!(await withinLimit(env['CREATE_LIMIT'], request))) {
+				return Response.json({ error: 'rate_limited' }, { status: 429, headers: cors() });
 			}
 			/** @type {any} */
 			let body;
@@ -103,6 +121,10 @@ export default {
 			const code = normalizeCode(url.searchParams.get('room') ?? '');
 			if (!gameId || !isValidCode(code)) {
 				return new Response('bad room', { status: 400 });
+			}
+			// Before the stub: even a wrong guess at a code wakes a Durable Object.
+			if (!(await withinLimit(env['JOIN_LIMIT'], request))) {
+				return new Response('rate limited', { status: 429 });
 			}
 			const stub = env['ROOMS'].get(env['ROOMS'].idFromName(roomName(gameId, code)));
 			return stub.fetch(request);

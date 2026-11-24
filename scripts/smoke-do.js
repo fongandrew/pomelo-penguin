@@ -273,6 +273,32 @@ try {
 	const again = decodeJson((await back.waitFor(KIND.WELCOME)).payload);
 	eq('a rejoin by token restores the same slot', again.slot, welcomeA.slot);
 
+	// Flooding gets the socket closed, whether the frames are binary or stray text
+	// (text skips the protocol entirely, but still wakes the object).
+	for (const [label, frame] of /** @type {const} */ ([
+		['binary', encode({ kind: KIND.INPUT }, Uint8Array.from([1]))],
+		['text', 'x'],
+	])) {
+		const flooder = new Client(room.code);
+		await flooder.open();
+		const closed = new Promise((resolve) => flooder.ws.once('close', resolve));
+		for (let i = 0; i < 700; i++) flooder.ws.send(frame);
+		eq(
+			`a ${label} flood is hung up on`,
+			await Promise.race([closed, sleep(5000, 'still open')]),
+			1008,
+		);
+	}
+	// The flooders never said hello, so they had no slot. Their errors must not
+	// have gone to the players.
+	eq(
+		"a stranger's errors don't reach the players",
+		[b, late, back].flatMap((c) => c.received).filter((e) => e.kind === KIND.ERROR).length,
+		0,
+	);
+	b.send(KIND.SNAPSHOT, Uint8Array.from([9]));
+	eq('the room survives the flood', [...(await back.waitFor(KIND.SNAPSHOT)).payload], [9]);
+
 	b.close();
 	late.close();
 	back.close();
@@ -298,6 +324,29 @@ try {
 	});
 	check('an abandoned room deletes itself and its code stops working', reaped);
 	if (!reaped) ghostOfAbandoned.close();
+
+	// Last, because it spends this client's whole budget.
+	/** @type {number[]} */
+	const createStatuses = [];
+	for (let i = 0; i < 25; i++) {
+		const res = await fetch(`${BASE}/rooms`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', origin: 'http://localhost:3000' },
+			body: JSON.stringify({ gameId: 'smoke', buildId: 'build-1' }),
+		});
+		createStatuses.push(res.status);
+	}
+	eq('room creation is rate limited', [createStatuses[0], createStatuses.at(-1)], [200, 429]);
+
+	/** @type {number[]} */
+	const joinStatuses = [];
+	for (let i = 0; i < 130; i++) {
+		const res = await fetch(`${BASE}/ws?game=smoke&room=ZZZZ`, {
+			headers: { origin: 'http://localhost:3000' },
+		});
+		joinStatuses.push(res.status);
+	}
+	eq('join attempts are rate limited', joinStatuses.at(-1), 429);
 } catch (err) {
 	failures++;
 	console.error('smoke failed:', err instanceof Error ? err.message : err);

@@ -17,6 +17,13 @@
 			"new_sqlite_classes": ["GameRoom"]
 		}
 	],
+	// Per client IP, per Cloudflare location, and approximate by design: these
+	// slow one machine down, they are not a strict quota. JOIN is generous because
+	// a whole household shares an IP and phones reconnect a lot.
+	"ratelimits": [
+		{ "name": "CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+		{ "name": "JOIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+	],
 	"vars": {
 		"ALLOWED_ORIGINS": "https://*.pomelopenguin.com,http://localhost:3000,http://127.0.0.1:3000"
 	}

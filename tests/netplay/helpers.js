@@ -3,7 +3,7 @@
  * `tests/**\/*.test.js`.
  */
 
-import { RoomCore } from '../../packages/netplay/src/core.js';
+import { newConn, RoomCore } from '../../packages/netplay/src/core.js';
 import { decode, encodeJson, KIND, PROTO_VERSION } from '../../packages/netplay/src/protocol.js';
 
 /** @typedef {import('../../packages/netplay/src/core.js').Conn} Conn */
@@ -56,7 +56,7 @@ export function makeRoom(opts = {}) {
  * @returns {Conn}
  */
 export function makeConn(now = T0) {
-	return { slot: -1, token: '', windowStart: now, windowCount: 0 };
+	return newConn(now);
 }
 
 /**
